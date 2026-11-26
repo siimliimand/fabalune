@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Builds / coverage
+build/
+dist/
+coverage/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Cloudflare / Wrangler
+.wrangler/
+
+# OpenCode local state
+.opencode/cache/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log

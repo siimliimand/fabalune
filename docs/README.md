@@ -1,0 +1,32 @@
+# Fabaluna — Project Documentation
+
+**Fabaluna** (fabaluna.com) is an international classics-story platform for children: public-domain tales and chapter books, retold with AI, human-reviewed, narrated with multi-voice AI audio. Stack: Next.js on Cloudflare (Workers · D1 · R2 · KV · Turnstile). It is a **separate brand from unejutumaa.ee**, which remains the Estonian-language site — Estonian is excluded from Fabaluna's language list.
+
+The canonical project documents live in this `docs/` directory. Copies of the originals remain in the sibling `unejutumaa/` folder as a research archive — **edit the copies here, not there.**
+
+## Document map
+
+| Document | What it answers | Status |
+|---|---|---|
+| [`new-site-plan.md`](new-site-plan.md) | **Start here.** Product model, why anyone would pay, unit economics, architecture, growth channels, SEO, legal, roadmap with validation gates, KPIs, risks | v2 (2026-11-26) — concept approved; 4 changes await owner confirmation (§1.2) |
+| [`language-priority-analysis.md`](language-priority-analysis.md) | Where to launch: 10 languages/countries ranked by demand, competition density and monetization readiness | Final research (2026-11-26). §6 wave table superseded by plan §2.5 — kept for ranking evidence and market corrections |
+| [`public-domain-stories-catalog.md`](public-domain-stories-catalog.md) | What to publish: 75+ public-domain tales/books ranked by measured popularity, copyright status (EU + US), per-market legal warnings (§7) | Final research (2026-11-26) |
+| [`competitor-analysis.md`](competitor-analysis.md) | The landscape: ~60 verified competitors with pricing, positioning and features, per region | Final research (2026-11-26) |
+| [`classics-vs-original-analysis.md`](classics-vs-original-analysis.md) | Do users want classics or original AI stories? → classics are the expected *free* layer everywhere; originals/personalization are the paid precedent | Final research (2026-11-26) |
+| [`voice-cloning-vs-premade-analysis.md`](voice-cloning-vs-premade-analysis.md) | Do users use voice cloning / self-generated stories? → premade wins; "flat AI voice" is the most-rejected attribute → defines the audio quality bar | Final research (2026-11-26) |
+
+## Decisions pending owner confirmation
+
+In `new-site-plan.md` §1.2 — the plan is blocked on these, not on technology:
+
+- **A — Pricing:** sell €24/year ("€2/month, billed yearly") as the default plus €2.99/month, instead of flat €2/month (payment fixed fees eat a monthly plan alive: ~€1.10 vs ~€1.70 net).
+- **B — Payments:** Lemon Squeezy is shutting down (stops processing 2027-03-31). Choose Paddle vs Stripe Managed Payments after getting both quotes.
+- **C — Languages:** drop "50+ languages"; add a language only with measured demand **and** a named native reviewer.
+- **D — On-demand TTS:** tales only, signed-in users only, monthly spending cap, deferred until Stage 6.
+
+Standing action item: register **fabaluna.com / .eu / .app** (~$30) — verified unregistered on 2026-11-26 (plan §13, item 1).
+
+## External references (live in the `unejutumaa/` folder, not here)
+
+- **unejutumaa.ee improvement roadmap** — `unejutumaa/improvement-roadmap.md`: hardware-export evidence (Yoto / Creative-Tonie) cited by plan §2.1; personalization learnings referenced by plan §10 Stage 6.
+- **ai-bedtime-stories WordPress plugin** — `unejutumaa/wp-content/plugins/ai-bedtime-stories`: the proven content pipeline (LLM retelling prompts, speaker-script JSON format, per-line regeneration) that plan §8 reuses for the Fabaluna command-line pipeline.
