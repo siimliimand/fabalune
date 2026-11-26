@@ -10,15 +10,15 @@
 
 Confirm or reject — a one-line reply each is enough:
 
-| #  | Decision                                                                                  | Needed by                  | Recommendation in the docs                          |
-| -- | ----------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------- |
-| A  | Pricing: €24/year + €2.99/month default vs flat €2/month                                  | `add-validation-landing`   | Yearly-first (better net per subscriber)            |
-| B  | Payment provider: Paddle vs Stripe Managed Payments (get quotes; Lemon Squeezy is closed) | `add-subscription-checkout` | Decide after quotes; Paddle sandbox already works   |
-| C  | Drop "50+ languages"; add a language only with measured demand **and** a native reviewer   | Stage 1+                   | Accept                                              |
-| D  | On-demand audio: tales only, signed-in, spending-capped, deferred to Stage 6              | Stage 6                    | Accept                                              |
-| E  | Localize URL path segments (`/de/geschichten/…`) vs keep `/de/stories/…`                   | `add-story-pages`          | Localize (validated route param, no middleware)     |
-| F  | Git host + CI = GitHub private repo + GitHub Actions                                      | **now (this change)**      | GitHub — Phase 1.2 below executes it                |
-| G  | How test families pre-pay if no provider account is approved yet                          | `add-validation-landing`   | Paid waitlist via whichever provider approves first |
+| #   | Decision                                                                                  | Needed by                   | Recommendation in the docs                          |
+| --- | ----------------------------------------------------------------------------------------- | --------------------------- | --------------------------------------------------- |
+| A   | Pricing: €24/year + €2.99/month default vs flat €2/month                                  | `add-validation-landing`    | Yearly-first (better net per subscriber)            |
+| B   | Payment provider: Paddle vs Stripe Managed Payments (get quotes; Lemon Squeezy is closed) | `add-subscription-checkout` | Decide after quotes; Paddle sandbox already works   |
+| C   | Drop "50+ languages"; add a language only with measured demand **and** a native reviewer  | Stage 1+                    | Accept                                              |
+| D   | On-demand audio: tales only, signed-in, spending-capped, deferred to Stage 6              | Stage 6                     | Accept                                              |
+| E   | Localize URL path segments (`/de/geschichten/…`) vs keep `/de/stories/…`                  | `add-story-pages`           | Localize (validated route param, no middleware)     |
+| F   | Git host + CI = GitHub private repo + GitHub Actions                                      | **now (this change)**       | GitHub — Phase 1.2 below executes it                |
+| G   | How test families pre-pay if no provider account is approved yet                          | `add-validation-landing`    | Paid waitlist via whichever provider approves first |
 
 ---
 
