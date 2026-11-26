@@ -1,0 +1,81 @@
+# content-catalog Specification
+
+## Purpose
+
+Defines what may be published on Fabaluna: classic stories derived from verified public-domain sources, their two types (tale and book), their legal provenance, and the states a story passes through before visitors can see it.
+
+## Requirements
+
+### Requirement: Public-domain sources only
+
+Every story SHALL be derived from a work listed in the verified public-domain catalog, and the system SHALL record its source collection, source reference and public-domain notes before the story can be published.
+
+#### Scenario: Story without a recorded source
+
+- **WHEN** a story has no source reference recorded
+- **THEN** the system refuses to publish it in any language
+
+#### Scenario: Story with a recorded source
+
+- **WHEN** a story records a catalog entry, a source reference and public-domain notes
+- **THEN** the story is eligible for publication
+
+### Requirement: Fresh retellings
+
+Published story text SHALL be a new retelling written for Fabaluna. It MUST NOT reproduce the source text, a modern edition or a modern translation verbatim.
+
+#### Scenario: Draft copies its source
+
+- **WHEN** a retelling draft contains long passages identical to its recorded source text
+- **THEN** the draft is flagged and cannot be approved until the passages are rewritten
+
+### Requirement: Per-market restrictions
+
+A story that carries a recorded market restriction SHALL NOT be published in the restricted languages before the restriction's end date.
+
+#### Scenario: Restricted title in a restricted language
+
+- **WHEN** a story is restricted for a language until a future date and publication in that language is requested
+- **THEN** the system refuses and reports the restriction and its end date
+
+#### Scenario: Restricted title elsewhere
+
+- **WHEN** the same story is requested for a language the restriction does not cover
+- **THEN** publication proceeds normally
+
+### Requirement: Two story types
+
+A story SHALL be either a tale or a book. A tale SHALL have exactly one chapter. A book SHALL have two or more chapters, each published as one episode.
+
+#### Scenario: Tale with a second chapter
+
+- **WHEN** a second chapter is added to a story of type tale
+- **THEN** the system rejects the change
+
+#### Scenario: Book episodes
+
+- **WHEN** a book is published
+- **THEN** each chapter is available as a separately addressable, numbered episode
+
+### Requirement: Publication state per language
+
+Each language version of a story SHALL be in exactly one state: draft, beta or published. Draft versions MUST NOT be reachable by visitors.
+
+#### Scenario: Draft version requested
+
+- **WHEN** a visitor requests the page of a language version in draft state
+- **THEN** the system responds as if the page does not exist
+
+#### Scenario: Published version requested
+
+- **WHEN** a visitor requests the page of a published language version
+- **THEN** the page is served
+
+### Requirement: Age guidance
+
+Every story SHALL carry a minimum and maximum recommended age, and the story page SHALL display it.
+
+#### Scenario: Age range shown
+
+- **WHEN** a visitor opens a story page
+- **THEN** the recommended age range is visible on the page

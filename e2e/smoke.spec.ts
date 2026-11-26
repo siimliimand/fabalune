@@ -1,0 +1,87 @@
+/**
+ * Smoke suite: cheap request-level pins against the preview Worker
+ * (playwright.config.ts webServer: `pnpm preview`, port 8787) that need no
+ * browser interaction — route statuses for unknown params, the security /
+ * indexing-gate response headers, robots.txt and the health probe.
+ *
+ * Pins the 2026-11-26 validation-audit findings A1/A2/A9 and D-M1:
+ * unknown story and language slugs render 404 (A1/A2), the flag-less build
+ * sends `X-Robots-Tag: noindex, nofollow` plus the always-on security
+ * headers (A9, next.config.ts headers()), robots.txt disallows all crawlers
+ * (decision 13) and the health probe's buildVersion equals the genuine Next
+ * build id in .next/BUILD_ID (D-M1 — fails loudly if the resolution in
+ * src/app/api/health/route.ts ever changes).
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "@playwright/test";
+
+const REPO_ROOT = join(fileURLToPath(new URL("..", import.meta.url)));
+
+test("home page renders", async ({ page }) => {
+	await page.goto("/");
+	await expect(page.getByRole("heading", { name: "Fabaluna" })).toBeVisible();
+	await expect(page.getByText("Placeholder home page.")).toBeVisible();
+});
+
+test("an unknown story slug renders 404", async ({ request }) => {
+	// No seed story carries this slug: the story page's getStoryPage miss
+	// must notFound(), not render an empty article.
+	const response = await request.get("/en/stories/does-not-exist");
+	expect(response.status()).toBe(404);
+});
+
+test("an unknown language segment renders 404", async ({ request }) => {
+	// "xx" is not an enabled language: src/app/[lang]/layout.tsx gates on
+	// isLang and renders the 404 page (there is no middleware in the stack).
+	const response = await request.get("/xx/stories/whatever");
+	expect(response.status()).toBe(404);
+});
+
+test("responses carry the indexing gate and security headers", async ({ request }) => {
+	// The preview build runs without ALLOW_INDEXING, so every route must
+	// carry the noindex header (decision 13), and the always-on security
+	// headers from next.config.ts headers() must not regress.
+	const response = await request.get("/");
+	expect(response.status()).toBe(200);
+	const headers = response.headers();
+	expect(headers["x-robots-tag"]).toBe("noindex, nofollow");
+	// HSTS: one year minimum, as pinned in next.config.ts.
+	expect(headers["strict-transport-security"]).toContain("max-age=31536000");
+	// CSP: present with the meaningful default-src baseline (nonces are
+	// forbidden on public pages — they would disable ISR).
+	expect(headers["content-security-policy"]).toContain("default-src 'self'");
+});
+
+test("robots.txt disallows every crawler in the flag-less build", async ({ request }) => {
+	// ALLOW_INDEXING is absent from the preview build environment, so
+	// src/app/robots.ts must emit the disallow-all rules: forgetting the
+	// flag fails safe (decision 13).
+	const response = await request.get("/robots.txt");
+	expect(response.status()).toBe(200);
+	const body = await response.text();
+	expect(body).toContain("User-Agent: *");
+	expect(body).toContain("Disallow: /");
+});
+
+test("the health probe reports ok and the genuine build id", async ({ request }) => {
+	// End-to-end pin of the build-version mechanism (audit D-M1): the OpenNext
+	// adapter sets NEXT_BUILD_ID from .next/BUILD_ID at worker module init and
+	// the health route reports it (see src/app/api/health/route.ts) — if the
+	// resolution ever changes, this strict equality fails loudly. Read inside
+	// the test so the webServer build (`pnpm preview` rebuilds first) has
+	// already produced the file.
+	const buildId = readFileSync(join(REPO_ROOT, ".next", "BUILD_ID"), "utf8").trim();
+	const response = await request.get("/api/health");
+	expect(response.status()).toBe(200);
+	const health = (await response.json()) as {
+		status: string;
+		buildVersion: string;
+		dbReachable: boolean;
+	};
+	expect(health.status).toBe("ok");
+	expect(health.dbReachable).toBe(true);
+	expect(health.buildVersion).toBe(buildId);
+	console.log(`[smoke] buildVersion === BUILD_ID === ${buildId}`);
+});

@@ -1,0 +1,104 @@
+# seo-discovery Specification
+
+## Purpose
+
+Defines how stories are found: by search engines, by AI assistants and in podcast applications. Pages must be fast, complete without scripts, stable in address, and honest about what they contain.
+
+## Requirements
+
+### Requirement: Complete server-rendered pages
+
+Every public story page SHALL deliver its full text, title, description and "about this tale" block in the initial HTML response. Public content MUST NOT depend on client-side scripts to appear.
+
+#### Scenario: Page fetched without scripts
+
+- **WHEN** a story page is fetched by a client that does not run scripts
+- **THEN** the response contains the full story text and the "about this tale" block
+
+### Requirement: Stable canonical addresses
+
+Every public page SHALL have exactly one canonical address under its language, and SHALL declare it. Addresses of published pages MUST NOT change without a permanent redirect.
+
+#### Scenario: Canonical declaration
+
+- **WHEN** a story page is served
+- **THEN** it declares its own canonical address
+
+#### Scenario: Alternate address
+
+- **WHEN** the same story is reachable with tracking parameters
+- **THEN** the declared canonical address is the plain address without them
+
+### Requirement: Structured data
+
+Story pages SHALL include structured data describing the work as an audiobook or creative work, with its language, duration, author of the original and narration, together with breadcrumb and organization data.
+
+#### Scenario: Tale page
+
+- **WHEN** a published tale page with audio is served
+- **THEN** its structured data states the language, the audio duration and that it is read by AI voices
+
+### Requirement: Sitemaps
+
+The system SHALL publish a sitemap per language listing every published, indexable page with its last modification date, and SHALL update it when content is published or changed.
+
+#### Scenario: New story published
+
+- **WHEN** a story is published in a language
+- **THEN** it appears in that language's sitemap with its modification date
+
+#### Scenario: Non-indexable pages
+
+- **WHEN** a sitemap is generated
+- **THEN** beta, draft, account and admin pages are not listed
+
+### Requirement: Crawler policy
+
+The robots policy SHALL allow search-engine and AI-assistant crawlers on public pages and SHALL disallow account, admin and application-interface paths.
+
+#### Scenario: AI crawler on a story page
+
+- **WHEN** an AI-assistant crawler consults the robots policy for a story page
+- **THEN** the page is allowed
+
+#### Scenario: Crawler on the account area
+
+- **WHEN** any crawler consults the robots policy for an account path
+- **THEN** the path is disallowed
+
+### Requirement: Podcast feed
+
+The system SHALL publish, per language, a podcast feed of the free tales in that language. The feed description SHALL disclose that the narration uses AI voices, and each item SHALL link to its story page.
+
+#### Scenario: Feed contents
+
+- **WHEN** the English feed is fetched
+- **THEN** it lists the published English tales with their audio files and links to their pages, and no paid episodes
+
+#### Scenario: Disclosure
+
+- **WHEN** the feed is read by a podcast directory
+- **THEN** the show description states that the narration uses AI voices
+
+### Requirement: Editorial identity
+
+The site SHALL have an About page and an editorial policy page that name the editor and explain how tales are selected, retold, reviewed and narrated.
+
+#### Scenario: Reader looks for who made this
+
+- **WHEN** a visitor follows the editorial policy link from a story page
+- **THEN** the page names the editor and describes the retelling and review process
+
+### Requirement: Internal linking
+
+Story pages SHALL link to their collection, to the next and previous episode where they exist, and to similar stories. Each collection SHALL have a hub page listing its stories.
+
+#### Scenario: Episode navigation
+
+- **WHEN** a visitor is on episode 3 of a book
+- **THEN** links to episode 2, episode 4 and the book overview are present
+
+#### Scenario: Collection hub
+
+- **WHEN** a visitor opens a collection hub
+- **THEN** every published story of that collection in the current language is listed

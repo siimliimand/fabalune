@@ -1,0 +1,194 @@
+/**
+ * The audio stream handler (design decision 11, task 9.3).
+ *
+ * `GET|HEAD /api/stream/<assetId>` — the endpoint that serves narrated audio
+ * from the private R2 bucket to subscribers, and redirects free chapters to
+ * the public bucket's public URL. Same-origin on purpose: the `<audio>`
+ * element sends the session cookie, so no token ever appears in a URL.
+ *
+ * The handler is a plain function of `(request, deps)` so it can be exercised
+ * in the Workers runtime without Next.js; the route file
+ * (src/app/api/stream/[assetId]/route.ts) only wires the real dependencies in.
+ *
+ * Status contract (decision 11), evaluated top to bottom — the first match
+ * wins, so 404 precedes the free redirect, the free redirect precedes auth,
+ * and auth precedes range handling:
+ *
+ * ```
+ *   asset not found or not ready              → 404 { error: "not found" }
+ *   chapter is free                           → 302 Location: <public URL>
+ *   no session                                → 401 { error: "sign in required" }
+ *   not entitled                              → 403 { error: "not entitled" }
+ *   Range header unsatisfiable                → 416 Content-Range: bytes *\/<size>
+ *   Range header valid                        → 206 Content-Range, Content-Length
+ *   no (usable) Range header                  → 200 Content-Length
+ * ```
+ *
+ * Interpretation calls this implementation makes (documented for review):
+ * - A single R2 call per request (decision 11): GET uses `get()` (ranged for
+ *   a single range, full otherwise); HEAD uses `head()`, which is one call
+ *   that confirms existence without transferring bytes — every header value
+ *   comes from the database row and the parsed range, exactly as for GET.
+ * - "Always" headers (Accept-Ranges, Content-Type, ETag,
+ *   Cache-Control: private, max-age=3600) go on the streaming responses
+ *   (200/206). A 416 carries only its Content-Range: there is no
+ *   representation behind a rejected request to describe, and a 302
+ *   redirects to a different origin whose metadata is the target's business.
+ * - ETag is `"${asset.id}-v${asset.version}"`: stable across range requests,
+ *   changing when the narration is regenerated (a new row with the next
+ *   version).
+ * - 404 covers "not ready" and, defensively, "ready row but the R2 object is
+ *   gone" — a publish inconsistency fails the request the same way a missing
+ *   asset does instead of answering with a broken 200.
+ * - "No usable Range header" (absent, multi-range, or unparseable) answers
+ *   with the whole file at 200, per src/lib/range.ts's mapping table (a
+ *   multi-range request may legally be answered with the full body).
+ * - The 302 has an empty body: redirect responses carry no payload, the
+ *   browser follows Location.
+ *
+ * The size always comes from `audio_assets.bytes`, never from the R2 object,
+ * so Content-Length/Content-Range agree with what the client saw before and
+ * no extra R2 metadata call is needed.
+ */
+
+// Relative imports: this module runs in the Workers-runtime vitest project,
+// whose in-workerd resolver does not apply tsconfig path aliases (unlike the
+// node project and `tsc`), so value imports must stay relative — same seam as
+// src/lib/billing/process.ts.
+import { eq } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { type AudioAsset, audioAssets, chapterI18n, chapters, stories } from "../db/schema";
+import { isEntitled, isFreeChapter, type SubscriptionForEntitlement } from "./entitlement";
+import { type ByteRange, parseRangeHeader } from "./range";
+
+/** The dependencies `handleStream` needs; the route file wires the real ones. */
+export type StreamDeps = {
+	/** Drizzle instance over the request's D1 binding (created per request). */
+	db: Db;
+	/** The request's better-auth session, or null when signed out. */
+	getSession: () => Promise<{ userId: string } | null>;
+	/** The signed-in user's subscription, or null when they have none. */
+	getSubscription: (userId: string) => Promise<SubscriptionForEntitlement | null>;
+	/** The private bucket — paid audio is streamed from here. */
+	privateBucket: R2Bucket;
+	/** The public bucket — free chapters redirect to its public URL. */
+	publicBucket: R2Bucket;
+	/**
+	 * Public origin the free-chapter 302 points at (the public bucket's
+	 * public URL base, e.g. "https://audio.fabaluna.com"); any trailing
+	 * slash is stripped before appending the asset's `r2Key`.
+	 */
+	publicAudioBaseUrl: string;
+	/** Clock override for tests; defaults to `Date.now()`. */
+	now?: number;
+};
+
+/**
+ * Serve one audio asset. See the module comment for the full contract.
+ */
+export async function handleStream(
+	request: Request,
+	assetId: string,
+	deps: StreamDeps,
+): Promise<Response> {
+	const isHead = request.method === "HEAD";
+	const now = deps.now ?? Date.now();
+
+	// One joined query carries everything: the asset row (r2Key, bytes,
+	// version, contentType, status) and the chapter/story the entitlement
+	// rules decide on (decision 11: entitlement needs story + chapter anyway).
+	const [row] = await deps.db
+		.select({ asset: audioAssets, chapter: chapters, story: stories })
+		.from(audioAssets)
+		.innerJoin(chapterI18n, eq(chapterI18n.id, audioAssets.chapterI18nId))
+		.innerJoin(chapters, eq(chapters.id, chapterI18n.chapterId))
+		.innerJoin(stories, eq(stories.id, chapters.storyId))
+		.where(eq(audioAssets.id, assetId));
+
+	if (row === undefined || row.asset.status !== "ready") {
+		return Response.json({ error: "not found" }, { status: 404 });
+	}
+
+	if (isFreeChapter(row.story, row.chapter)) {
+		// Free precedes auth (the decision-11 table lists the redirect above
+		// 401/403): signed-out visitors stream free chapters too, so the
+		// <audio> element never needs a session for them.
+		const base = deps.publicAudioBaseUrl.replace(/\/$/, "");
+		return new Response(null, {
+			status: 302,
+			headers: { Location: `${base}/${row.asset.r2Key}` },
+		});
+	}
+
+	const session = await deps.getSession();
+	if (session === null) {
+		return Response.json({ error: "sign in required" }, { status: 401 });
+	}
+
+	const subscription = await deps.getSubscription(session.userId);
+	if (!isEntitled(subscription, now)) {
+		return Response.json({ error: "not entitled" }, { status: 403 });
+	}
+
+	const asset = row.asset;
+	const size = asset.bytes;
+	const parsed = parseRangeHeader(request.headers.get("range"), size);
+
+	if (parsed.kind === "unsatisfiable") {
+		return new Response(null, {
+			status: 416,
+			headers: { "Content-Range": `bytes */${size}` },
+		});
+	}
+
+	// "range" → 206; none/multi/invalid → null → 200 with the full body
+	// (src/lib/range.ts's mapping table).
+	const range = parsed.kind === "range" ? parsed.range : null;
+	const headers = streamingHeaders(asset, range, size);
+
+	if (isHead) {
+		// This request's single R2 call: existence only, no bytes. The status
+		// and headers mirror what GET would answer (200 full / 206 ranged).
+		const object = await deps.privateBucket.head(asset.r2Key);
+		if (object === null) {
+			return Response.json({ error: "not found" }, { status: 404 });
+		}
+		return new Response(null, { status: range === null ? 200 : 206, headers });
+	}
+
+	const object = range
+		? await deps.privateBucket.get(asset.r2Key, {
+				range: { offset: range.start, length: range.end - range.start + 1 },
+			})
+		: await deps.privateBucket.get(asset.r2Key);
+	if (object === null) {
+		// Ready row, missing object (e.g. the pipeline moved it): the same
+		// answer as a missing asset — see the module comment.
+		return Response.json({ error: "not found" }, { status: 404 });
+	}
+	// The R2 body streams through as-is; nothing is buffered (decision 11).
+	return new Response(object.body, { status: range === null ? 200 : 206, headers });
+}
+
+/**
+ * The decision-11 "always" headers plus Content-Length/Content-Range.
+ * - 206: `Content-Range: bytes <start>-<end>/<size>`, `Content-Length` = the
+ *   range length.
+ * - 200: `Content-Length` = the full size from `audio_assets.bytes` (without
+ *   an explicit length the runtime cannot derive it from a stream body).
+ */
+function streamingHeaders(asset: AudioAsset, range: ByteRange | null, size: number): HeadersInit {
+	const headers: Record<string, string> = {
+		"Accept-Ranges": "bytes",
+		"Content-Type": asset.contentType,
+		ETag: `"${asset.id}-v${asset.version}"`,
+		"Cache-Control": "private, max-age=3600",
+	};
+	if (range === null) {
+		headers["Content-Length"] = String(size);
+	} else {
+		headers["Content-Range"] = `bytes ${range.start}-${range.end}/${size}`;
+		headers["Content-Length"] = String(range.end - range.start + 1);
+	}
+	return headers;
+}

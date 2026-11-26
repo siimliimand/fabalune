@@ -1,0 +1,84 @@
+import type { NextConfig } from "next";
+
+// ---------------------------------------------------------------------------
+// Indexing gate (design.md decision 13)
+//
+// ALLOW_INDEXING is read at BUILD TIME: headers() below is evaluated by
+// `next build` (the result is baked into the routes manifest), and
+// src/app/robots.ts is generated at build time too. A build without
+// ALLOW_INDEXING=true therefore emits `X-Robots-Tag: noindex, nofollow` on
+// every route and a disallow-all robots.txt, no matter what the runtime
+// environment says — forgetting the configuration fails safe.
+// Only `launch-free-mvp` sets the flag, and only for production.
+// ---------------------------------------------------------------------------
+const allowIndexing = process.env.ALLOW_INDEXING === "true";
+
+const nextConfig: NextConfig = {
+	headers() {
+		const headers: Array<{ key: string; value: string }> = [
+			// HSTS: HTTPS-only for 1 year (>= the required 1 year minimum).
+			// includeSubDomains also pins every subdomain of the serving host:
+			// once a browser sees the header it refuses plain HTTP there until
+			// max-age elapses, and the setting cannot be taken back without
+			// waiting it out in each browser. Staging runs on *.workers.dev,
+			// which is always HTTPS via Cloudflare and whose includeSubDomains
+			// only covers subdomains of that preview host, so it is harmless
+			// there. On production it requires every fabaluna.com subdomain to
+			// serve valid TLS permanently. No `preload`: that implies
+			// submitting to the Chromium HSTS preload list and is effectively
+			// irreversible.
+			{
+				key: "Strict-Transport-Security",
+				value: "max-age=31536000; includeSubDomains",
+			},
+			// Stop browsers from MIME-sniffing responses away from the declared
+			// Content-Type (no default; always explicit).
+			{ key: "X-Content-Type-Options", value: "nosniff" },
+			// Cross-origin requests only leak the origin (never full URLs with
+			// query strings); same-origin requests keep the full path.
+			{ key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+			// The site needs none of these capabilities; deny them for everyone,
+			// including first-party code.
+			{
+				key: "Permissions-Policy",
+				value: "camera=(), microphone=(), geolocation=()",
+			},
+			// Nonce-free CSP (decision 13): the App Router emits inline
+			// <script> tags, so script-src needs 'unsafe-inline' — nonces are
+			// forbidden on public pages because they disable ISR (AGENTS.md).
+			// style-src 'unsafe-inline' because the App Router injects inline
+			// styles. The meaningful protection comes from frame-ancestors
+			// 'none' (no framing -> no clickjacking), object-src 'none' (no
+			// plugin content), base-uri 'self' (no <base> hijacking),
+			// form-action 'self' (no off-site form posts) and the restricted
+			// img/media/connect sources: img-src data: only for framework
+			// inline images (e.g. blur placeholders, inline SVG favicons);
+			// media-src 'self' because audio streams are same-origin
+			// /api/stream; connect-src 'self' for same-origin fetches only.
+			{
+				key: "Content-Security-Policy",
+				value:
+					"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+			},
+		];
+
+		// Fail safe: flag absent (or anything other than "true") -> block
+		// indexing on every route.
+		if (!allowIndexing) {
+			headers.push({ key: "X-Robots-Tag", value: "noindex, nofollow" });
+		}
+
+		// `/:path*` matches every route, including `/` itself; a bare source
+		// "/" would only match the root path (patterns are anchored — see the
+		// bundled headers.md path-matching rules).
+		return [{ source: "/:path*", headers }];
+	},
+};
+
+export default nextConfig;
+
+// Enable calling `getCloudflareContext()` in `next dev`.
+// See https://opennext.js.org/cloudflare/bindings#local-access-to-bindings.
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+
+initOpenNextCloudflareForDev();

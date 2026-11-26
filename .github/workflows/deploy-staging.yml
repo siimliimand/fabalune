@@ -1,0 +1,119 @@
+# Task 10.4 (add-platform-foundation): deploy to staging from `main` after the
+# checks pass (design decision 16: "deploy to staging from main (apply
+# migrations, then deploy)").
+#
+# REPOSITORY SECRETS the owner must create before this workflow can succeed
+# (blocked on task 1.x; until then every push to main fails at the deploy job):
+#   - CLOUDFLARE_API_TOKEN  — a Cloudflare API token that may deploy the Worker
+#     and its bindings (Workers scripts, D1, R2, Queues) and run the OpenNext
+#     cache population; see the @opennextjs/cloudflare deploy docs for scopes.
+#   - CLOUDFLARE_ACCOUNT_ID — the Cloudflare account id.
+# plan §12 also lists R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY under "Pipeline,
+# CI": these workflows authenticate with the API token alone, so they are not
+# wired in here — add them only if a step starts using S3-style R2 credentials.
+#
+# The `staging` GitHub environment is referenced by the deploy job. Branch
+# protection and environment protection rules (e.g. required reviewers) are
+# configured owner-side: repo Settings → Environments → staging.
+name: Deploy staging
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Never overlap staging deploys: queue a new push behind a running deploy
+# instead of cancelling it mid-flight.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    # Same steps as ci.yml, duplicated on purpose (explicit > clever): the
+    # checks gate the deploy inside this one workflow, so a failed check never
+    # reaches the deploy job.
+    name: Check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Latest major versions as of 2026-11 (verified against the actions'
+      # release pages): actions/checkout v7, actions/setup-node v7,
+      # pnpm/action-setup v6.
+      - uses: actions/checkout@v7
+
+      # Installs the pnpm version declared in package.json "packageManager"
+      # (pnpm@9.15.9); no version input, the manifest decides.
+      - uses: pnpm/action-setup@v6
+
+      # `cache: pnpm` needs pnpm on PATH first — keep this step order.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Build before `pnpm check`: check:bundle-size reads .open-next/ and
+      # fails by design when no build is present (see ci.yml).
+      - name: Build the OpenNext worker
+        run: pnpm exec opennextjs-cloudflare build
+
+      # typecheck && lint && test && check:edge-runtime && check:bundle-size
+      - name: Check
+        run: pnpm check
+
+  deploy:
+    name: Migrate and deploy to staging
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      # Latest major versions as of 2026-11 (verified against the actions'
+      # release pages): actions/checkout v7, actions/setup-node v7,
+      # pnpm/action-setup v6.
+      - uses: actions/checkout@v7
+
+      # Installs the pnpm version declared in package.json "packageManager"
+      # (pnpm@9.15.9); no version input, the manifest decides.
+      - uses: pnpm/action-setup@v6
+
+      # `cache: pnpm` needs pnpm on PATH first — keep this step order.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Migrations BEFORE deploy, stopping on failure (plan §6/§12). Runs
+      # against the remote staging database fabaluna-db-staging; wrangler
+      # skips its confirmation prompt automatically in non-interactive CI.
+      # Deliberately explicit steps rather than `pnpm deploy:staging` (task
+      # 10.2): the script performs the same migrate → build → deploy order,
+      # but separate steps give per-step log grouping and isolate which stage
+      # failed. opennextjs-cloudflare deploy deploys only a BUILT app, hence
+      # the build step here.
+      - name: Apply D1 migrations (staging)
+        run: pnpm exec wrangler d1 migrations apply fabaluna-db-staging --env=staging --remote
+
+      # Deploy deploys a BUILT app (no internal build), so build first —
+      # same order as plan §12: migrations, then build, then deploy.
+      - name: Build the OpenNext worker
+        run: pnpm exec opennextjs-cloudflare build
+
+      # The deploy command also populates the page cache (plan §12).
+      - name: Deploy to staging
+        run: pnpm exec opennextjs-cloudflare deploy --env=staging

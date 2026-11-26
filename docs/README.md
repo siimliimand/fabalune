@@ -6,14 +6,24 @@ The canonical project documents live in this `docs/` directory. Copies of the or
 
 ## Document map
 
-| Document | What it answers | Status |
-|---|---|---|
-| [`new-site-plan.md`](new-site-plan.md) | **Start here.** Product model, why anyone would pay, unit economics, architecture, growth channels, SEO, legal, roadmap with validation gates, KPIs, risks | v2 (2026-11-26) — concept approved; 4 changes await owner confirmation (§1.2) |
-| [`language-priority-analysis.md`](language-priority-analysis.md) | Where to launch: 10 languages/countries ranked by demand, competition density and monetization readiness | Final research (2026-11-26). §6 wave table superseded by plan §2.5 — kept for ranking evidence and market corrections |
-| [`public-domain-stories-catalog.md`](public-domain-stories-catalog.md) | What to publish: 75+ public-domain tales/books ranked by measured popularity, copyright status (EU + US), per-market legal warnings (§7) | Final research (2026-11-26) |
-| [`competitor-analysis.md`](competitor-analysis.md) | The landscape: ~60 verified competitors with pricing, positioning and features, per region | Final research (2026-11-26) |
-| [`classics-vs-original-analysis.md`](classics-vs-original-analysis.md) | Do users want classics or original AI stories? → classics are the expected *free* layer everywhere; originals/personalization are the paid precedent | Final research (2026-11-26) |
-| [`voice-cloning-vs-premade-analysis.md`](voice-cloning-vs-premade-analysis.md) | Do users use voice cloning / self-generated stories? → premade wins; "flat AI voice" is the most-rejected attribute → defines the audio quality bar | Final research (2026-11-26) |
+| Document                                                                       | What it answers                                                                                                                                                                        | Status                                                                                                                |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| [`new-site-plan.md`](new-site-plan.md)                                         | **Start here.** Product model, why anyone would pay, unit economics, architecture, growth channels, SEO, legal, roadmap with validation gates, KPIs, risks                             | v2 (2026-11-26) — concept approved; 4 changes await owner confirmation (§1.2)                                         |
+| [`implementation-plan.md`](implementation-plan.md)                             | **How and in what order.** Stack versions, repository layout, Cloudflare resources, technical decisions, the sequence of OpenSpec changes per stage, owner track, testing, operations  | v1 (2026-11-26) — ready to start Stage 0                                                                              |
+| [`spikes/stage-0-technical-spike.md`](spikes/stage-0-technical-spike.md)       | Stage 0 spike report: result per spike item of plan §6.5, versions used, measured bundle size, findings, deviations from the design, answers to the open questions, pending owner work | `add-platform-foundation` (2026-11-26) — proven locally; staging and device verification pending                      |
+| [`owner-runbook.md`](owner-runbook.md)                                          | Step-by-step owner actions: decisions A–G, accounts and keys (Cloudflare, GitHub, Resend, Google, Paddle), what to hand the coordinator, and the staging/device checklists            | `add-platform-foundation` (2026-11-26) — the owner's path from here to G0                                            |
+| [`language-priority-analysis.md`](language-priority-analysis.md)               | Where to launch: 10 languages/countries ranked by demand, competition density and monetization readiness                                                                               | Final research (2026-11-26). §6 wave table superseded by plan §2.5 — kept for ranking evidence and market corrections |
+| [`public-domain-stories-catalog.md`](public-domain-stories-catalog.md)         | What to publish: 75+ public-domain tales/books ranked by measured popularity, copyright status (EU + US), per-market legal warnings (§7)                                               | Final research (2026-11-26)                                                                                           |
+| [`competitor-analysis.md`](competitor-analysis.md)                             | The landscape: ~60 verified competitors with pricing, positioning and features, per region                                                                                             | Final research (2026-11-26)                                                                                           |
+| [`classics-vs-original-analysis.md`](classics-vs-original-analysis.md)         | Do users want classics or original AI stories? → classics are the expected _free_ layer everywhere; originals/personalization are the paid precedent                                   | Final research (2026-11-26)                                                                                           |
+| [`voice-cloning-vs-premade-analysis.md`](voice-cloning-vs-premade-analysis.md) | Do users use voice cloning / self-generated stories? → premade wins; "flat AI voice" is the most-rejected attribute → defines the audio quality bar                                    | Final research (2026-11-26)                                                                                           |
+
+## Specifications and work in progress
+
+Requirements are not kept in this directory. They live in OpenSpec:
+
+- `../openspec/specs/` — the product contract: 14 capabilities written before the code (list and mapping to changes in `implementation-plan.md` §9.2).
+- `../openspec/changes/` — proposed and active changes. First change: `add-platform-foundation` (the Stage 0 technical spike) — implemented and verified locally, awaiting owner accounts for staging and devices; results in `spikes/stage-0-technical-spike.md`.
 
 ## Decisions pending owner confirmation
 
@@ -23,6 +33,8 @@ In `new-site-plan.md` §1.2 — the plan is blocked on these, not on technology:
 - **B — Payments:** Lemon Squeezy is shutting down (stops processing 2027-03-31). Choose Paddle vs Stripe Managed Payments after getting both quotes.
 - **C — Languages:** drop "50+ languages"; add a language only with measured demand **and** a named native reviewer.
 - **D — On-demand TTS:** tales only, signed-in users only, monthly spending cap, deferred until Stage 6.
+
+Three further decisions raised by the implementation plan (§2.3): **E** — localized URL path segments; **F** — git host and CI; **G** — how Stage 0 test families pre-pay.
 
 Standing action item: register **fabaluna.com / .eu / .app** (~$30) — verified unregistered on 2026-11-26 (plan §13, item 1).
 

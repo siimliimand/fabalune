@@ -1,0 +1,26 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// End-to-end tests run against the OpenNext preview (workerd) server.
+export default defineConfig({
+	testDir: "./e2e",
+	fullyParallel: true,
+	forbidOnly: !!process.env.CI,
+	retries: process.env.CI ? 2 : 0,
+	// Always 1: signin.spec.ts and stream.spec.ts both sign in the same fixed
+	// allowlisted address and clean up auth rows in their fixtures — in
+	// parallel those fixtures race each other (empirically confirmed). One
+	// worker serialises the suites; the whole e2e run stays ~90 s.
+	workers: 1,
+	reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+	use: {
+		baseURL: "http://localhost:8787",
+		trace: "on-first-retry",
+	},
+	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+	webServer: {
+		command: "pnpm preview",
+		url: "http://localhost:8787",
+		reuseExistingServer: !process.env.CI,
+		timeout: 180_000,
+	},
+});

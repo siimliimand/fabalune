@@ -1,0 +1,104 @@
+# localization Specification
+
+## Purpose
+
+Defines which languages Fabaluna offers, how a language version becomes visible to search engines, and how stories are adapted to each language rather than merely translated. The central rule is that nothing is indexed until a native reviewer has approved it.
+
+## Requirements
+
+### Requirement: Explicit language list
+
+The system SHALL serve only languages on an explicit list of enabled languages. Estonian and Russian MUST NOT be offered.
+
+#### Scenario: Enabled language
+
+- **WHEN** a visitor requests a page under an enabled language
+- **THEN** the page is served in that language
+
+#### Scenario: Estonian requested
+
+- **WHEN** a visitor requests any page under the Estonian language code
+- **THEN** the system responds that the page does not exist
+
+### Requirement: Review before indexing
+
+A language version of a story SHALL be indexable by search engines only after a native reviewer's approval is recorded with the reviewer's identity and the date.
+
+#### Scenario: Approved version
+
+- **WHEN** a language version has a recorded reviewer approval and is published
+- **THEN** its page allows indexing
+
+#### Scenario: Version without approval
+
+- **WHEN** a language version has no recorded reviewer approval
+- **THEN** its page cannot be made indexable
+
+### Requirement: Beta versions
+
+A language version shown without reviewer approval SHALL carry a noindex directive and a visible "beta" label, and SHALL be excluded from sitemaps and alternate-language links.
+
+#### Scenario: Beta page
+
+- **WHEN** a visitor opens a beta language version
+- **THEN** the page shows a "beta" label and instructs search engines not to index it
+
+#### Scenario: Beta page in the sitemap
+
+- **WHEN** the sitemap for that language is generated
+- **THEN** the beta page is not listed
+
+### Requirement: Alternate-language links
+
+Each published story page SHALL declare alternate-language links to the published, reviewed versions of the same story only, with English as the default.
+
+#### Scenario: Three reviewed languages and one beta
+
+- **WHEN** a story is published in English, German and Finnish and is in beta in Dutch
+- **THEN** each published page links to the English, German and Finnish versions and not to the Dutch one
+
+### Requirement: Localized, stable slugs
+
+Each language version SHALL have its own slug in that language, unique within the language. A slug MUST NOT change after publication without a permanent redirect from the old address.
+
+#### Scenario: Local title in the address
+
+- **WHEN** Cinderella is published in German
+- **THEN** its address uses the German title
+
+#### Scenario: Slug corrected after publication
+
+- **WHEN** a published slug is changed
+- **THEN** requests to the old address are permanently redirected to the new one
+
+### Requirement: Localization sheet
+
+Each story SHALL have a localization sheet per language recording the locally known title, character names, the traditional opening formula and the version of the tale known in that market. Translations SHALL follow the sheet.
+
+#### Scenario: Local names applied
+
+- **WHEN** a story is localized into German with a sheet naming the heroine "Aschenputtel"
+- **THEN** the German text and audio script use that name throughout
+
+### Requirement: Source-language retelling
+
+Where a story was originally written in the target language, its version in that language SHALL be retold from the original-language source. All other language versions SHALL be translated from the reviewed English master.
+
+#### Scenario: Grimm tale in German
+
+- **WHEN** a Brothers Grimm tale is produced in German
+- **THEN** it is retold from the German original, not translated from the English retelling
+
+#### Scenario: Grimm tale in Finnish
+
+- **WHEN** the same tale is produced in Finnish
+- **THEN** it is translated from the reviewed English master
+
+### Requirement: Language demand signal
+
+The system SHALL let visitors request a language that is not yet available and SHALL record the requests per language so that demand can be measured.
+
+#### Scenario: Visitor requests a language
+
+- **WHEN** a visitor requests a story in a language that is not offered
+- **THEN** the request is counted for that language

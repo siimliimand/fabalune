@@ -1,0 +1,80 @@
+# Task 10.3 (add-platform-foundation): CI — `pnpm check` and a build on every push.
+# Also runs on pull requests so contributions are checked before merge.
+#
+# No secrets are needed here: this workflow never touches Cloudflare. Per design
+# decision 16, checks run on every push; deploys live in deploy-staging.yml and
+# deploy-production.yml.
+#
+# e2e/Playwright tests are deliberately NOT part of CI: no task or spec requires
+# them on every push. They run in the production deploy workflow (task 10.5:
+# "manually started production deployment that runs the Playwright tests first")
+# and locally via `pnpm test:e2e`.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# One run per ref; a new push to the same branch supersedes the previous run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: Check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Latest major versions as of 2026-11 (verified against the actions'
+      # release pages): actions/checkout v7, actions/setup-node v7,
+      # pnpm/action-setup v6.
+      - uses: actions/checkout@v7
+
+      # Installs the pnpm version declared in package.json "packageManager"
+      # (pnpm@9.15.9); no version input, the manifest decides.
+      - uses: pnpm/action-setup@v6
+
+      # `cache: pnpm` asks pnpm for its store path, so pnpm must already be on
+      # PATH — hence this step after pnpm/action-setup.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The OpenNext build runs BEFORE `pnpm check` on purpose: `pnpm check`
+      # ends with check:bundle-size (added by task 10.1), which reads the
+      # compressed size from .open-next/ and fails by design when no build is
+      # present. Building first means the full `pnpm check` script can run
+      # verbatim, with no drift between CI and local runs.
+      - name: Build the OpenNext worker
+        run: pnpm exec opennextjs-cloudflare build
+
+      # Runs: typecheck && lint && test (vitest) && check:edge-runtime &&
+      # check:bundle-size.
+      - name: Check
+        run: pnpm check
+
+      # Migration drift gate (validation audit 2026-11-26, finding A5): a
+      # schema change committed without its generated migration is invisible
+      # to `pnpm check` — the tests pass against the checked-in migrations
+      # while a fresh apply would produce a different schema. Regenerating
+      # here must produce NO change; any diff means drizzle/ is out of sync
+      # with src/db/schema.
+      - name: Verify migrations are in sync with the schema
+        run: |
+          pnpm exec drizzle-kit generate
+          git diff --exit-code -- drizzle/
+
+      # No artifacts uploaded: keep it lean. Reproduce a build locally with
+      # `pnpm preview` if a failure needs investigation.

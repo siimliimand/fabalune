@@ -1,0 +1,22 @@
+# https://developers.cloudflare.com/workers/static-assets/headers
+# https://opennext.js.org/cloudflare/caching#static-assets-caching
+/_next/static/*
+  Cache-Control: public,max-age=31536000,immutable
+
+# Static assets bypass the Worker, so the headers() from next.config.ts never
+# applies to these responses — this file is the only place their headers can
+# be set. `/*` matches every static asset (including the hashed /_next/static/*
+# files above; different header names, so the two rules stack).
+#
+# The security headers mirror the Worker's baseline (next.config.ts) minus
+# X-Robots-Tag on purpose: `_headers` is static and cannot read the build-time
+# ALLOW_INDEXING flag, so a noindex here would survive the launch build and
+# keep crawlers from fetching assets needed to render pages. Audit finding
+# (add-platform-foundation validation, 2026-11-26): assets previously carried
+# only nosniff.
+/*
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'

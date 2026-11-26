@@ -1,0 +1,202 @@
+/**
+ * Wrangler configuration for fabaluna.com (Next.js via @opennextjs/cloudflare).
+ * Reference: https://developers.cloudflare.com/workers/wrangler/configuration/
+ *
+ * The top level is the local-development configuration: `wrangler dev` and
+ * `pnpm cf-typegen` read these bindings, which workerd emulates locally, so the
+ * database ids are placeholders.
+ *
+ * Environments (deploy with `opennextjs-cloudflare deploy --env=<name>`):
+ *   - env.staging    -> Worker "fabaluna-web-staging" (task 3.1/3.2 resources)
+ *   - env.production -> Worker "fabaluna-web" (resources created in task 11.2)
+ *
+ * Wrangler environment inheritance (verified against wrangler 4.168.0,
+ * `normalizeAndValidateEnvironment` in wrangler-dist/cli.js):
+ *   - Inherited from the top level when absent in the environment:
+ *     main, compatibility_date, compatibility_flags, assets, migrations,
+ *     observability, upload_source_maps (and triggers/rules/limits/...).
+ *   - NOT inherited — must be restated in every environment (wrangler only
+ *     warns "exists at the top level, but not on env.<name>" if omitted):
+ *     all bindings: d1_databases, r2_buckets, durable_objects, services,
+ *     images, vars, kv_namespaces, queues, ...
+ * Durable Object migrations: `migrations` is an inheritable key. Declared once
+ * at the top level, every environment inherits it; each environment is its own
+ * Worker script, so the migration list applies (and each tag runs) once per
+ * environment. Do not duplicate the list per environment.
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "fabaluna-web",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-11-23",
+	"compatibility_flags": ["global_fetch_strictly_public", "nodejs_compat"],
+	"assets": {
+		"binding": "ASSETS",
+		"directory": ".open-next/assets"
+	},
+	// Image optimization (see https://opennext.js.org/cloudflare/howtos/image).
+	// `images` is not inherited by environments, so each env restates it.
+	"images": {
+		"binding": "IMAGES"
+	},
+	"observability": {
+		"enabled": true
+	},
+	"upload_source_maps": true,
+	// Local emulation; the real application database is created with
+	// `wrangler d1 create fabaluna-db-<env> --jurisdiction=eu` (design decision 6).
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "fabaluna-db",
+			"database_id": "local",
+			"migrations_dir": "drizzle"
+		},
+		{
+			// OpenNext tag cache (on-demand revalidation). OpenNext creates and
+			// manages its own table, so no drizzle migrations_dir here.
+			"binding": "NEXT_TAG_CACHE_D1",
+			"database_name": "fabaluna-tags",
+			"database_id": "local"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "NEXT_INC_CACHE_R2_BUCKET",
+			"bucket_name": "fabaluna-cache"
+		},
+		{
+			"binding": "PUBLIC_BUCKET",
+			"bucket_name": "fabaluna-public"
+		},
+		{
+			"binding": "PRIVATE_BUCKET",
+			"bucket_name": "fabaluna-private"
+		}
+	],
+	// OpenNext queue for time-based revalidation (https://opennext.js.org/cloudflare/caching).
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "NEXT_CACHE_DO_QUEUE",
+				"class_name": "DOQueueHandler"
+			}
+		]
+	},
+	// Inherited by every environment; each env applies the list to its own
+	// Worker script, so tag "v1" runs once on staging and once on production.
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["DOQueueHandler"]
+		}
+	],
+	// Self-reference service binding; must match this environment's Worker name.
+	"services": [
+		{
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "fabaluna-web"
+		}
+	],
+
+	"env": {
+		"staging": {
+			"name": "fabaluna-web-staging",
+			// database_id placeholders replaced with real ids after task 3.1
+			// (`wrangler d1 create fabaluna-db-staging --jurisdiction=eu`).
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "fabaluna-db-staging",
+					"database_id": "REPLACE_AFTER_TASK_3_1",
+					"migrations_dir": "drizzle"
+				},
+				{
+					"binding": "NEXT_TAG_CACHE_D1",
+					"database_name": "fabaluna-tags-staging",
+					"database_id": "REPLACE_AFTER_TASK_3_1"
+				}
+			],
+			"r2_buckets": [
+				{
+					"binding": "NEXT_INC_CACHE_R2_BUCKET",
+					"bucket_name": "fabaluna-cache-staging"
+				},
+				{
+					"binding": "PUBLIC_BUCKET",
+					"bucket_name": "fabaluna-public-staging"
+				},
+				{
+					"binding": "PRIVATE_BUCKET",
+					"bucket_name": "fabaluna-private-staging"
+				}
+			],
+			"durable_objects": {
+				"bindings": [
+					{
+						"name": "NEXT_CACHE_DO_QUEUE",
+						"class_name": "DOQueueHandler"
+					}
+				]
+			},
+			"services": [
+				{
+					"binding": "WORKER_SELF_REFERENCE",
+					"service": "fabaluna-web-staging"
+				}
+			],
+			"images": {
+				"binding": "IMAGES"
+			}
+		},
+		"production": {
+			"name": "fabaluna-web",
+			// Defined here even though production is first deployed in task 11.2
+			// (design decision 7). database_id placeholders replaced in task 11.2.
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "fabaluna-db",
+					"database_id": "REPLACE_AFTER_TASK_11_2",
+					"migrations_dir": "drizzle"
+				},
+				{
+					"binding": "NEXT_TAG_CACHE_D1",
+					"database_name": "fabaluna-tags",
+					"database_id": "REPLACE_AFTER_TASK_11_2"
+				}
+			],
+			"r2_buckets": [
+				{
+					"binding": "NEXT_INC_CACHE_R2_BUCKET",
+					"bucket_name": "fabaluna-cache"
+				},
+				{
+					"binding": "PUBLIC_BUCKET",
+					"bucket_name": "fabaluna-public"
+				},
+				{
+					"binding": "PRIVATE_BUCKET",
+					"bucket_name": "fabaluna-private"
+				}
+			],
+			"durable_objects": {
+				"bindings": [
+					{
+						"name": "NEXT_CACHE_DO_QUEUE",
+						"class_name": "DOQueueHandler"
+					}
+				]
+			},
+			"services": [
+				{
+					"binding": "WORKER_SELF_REFERENCE",
+					"service": "fabaluna-web"
+				}
+			],
+			"images": {
+				"binding": "IMAGES"
+			}
+		}
+	}
+}

@@ -1,0 +1,134 @@
+# Owner runbook — unblocking Stage 0
+
+**Date:** 2026-11-26 · **Audience:** the owner · **Context:** `add-platform-foundation` is implemented, validated and audited locally (see `stage-0-technical-spike.md`). Everything that remains needs accounts, credentials, a pushed repository and real devices — none of it needs code changes.
+
+**Your total time: ~45–60 minutes of clicks, spread over two sessions.** Session 1 = Phase 1 (accounts) + the decision confirmations. Session 2 = ~15 minutes of device testing, after staging is green.
+
+---
+
+## Phase 0 — Decisions (10 minutes; only F blocks work in flight)
+
+Confirm or reject — a one-line reply each is enough:
+
+| #  | Decision                                                                                  | Needed by                  | Recommendation in the docs                          |
+| -- | ----------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------- |
+| A  | Pricing: €24/year + €2.99/month default vs flat €2/month                                  | `add-validation-landing`   | Yearly-first (better net per subscriber)            |
+| B  | Payment provider: Paddle vs Stripe Managed Payments (get quotes; Lemon Squeezy is closed) | `add-subscription-checkout` | Decide after quotes; Paddle sandbox already works   |
+| C  | Drop "50+ languages"; add a language only with measured demand **and** a native reviewer   | Stage 1+                   | Accept                                              |
+| D  | On-demand audio: tales only, signed-in, spending-capped, deferred to Stage 6              | Stage 6                    | Accept                                              |
+| E  | Localize URL path segments (`/de/geschichten/…`) vs keep `/de/stories/…`                   | `add-story-pages`          | Localize (validated route param, no middleware)     |
+| F  | Git host + CI = GitHub private repo + GitHub Actions                                      | **now (this change)**      | GitHub — Phase 1.2 below executes it                |
+| G  | How test families pre-pay if no provider account is approved yet                          | `add-validation-landing`   | Paid waitlist via whichever provider approves first |
+
+---
+
+## Phase 1 — Accounts and credentials (tasks 1.1–1.6)
+
+### 1.1 Cloudflare account + Workers Paid (`wrangler login`) — ~10 min
+
+1. Sign in (or sign up) at **https://dash.cloudflare.com**.
+2. Billing → Plans → **Workers Paid** (~$5/month). Required for: D1, R2, Durable Objects (the queue), and the 10 MiB bundle limit the budget assumes.
+3. On the dev machine run:
+
+   ```sh
+   pnpm exec wrangler login     # browser opens; authorize
+   pnpm exec wrangler whoami    # should print your account name + account id
+   ```
+
+4. **Tell me:** "wrangler login done". From here on I run every `wrangler` command (creating staging D1/buckets, deploying, migrations, seeding, verifying).
+
+### 1.2 GitHub repository + push (task 1.2) + CI secrets — ~10 min
+
+1. Create a **private** repository (e.g. `fabaluna`) — **empty**, no README/license (the local repo already has history and 53 tasks of uncommitted work).
+2. Either paste me the repo URL and say **"commit and push"** (I make the first commit and push `main`), or run it yourself:
+
+   ```sh
+   git remote add origin git@github.com:<you>/fabaluna.git
+   git add -A && git commit -m "Stage 0: platform foundation (add-platform-foundation)"
+   git push -u origin main
+   ```
+
+3. Create the CI token: dash.cloudflare.com → top-right **My Profile → API Tokens → Create Token** → template **"Edit Cloudflare Workers"**, then **add two permissions**: **D1 → Edit** and **R2 → Edit**; Account Resources → your account. The token is shown **once**.
+4. Repo → **Settings → Secrets and variables → Actions → New repository secret**, twice:
+   - `CLOUDFLARE_API_TOKEN` = the token from step 3
+   - `CLOUDFLARE_ACCOUNT_ID` = the id from `wrangler whoami` (or the dashboard's right sidebar)
+
+### 1.3 Resend account + API key (task 1.3) — ~5 min
+
+1. **https://resend.com** → sign up → **API Keys → Create API Key** → starts `re_…` (shown once).
+2. Sender address: until a domain is verified, Resend's test sender `onboarding@resend.dev` delivers **only to your own account email** — exactly enough for staging sign-in testing. Domain verification (DNS records) can wait until pre-production; magic-link emails to arbitrary addresses need it.
+
+### 1.4 Google OAuth client (task 1.4) — ~10 min
+
+1. **https://console.cloud.google.com** → create a project (e.g. `fabaluna`).
+2. **APIs & Services → OAuth consent screen** → User type **External** → app name + your support email → save. Under **Test users**, add your own address (required while the consent screen is in testing mode).
+3. **Credentials → Create credentials → OAuth client ID → Web application**:
+   - Authorized redirect URI #1: `http://localhost:3000/api/auth/callback/google`
+   - URI #2 — add after staging exists (the client stays editable any time):
+     `https://fabaluna-web-staging.<your-subdomain>.workers.dev/api/auth/callback/google`
+     (the exact subdomain is visible after the first staging deploy; I'll confirm it to you)
+4. Record the **Client ID** (`….apps.googleusercontent.com`) and the **Client secret**.
+
+### 1.5 Paddle sandbox account + API key (task 1.5) — ~5 min
+
+1. **https://www.paddle.com** → sign up → the **sandbox** environment (dashboard: **https://sandbox-v2.paddle.com**).
+2. **Developer tools → API keys** → generate a sandbox API key.
+3. Deliberately **not yet**: the webhook notification destination and its signing secret (`PADDLE_WEBHOOK_SECRET`) are task 8.6 — the destination URL must be your real staging URL, which doesn't exist until I deploy. I'll give you the two-click walkthrough when staging is up.
+
+### 1.6 Allowlist decision (task 1.6) — ~2 min
+
+Decide which addresses may sign in on **staging** and later on **production** — a comma-separated list, e.g. `you@example.com,partner@example.com`. Fail-safe: an empty/missing list refuses everyone. Nothing to do in the repo; it becomes a per-environment secret.
+
+### What NOT to do
+
+- **Do not set `ALLOW_INDEXING`** anywhere — absent = every response `noindex` (fail-safe by design; only `launch-free-mvp` sets it, production only).
+- **Do not put secrets into `wrangler.jsonc`** — secrets are per-environment via `wrangler secret put`.
+- **Do not create production resources yet** — production is task 11.x, only after staging is verified green.
+
+---
+
+## Phase 2 — Hand me one message
+
+Paste me (or say "give me the script" — see the note below):
+
+1. "wrangler login done" (and confirm Workers Paid is active)
+2. GitHub repo URL — and whether I should commit + push
+3. Resend API key, and confirm `EMAIL_FROM=onboarding@resend.dev`
+4. Google client ID + client secret
+5. Paddle sandbox API key
+6. Your allowlist addresses (staging; production can differ later)
+
+> **Secrets-hygiene alternative:** I can hand you a fill-in script instead and you run the `pnpm exec wrangler secret put … --env staging` commands yourself in your own terminal, so the API keys never enter this chat. Say which you prefer.
+
+---
+
+## Phase 3 — What I do after that (no owner time)
+
+Runs automatically, in dependency order, with the tasks they discharge:
+
+1. Commit + push (finishes **1.2**).
+2. Create staging resources (**3.1–3.2**): `d1 create fabaluna-db-staging --jurisdiction=eu`, `d1 create fabaluna-tags-staging`, buckets `fabaluna-cache-staging` / `fabaluna-public-staging` / `fabaluna-private-staging`; real ids replace the placeholders in `wrangler.jsonc`.
+3. Deploy staging (**3.6**) → I send you the staging URL.
+4. **One click for you:** R2 dashboard → `fabaluna-public-staging` → Public access → **Allow** → copy the `https://pub-….r2.dev` URL to me (it becomes `PUBLIC_AUDIO_BASE_URL`).
+5. Set staging secrets (**7.7/8.6 prerequisites**): `BETTER_AUTH_SECRET` (I generate), `BETTER_AUTH_URL`, `AUTH_ALLOWED_EMAILS`, `RESEND_API_KEY`, `EMAIL_FROM`, `GOOGLE_CLIENT_ID/SECRET`, `REVALIDATE_TOKEN`, `PUBLIC_AUDIO_BASE_URL`.
+6. Apply the migration and seed the staging database (**4.4 / 4.6** remote halves).
+7. Staging verification sweep (**5.6, 6.5, 7.7, 9.7**): ISR + revalidation on staging, headers/noindex on staging responses, both sign-in methods incl. an allowlist refusal, playback + seek. **8.6–8.7:** I ask you for ~2 minutes in the Paddle sandbox (create the notification destination pointing at `https://<staging-url>/api/webhooks/paddle`, paste me the signing secret, then run the simulator scenarios: subscription created / renewed / canceled / past-due / duplicate delivery). **10.6:** CI failure drill once the repo is pushed.
+
+## Phase 4 — Production (11.1–11.4, only after staging is green)
+
+Same flow with production names; you approve the manual `deploy-production` workflow (it runs the Playwright suite first). Sandbox-signed deliveries being rejected by production becomes the isolation evidence for 11.4.
+
+## Phase 5 — Device checklists (12.1–12.2, ~15 min, needs iPhone + Android)
+
+Against the staging URL — iPhone **Safari**, Android **Chrome**, per device:
+
+1. Sign in with an allowlisted address (magic link arrives by email).
+2. `/dev/stream-test` → the **free tale** plays.
+3. The **free chapter** plays (it 302-redirects to the public bucket URL).
+4. The **paid chapter** while not entitled → must stay silent (403).
+5. Tell me — I insert a test subscription for your user → the **paid chapter** now plays.
+6. **Seek** (drag the scrubber) → playback continues from the new position.
+7. **Lock the screen mid-playback** → audio keeps playing; lock-screen play/pause and seek controls respond; unlock → state consistent.
+8. Background the browser / switch apps → playback continues.
+
+Report anything odd; I fold the results into the spike report, then we archive the change — that is gate **G0**.

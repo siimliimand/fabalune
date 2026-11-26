@@ -1,0 +1,50 @@
+{
+	"name": "fabaluna",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"packageManager": "pnpm@9.15.9",
+	"scripts": {
+		"dev": "next dev",
+		"build": "next build",
+		"start": "next start",
+		"preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+		"deploy:staging": "wrangler d1 migrations apply fabaluna-db-staging --env staging --remote && opennextjs-cloudflare build && opennextjs-cloudflare deploy --env=staging",
+		"deploy:prod": "wrangler d1 migrations apply fabaluna-db --env production --remote && opennextjs-cloudflare build && opennextjs-cloudflare deploy --env=production",
+		"cf-typegen": "wrangler types --env-interface CloudflareEnv ./cloudflare-env.d.ts",
+		"typecheck": "tsc --noEmit",
+		"lint": "biome check .",
+		"format": "biome check --write .",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"test:e2e": "playwright test",
+		"check:edge-runtime": "tsx scripts/check-edge-runtime.ts",
+		"check:bundle-size": "tsx scripts/check-bundle-size.ts",
+		"check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:edge-runtime && pnpm check:bundle-size"
+	},
+	"dependencies": {
+		"@better-auth/drizzle-adapter": "1.7.28",
+		"@opennextjs/cloudflare": "1.20.19",
+		"better-auth": "1.7.28",
+		"drizzle-orm": "0.45.4",
+		"next": "16.4.6",
+		"react": "19.3.1",
+		"react-dom": "19.3.1",
+		"zod": "4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.9",
+		"@cloudflare/vitest-plugin": "1.9.2",
+		"@playwright/test": "1.65.1",
+		"@tailwindcss/postcss": "4.3.5",
+		"@types/node": "22.20.7",
+		"@types/react": "19.3.3",
+		"@types/react-dom": "19.3.0",
+		"drizzle-kit": "0.31.11",
+		"tailwindcss": "4.3.5",
+		"tsx": "4.23.15",
+		"typescript": "7.0.2",
+		"vitest": "4.1.12",
+		"wrangler": "4.168.0"
+	}
+}
