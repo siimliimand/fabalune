@@ -1,11 +1,11 @@
 ## 1. Prerequisites (owner)
 
 - [ ] 1.1 Create or choose the Cloudflare account, enable the Workers Paid plan, and run `wrangler login` on the development machine
-- [ ] 1.2 Create a private GitHub repository, add it as `origin`, and push `main` (decision F in `docs/implementation-plan.md`)
-- [ ] 1.3 Create a Resend account and an API key
+- [x] 1.2 Create a private GitHub repository, add it as `origin`, and push `main` (decision F in `docs/implementation-plan.md`)
+- [x] 1.3 Create a Resend account and an API key
 - [ ] 1.4 Create a Google Cloud OAuth client with redirect URIs for `http://localhost:3000` and the staging address (`/api/auth/callback/google`)
-- [ ] 1.5 Create a Paddle sandbox account and an API key
-- [ ] 1.6 Decide the allowlisted sign-in addresses for staging and production
+- [x] 1.5 Create a Paddle sandbox account and an API key
+- [x] 1.6 Decide the allowlisted sign-in addresses for staging and production
 
 ## 2. Scaffold and toolchain
 
@@ -23,7 +23,7 @@
 
 ## 3. Cloudflare resources and staging deploy
 
-- [ ] 3.1 Create the staging application database with `wrangler d1 create fabaluna-db-staging --jurisdiction=eu` and the tag-cache database `fabaluna-tags-staging`
+- [x] 3.1 Create the staging application database with `wrangler d1 create fabaluna-db-staging --jurisdiction=eu` and the tag-cache database `fabaluna-tags-staging`
 - [ ] 3.2 Create the staging buckets `fabaluna-cache-staging`, `fabaluna-public-staging` and `fabaluna-private-staging`; confirm the private bucket has no public access
 - [x] 3.3 Write `wrangler.jsonc` with local defaults and `env.staging`: Worker name, compatibility date and `nodejs_compat`, assets, self-reference service, D1, R2 and Durable Object bindings, observability enabled
 - [x] 3.4 Write `open-next.config.ts` with the R2 incremental cache, the Durable Object queue and the D1 tag cache
@@ -35,7 +35,7 @@
 - [x] 4.1 Add `drizzle.config.ts` and `src/db/client.ts` with per-request `getDb()` and `getDbAsync()` (no global client)
 - [x] 4.2 Add the CLI-only Better Auth configuration and generate the auth tables as a Drizzle schema in `src/db/schema/auth.ts`
 - [x] 4.3 Write the content and billing schema of design decision 12 in `src/db/schema/`
-- [ ] 4.4 Generate migration 0001 with `drizzle-kit generate` and apply it to the local and staging databases
+- [x] 4.4 Generate migration 0001 with `drizzle-kit generate` and apply it to the local and staging databases
 - [x] 4.5 Add a test that applies all migrations to an empty database and queries every table
 - [x] 4.6 Write `scripts/seed.ts`: one published English tale, one published English book with three chapters, one draft story, audio asset rows, and upload of a generated 12-minute test MP3 (mono, 96 kbps CBR) to the public and private buckets; runnable against local and staging
 
