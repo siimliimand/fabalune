@@ -28,7 +28,7 @@
 - [x] 3.3 Write `wrangler.jsonc` with local defaults and `env.staging`: Worker name, compatibility date and `nodejs_compat`, assets, self-reference service, D1, R2 and Durable Object bindings, observability enabled
 - [x] 3.4 Write `open-next.config.ts` with the R2 incremental cache, the Durable Object queue and the D1 tag cache
 - [x] 3.5 Generate binding types with `wrangler types` into `cloudflare-env.d.ts` and add a `cf-typegen` script
-- [ ] 3.6 Deploy the placeholder to staging with `opennextjs-cloudflare deploy --env=staging` and confirm it responds; record how the Durable Object migration had to be declared
+- [x] 3.6 Deploy the placeholder to staging with `opennextjs-cloudflare deploy --env=staging` and confirm it responds; record how the Durable Object migration had to be declared
 
 ## 4. Database
 
@@ -46,7 +46,7 @@
 - [x] 5.3 Add `POST /api/admin/revalidate`: bearer token compared in constant time, body validated with zod (`tags`, `paths`), calling `revalidateTag(tag, "max")` and `revalidatePath`
 - [x] 5.4 Unit-test the token check and body validation of the revalidation endpoint
 - [x] 5.5 Add a Playwright test: page renders, a database change is not visible, revalidation is requested, the change is visible; and revalidation without a token returns 401
-- [ ] 5.6 Verify on staging: first request generated and second served from cache (response cache header), a story inserted after deployment is served without redeploying, and an edited story updates after revalidation
+- [x] 5.6 Verify on staging: first request generated and second served from cache (response cache header), a story inserted after deployment is served without redeploying, and an edited story updates after revalidation
 
 ## 6. Indexing block, security headers, health
 
@@ -54,7 +54,7 @@
 - [x] 6.2 Add the baseline security headers and the nonce-free content security policy of design decision 13
 - [x] 6.3 Add `public/_headers` for immutable caching of `/_next/static/*` and `X-Content-Type-Options` on static assets
 - [x] 6.4 Add `GET /api/health` returning the build version and database reachability (200 or 503), with a test for both outcomes
-- [ ] 6.5 Verify on staging that the headers are present on a page, an API route and a 404 response; if not, apply the fallback from the design and record it
+- [x] 6.5 Verify on staging that the headers are present on a page, an API route and a 404 response; if not, apply the fallback from the design and record it
 
 ## 7. Sign-in
 
