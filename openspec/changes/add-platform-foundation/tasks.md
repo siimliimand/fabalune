@@ -24,7 +24,7 @@
 ## 3. Cloudflare resources and staging deploy
 
 - [x] 3.1 Create the staging application database with `wrangler d1 create fabaluna-db-staging --jurisdiction=eu` and the tag-cache database `fabaluna-tags-staging`
-- [ ] 3.2 Create the staging buckets `fabaluna-cache-staging`, `fabaluna-public-staging` and `fabaluna-private-staging`; confirm the private bucket has no public access
+- [x] 3.2 Create the staging buckets `fabaluna-cache-staging`, `fabaluna-public-staging` and `fabaluna-private-staging`; confirm the private bucket has no public access
 - [x] 3.3 Write `wrangler.jsonc` with local defaults and `env.staging`: Worker name, compatibility date and `nodejs_compat`, assets, self-reference service, D1, R2 and Durable Object bindings, observability enabled
 - [x] 3.4 Write `open-next.config.ts` with the R2 incremental cache, the Durable Object queue and the D1 tag cache
 - [x] 3.5 Generate binding types with `wrangler types` into `cloudflare-env.d.ts` and add a `cf-typegen` script
