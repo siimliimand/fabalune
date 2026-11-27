@@ -73,8 +73,8 @@
 - [x] 8.3 Implement the Paddle event parser for subscription events, validated with zod, with tests on sample payloads
 - [x] 8.4 Implement `processBillingEvent` as one D1 batch, with Workers-runtime tests: new event, duplicate event, older event after a newer one, event without a user id
 - [x] 8.5 Add `POST /api/webhooks/[provider]` reading the raw body: 404 for an unknown provider, 401 for a failed signature, 200 otherwise
-- [ ] 8.6 Create a sandbox notification destination pointing at staging and set `PADDLE_WEBHOOK_SECRET` for staging
-- [ ] 8.7 Run the webhook simulator scenarios for subscription created, renewed, past due and canceled; confirm the subscription row after each and the stored events; replay one event to confirm de-duplication; record the timestamp tolerance that real deliveries need
+- [x] 8.6 Create a sandbox notification destination pointing at staging and set `PADDLE_WEBHOOK_SECRET` for staging
+- [x] 8.7 Run the webhook simulator scenarios for subscription created, renewed, past due and canceled; confirm the subscription row after each and the stored events; replay one event to confirm de-duplication; record the timestamp tolerance that real deliveries need
 
 ## 9. Entitlement and paid audio stream
 
