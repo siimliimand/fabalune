@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines which languages Fabaluna offers, how a language version becomes visible to search engines, and how stories are adapted to each language rather than merely translated. The central rule is that nothing is indexed until a native reviewer has approved it.
+
 ## Requirements
+
 ### Requirement: Explicit language list
 
 The system SHALL serve only languages on an explicit list of enabled languages. Estonian and Russian MUST NOT be offered.
@@ -128,4 +130,3 @@ The root address SHALL serve a language chooser that lists exactly the enabled l
 
 - **WHEN** a visitor requests the home page of a language that is not enabled
 - **THEN** the system responds that the page does not exist
-
