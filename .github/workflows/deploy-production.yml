@@ -70,6 +70,7 @@ jobs:
       # .dev.vars carries.
       - name: Prepare local bindings, migrations and seed
         run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
           cp .dev.vars.example .dev.vars
           pnpm exec wrangler d1 migrations apply fabaluna-db --local -y
           pnpm exec tsx scripts/seed.ts --local
