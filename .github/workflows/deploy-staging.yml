@@ -61,6 +61,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The checks below run the pipeline offline rig's mastering tests, which
+      # need the real ffmpeg binary (see ci.yml — the runner image dropped it).
+      - name: Install ffmpeg (the mastering tests)
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+
       # Build before `pnpm check`: check:bundle-size reads .open-next/ and
       # fails by design when no build is present (see ci.yml).
       - name: Build the OpenNext worker
