@@ -20,31 +20,31 @@ locked panel), collection hubs, About and editorial-policy pages, `next-intl`
   markers, episode navigation, locked panel, collection hubs, beta label +
   noindex meta, 11 404 paths, About/editorial-policy).
 - Device matrix `pnpm test:e2e:devices`: **68/68** (34 specs × iPhone WebKit
-  + Android Chromium) — tale playback through the CSP redirect, book
-  overview, episode pages, locked panel, seeking all exercised on both
-  engines.
+  - Android Chromium) — tale playback through the CSP redirect, book
+    overview, episode pages, locked panel, seeking all exercised on both
+    engines.
 
 ## Staging (task 6.1) — `https://staging.fabaluna.com`
 
 CI deployed `5011034` (green), staging re-seeded with the beta fixture
 (`4 stories (1 beta version)`):
 
-| Check | Result |
-| --- | --- |
-| `/api/health` | ok, new build id `e701391b…`, db reachable |
-| `/` chooser | English link present, "Choose your language" |
-| `/en` home | tonight's story = Three Little Pigs (only published tale), Oz highlight |
-| `/en/stories` catalog | exactly the 2 published stories; no beta/draft rows |
-| tale page | About block, "Reviewed by seed", AI-narration note, `Ages 3–7`, `<audio preload="none" src="/api/stream/…">` |
-| book overview | 1× Free, 2× With-subscription markers, episodes 1–3 in order |
-| episode 1 / episode 2 | free player vs locked panel with "Subscriptions open soon" (no price, no checkout) |
-| collection hub | Brothers Grimm → pigs story |
-| beta page | `<meta name="robots" content="noindex, nofollow">` + Beta label + audio-pending note |
-| 404 paths | `/de/stories`, `/en/geschichten`, `/en/collections`, draft slug, episode 99, episode `two` → all 404 |
-| free playback gate | 302 → `https://pub-….r2.dev/en/seed-the-three-little-pigs/ch1-v1.mp3` → 200 `audio/mpeg` (8.6 MB) |
-| paid playback gate | signed-out → 401 `{"error":"sign in required"}` |
-| revalidation | ISR active (`x-opennext: 1`); `POST /api/admin/revalidate` alive (401 without token) |
-| indexing posture | global `X-Robots-Tag: noindex, nofollow` unchanged |
+| Check                 | Result                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `/api/health`         | ok, new build id `e701391b…`, db reachable                                                                   |
+| `/` chooser           | English link present, "Choose your language"                                                                 |
+| `/en` home            | tonight's story = Three Little Pigs (only published tale), Oz highlight                                      |
+| `/en/stories` catalog | exactly the 2 published stories; no beta/draft rows                                                          |
+| tale page             | About block, "Reviewed by seed", AI-narration note, `Ages 3–7`, `<audio preload="none" src="/api/stream/…">` |
+| book overview         | 1× Free, 2× With-subscription markers, episodes 1–3 in order                                                 |
+| episode 1 / episode 2 | free player vs locked panel with "Subscriptions open soon" (no price, no checkout)                           |
+| collection hub        | Brothers Grimm → pigs story                                                                                  |
+| beta page             | `<meta name="robots" content="noindex, nofollow">` + Beta label + audio-pending note                         |
+| 404 paths             | `/de/stories`, `/en/geschichten`, `/en/collections`, draft slug, episode 99, episode `two` → all 404         |
+| free playback gate    | 302 → `https://pub-….r2.dev/en/seed-the-three-little-pigs/ch1-v1.mp3` → 200 `audio/mpeg` (8.6 MB)            |
+| paid playback gate    | signed-out → 401 `{"error":"sign in required"}`                                                              |
+| revalidation          | ISR active (`x-opennext: 1`); `POST /api/admin/revalidate` alive (401 without token)                         |
+| indexing posture      | global `X-Robots-Tag: noindex, nofollow` unchanged                                                           |
 
 The token-authenticated revalidation cycle itself was proven end to end
 locally (`e2e/revalidate.spec.ts`, stale-while-revalidate flow on the new
