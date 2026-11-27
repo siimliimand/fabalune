@@ -3,14 +3,18 @@
 Evidence for `openspec/changes/add-audio-player/` tasks 5.1–5.3, recorded 2026-11-27.
 The physical device checklist (task 5.2) is owner-side — see the last section.
 
-## Local (commit `0ec400f`)
+## Local
 
-- `pnpm check` green: typecheck, biome (178 files), unit suites **228/228**
-  (32 new: sleep-timer expiry/re-arm/fade curve, resume eligibility/throttle,
-  autoplay decision branches, artwork URL branches), edge-runtime check,
-  bundle size 1983.49 KiB gzip of the 7 MiB budget.
-- E2E against the OpenNext preview (`pnpm test:e2e`): **45/45**, including the
-  new `e2e/player.spec.ts` (11 tests):
+Numbers re-run in full on 2026-11-27 at the final state of the change (the
+mid-implementation run at commit `0ec400f` recorded earlier counts; the
+committed suites are the source of truth).
+
+- `pnpm check` green: typecheck, biome (179 files), unit suites **279/279**
+  across 24 files (32 new: sleep-timer expiry/re-arm/fade curve, resume
+  eligibility/throttle, autoplay decision branches, artwork URL branches),
+  edge-runtime check, bundle size 1983.49 KiB gzip of the 7 MiB budget.
+- E2E against the OpenNext preview (`pnpm test:e2e`): **46/46**, including
+  `e2e/player.spec.ts` (12 tests):
   - playback through the custom controls (play → advancing time → pause);
   - resume after reload (seek 8 s, pause-forced save, reload, play → resumes);
   - sleep timer re-armed from a stored near-future deadline fades and stops,
@@ -19,6 +23,11 @@ The physical device checklist (task 5.2) is owner-side — see the last section.
   - "End of this episode" stops at the natural end, no navigation, one-shot;
   - autoplay navigates `/en/stories/seed-the-sleepy-train/1` → `/2` and starts
     from zero without a second gesture (Chromium-scoped, see below);
+  - a running sleep timer keeps its remaining time across the autoplay
+    transition — armed with a near deadline, episode 1 ends, autoplay opens
+    episode 2, the re-armed timer fades and stops there, deadline consumed
+    (the ADDED "Sleep timer continuity" scenario end to end;
+    Chromium-scoped, see below);
   - Oz ep1 → paid ep2 stops quietly on the same page;
   - bedtime persists across reload, `aria-pressed` state, stores off again;
   - keyboard operation (Enter/Space on the play button, arrow keys on the
@@ -31,13 +40,14 @@ The physical device checklist (task 5.2) is owner-side — see the last section.
   committed 30 s fixture `e2e/fixtures/tone-30s.mp3` (Range-aware) — the
   stream endpoint's own contract stays covered by `e2e/stream.spec.ts`. The
   30 s fixture makes natural ends reachable in tests.
-- Device matrix (`pnpm test:e2e:devices`): **89 passed, 1 skipped**. The skip
-  is the gestureless post-navigation autoplay start on iphone-safari (WebKit's
-  MiniBrowser also rejects Chromium launch flags — that is why the flag is
-  applied through a `browserName`-scoped fixture, the stream.spec pattern).
-  The WebKit half of that scenario is exactly the physical lock-screen check
-  below. The bedtime book's two free chapters are the autoplay fixture
-  (additive seed, fixed ULIDs, 30 s audio).
+- Device matrix (`pnpm test:e2e:devices`): **90 passed, 2 skipped**. The skips
+  are the two gestureless post-navigation plays (the autoplay start and the
+  sleep-timer continuity transition) on iphone-safari (WebKit's MiniBrowser
+  also rejects Chromium launch flags — that is why the flag is applied
+  through a `browserName`-scoped fixture, the stream.spec pattern). The
+  WebKit halves are exactly the physical lock-screen check below. The bedtime
+  book's two free chapters are the autoplay fixture (additive seed, fixed
+  ULIDs, 30 s audio).
 
 ## Staging (`https://staging.fabaluna.com`, deploy 46003870327 green)
 

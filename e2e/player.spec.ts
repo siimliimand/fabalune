@@ -242,6 +242,41 @@ test("autoplay navigates to the next free episode and starts it from zero", asyn
 		});
 });
 
+test("a running sleep timer keeps its remaining time across the autoplay transition", async ({
+	page,
+}) => {
+	test.skip(
+		page.context().browser()?.browserType().name() !== "chromium",
+		"The gestureless play-after-navigation is the Chromium-provable half; WebKit's is the physical device checklist",
+	);
+	await page.goto(`${SLEEPY_PATH}/1`);
+	// Arm the timer the way the menu would, with a deadline that outlasts
+	// episode 1's tail but expires DURING episode 2 — the ADDED "Sleep timer
+	// continuity" scenario end to end: episode 1 finishes while the timer
+	// runs, autoplay starts the next episode, the re-armed timer keeps its
+	// remaining time, fades and stops there.
+	await page.evaluate(() => {
+		sessionStorage.setItem("fab:sleepDeadline", String(Date.now() + 9000));
+		sessionStorage.setItem("fab:sleepChoice", "15");
+	});
+	await page.reload();
+	await pressPlay(page);
+	await seekNearEnd(page);
+
+	// Autoplay opens episode 2 and starts it — the timer is not yet expired.
+	await expect(page).toHaveURL(new RegExp(`${SLEEPY_PATH}/2$`), { timeout: 20_000 });
+	await expect.poll(async () => (await audioState(page))?.paused, { timeout: 15_000 }).toBe(false);
+
+	// The re-armed timer expires during episode 2: playback stops and the
+	// stored deadline is consumed.
+	await expect.poll(async () => (await audioState(page))?.paused, { timeout: 15_000 }).toBe(true);
+	await page
+		.evaluate(() => sessionStorage.getItem("fab:sleepDeadline"))
+		.then((value) => {
+			expect(value).toBeNull();
+		});
+});
+
 test("a paid next episode stops quietly (Oz ep1 → paid ep2)", async ({ page }) => {
 	await page.goto(`${BOOK_PATH}/1`);
 	await pressPlay(page);
