@@ -10,7 +10,9 @@ import * as schema from "../../src/db/schema";
 // test-only JSON binding (readD1Migrations at config load → miniflare.bindings).
 const migrations = (env as Cloudflare.Env & { TEST_MIGRATIONS: D1Migration[] }).TEST_MIGRATIONS;
 
-// Every table created by migration 0000_quick_galactus.sql.
+// Every table of the migrations directory: 0000_quick_galactus.sql (the
+// Stage 0 subset) plus the additive 0001_nervous_dragon_lord.sql
+// (add-content-model, the plan's "migration 0002").
 const allTables = [
 	schema.user,
 	schema.session,
@@ -23,6 +25,12 @@ const allTables = [
 	schema.audioAssets,
 	schema.subscriptions,
 	schema.webhookEvents,
+	schema.collections,
+	schema.collectionI18n,
+	schema.storyCollections,
+	schema.voices,
+	schema.storyCast,
+	schema.storyRestrictions,
 ] as const;
 
 // The drizzle instance does not connect at construction, so it is safe to
@@ -36,7 +44,7 @@ describe("D1 migrations on an empty database", () => {
 		await applyD1Migrations(env.DB, migrations);
 	});
 
-	it("applies every migration and leaves all 11 tables queryable and empty", async () => {
+	it("applies every migration and leaves all 17 tables queryable and empty", async () => {
 		expect(migrations.length).toBeGreaterThanOrEqual(1);
 
 		for (const table of allTables) {

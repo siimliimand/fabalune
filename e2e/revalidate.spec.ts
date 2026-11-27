@@ -27,15 +27,17 @@
  *     `reuseExistingServer` would happily reuse a stale workerd on 8787 —
  *     make sure the port is free before starting this suite.
  *
- * Rerun safety: ids and the slug are derived from a per-run timestamp, and
- * beforeAll first deletes any leftover rows from crashed runs whose slug lives
- * in the `e2e-reval-` namespace.
+ * Rerun safety: the slug is derived from a per-run timestamp (ids are fresh
+ * ULIDs from the shared src/lib/ulid.ts helper), and beforeAll first deletes
+ * any leftover rows from crashed runs whose slug lives in the `e2e-reval-`
+ * namespace.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { newUlid } from "../src/lib/ulid";
 
 const REPO_ROOT = join(fileURLToPath(new URL("..", import.meta.url)));
 const WRANGLER_BIN = join(REPO_ROOT, "node_modules", "wrangler", "bin", "wrangler.js");
@@ -45,35 +47,15 @@ const D1_DATABASE = "fabaluna-db";
 // Run-unique test data
 // ---------------------------------------------------------------------------
 
-/** Crockford base32 (ULID alphabet, as in scripts/seed.ts). */
-const ULID_ENCODING = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-
-/** Deterministic 26-char ULID-shaped id: 10 time chars + 16 PRNG chars. */
-function makeUlid(timestampMs: number, salt: number): string {
-	const chars = new Array<string>(26);
-	let time = timestampMs;
-	for (let i = 9; i >= 0; i--) {
-		chars[i] = ULID_ENCODING[time % 32];
-		time = Math.floor(time / 32);
-	}
-	// mulberry32 PRNG seeded by (timestamp ^ salt) — stable within a run, unique across runs.
-	let state = (timestampMs ^ salt) >>> 0;
-	for (let i = 10; i < 26; i++) {
-		state = (state + 0x6d2b79f5) >>> 0;
-		let t = state;
-		t = Math.imul(t ^ (t >>> 15), t | 1);
-		t ^= t + (Math.imul(t ^ (t >>> 7), t | 61) ^ t);
-		chars[i] = ULID_ENCODING[((t ^ (t >>> 14)) >>> 0) % 32];
-	}
-	return chars.join("");
-}
-
 const RUN_TS = Date.now();
 const RUN_SUFFIX = RUN_TS.toString(36);
 
-const STORY_ID = makeUlid(RUN_TS, 1);
-const CHAPTER_ID = makeUlid(RUN_TS, 2);
-const CHAPTER_I18N_ID = makeUlid(RUN_TS, 3);
+// Shared ULID helper (add-content-model decision 6): fresh random ids per run,
+// unique within the run on 80 random bits. Rerun safety does not depend on the
+// ids anyway — beforeAll cleans up by the run-unique slug namespace below.
+const STORY_ID = newUlid(RUN_TS);
+const CHAPTER_ID = newUlid(RUN_TS);
+const CHAPTER_I18N_ID = newUlid(RUN_TS);
 
 const SLUG = `e2e-reval-${RUN_SUFFIX}`;
 const STORY_PATH = `/en/stories/${SLUG}`;

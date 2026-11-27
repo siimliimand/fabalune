@@ -20,6 +20,8 @@
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { r2KeySchema } from "../src/lib/audio/r2-key";
+import { newUlid } from "../src/lib/ulid";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -65,35 +67,6 @@ const TARGETS: Record<Mode, WranglerTarget> = {
 };
 
 // ---------------------------------------------------------------------------
-// ULID (Crockford base32, 26 chars: 10 time + 16 randomness; monotonic not required)
-// ---------------------------------------------------------------------------
-
-const ULID_ENCODING = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-
-function generateUlid(now = Date.now()): string {
-	const chars = new Array<string>(26);
-	let time = now;
-	for (let i = 9; i >= 0; i--) {
-		chars[i] = ULID_ENCODING[time % 32];
-		time = Math.floor(time / 32);
-	}
-	const random = globalThis.crypto.getRandomValues(new Uint8Array(10)); // 80 bits
-	let bits = 0;
-	let bitCount = 0;
-	let index = 10;
-	for (const byte of random) {
-		bits = (bits << 8) | byte;
-		bitCount += 8;
-		while (bitCount >= 5) {
-			chars[index] = ULID_ENCODING[(bits >>> (bitCount - 5)) & 31];
-			index += 1;
-			bitCount -= 5;
-		}
-	}
-	return chars.join("");
-}
-
-// ---------------------------------------------------------------------------
 // Fixed seed ids — frozen ULIDs; re-runs delete and re-insert exactly these rows.
 // Convention: <role>-<what>[-<n>]; see SEED_IDS comments.
 // ---------------------------------------------------------------------------
@@ -114,6 +87,15 @@ const SEED_IDS = {
 	audioBook1V1: "01M8C3360WSYNBVZ6KXTSZ08NG",
 	audioBook2V1: "01M8C3360W9FRQDWJH96BR5F7S",
 	audioBook3V1: "01M8C3360WQQBYE07ESTKHH522",
+	// add-content-model (task 4.1): collections, per-language collection rows
+	// and seed voices for the per-story cast.
+	collectionGrimm: "01M7Q5CQG09ZDBNEWA3THNE6C2",
+	collectionOz: "01M7Q5CQG174K87CWS3TKZYR0R",
+	voiceNarrator: "01M7Q5CQG2MVBQEV7ERJS35T4Y",
+	voicePig: "01M7Q5CQG37GZV105G2GHDQ5SC",
+	voiceWolf: "01M7Q5CQG43FZC44DF3HK48KH3",
+	voiceDorothy: "01M7Q5CQG5RTZ34GE1XPKB6GTE",
+	voiceScarecrow: "01M7Q5CQG6WD4WR3VKMFQPQK3W",
 } as const;
 
 const SEED_STORY_IDS = [SEED_IDS.storyTale, SEED_IDS.storyBook, SEED_IDS.storyDraft];
@@ -135,9 +117,21 @@ const SEED_AUDIO_IDS = [
 	SEED_IDS.audioBook2V1,
 	SEED_IDS.audioBook3V1,
 ];
+const SEED_COLLECTION_IDS = [SEED_IDS.collectionGrimm, SEED_IDS.collectionOz];
+const SEED_VOICE_IDS = [
+	SEED_IDS.voiceNarrator,
+	SEED_IDS.voicePig,
+	SEED_IDS.voiceWolf,
+	SEED_IDS.voiceDorothy,
+	SEED_IDS.voiceScarecrow,
+];
 
 // All seed timestamps share this instant so runs stay deterministic.
 const SEED_TIMESTAMP_MS = Date.parse("2026-11-26T00:00:00Z");
+
+// The restriction demo row (task 4.1): the draft story restricted in de until
+// 2027, so the market-restriction filter has a fixture. Its own fixed instant.
+const SEED_RESTRICTION_UNTIL_MS = Date.parse("2027-01-01T00:00:00Z");
 
 // ---------------------------------------------------------------------------
 // Seed content
@@ -175,6 +169,109 @@ const AUDIO_ROWS: readonly AudioRow[] = [
 const TALE_SLUG = "seed-the-three-little-pigs";
 const BOOK_SLUG = "seed-the-wonderful-wizard-of-oz";
 const DRAFT_SLUG = "seed-draft-story";
+
+// ---------------------------------------------------------------------------
+// Collections, cast and voices (task 4.1)
+// ---------------------------------------------------------------------------
+
+/** Per-language display rows; slugs live in the script's "seed-" namespace. */
+const COLLECTION_I18N_ROWS: ReadonlyArray<{
+	readonly collectionId: string;
+	readonly lang: string;
+	readonly slug: string;
+	readonly name: string;
+}> = [
+	{
+		collectionId: SEED_IDS.collectionGrimm,
+		lang: "en",
+		slug: "seed-brothers-grimm",
+		name: "Brothers Grimm",
+	},
+	{
+		collectionId: SEED_IDS.collectionGrimm,
+		lang: "de",
+		slug: "seed-brueder-grimm",
+		name: "Brüder Grimm",
+	},
+	{ collectionId: SEED_IDS.collectionOz, lang: "en", slug: "seed-oz-series", name: "Oz Series" },
+	{ collectionId: SEED_IDS.collectionOz, lang: "de", slug: "seed-oz-serie", name: "Oz-Serie" },
+];
+
+const STORY_COLLECTION_ROWS: ReadonlyArray<{
+	readonly storyId: string;
+	readonly collectionId: string;
+}> = [
+	{ storyId: SEED_IDS.storyTale, collectionId: SEED_IDS.collectionGrimm },
+	{ storyId: SEED_IDS.storyBook, collectionId: SEED_IDS.collectionOz },
+];
+
+const VOICE_ROWS: ReadonlyArray<{
+	readonly id: string;
+	readonly providerVoiceId: string;
+	readonly displayName: string;
+	readonly settings: string;
+}> = [
+	{
+		id: SEED_IDS.voiceNarrator,
+		providerVoiceId: "seed-narrator",
+		displayName: "Seed Narrator",
+		settings: '{"stability":0.75,"similarity_boost":0.8}',
+	},
+	{
+		id: SEED_IDS.voicePig,
+		providerVoiceId: "seed-pig",
+		displayName: "Seed First Pig",
+		settings: '{"stability":0.6,"similarity_boost":0.7}',
+	},
+	{
+		id: SEED_IDS.voiceWolf,
+		providerVoiceId: "seed-wolf",
+		displayName: "Seed Wolf",
+		settings: '{"stability":0.5,"similarity_boost":0.9}',
+	},
+	{
+		id: SEED_IDS.voiceDorothy,
+		providerVoiceId: "seed-dorothy",
+		displayName: "Seed Dorothy",
+		settings: '{"stability":0.7,"similarity_boost":0.75}',
+	},
+	{
+		id: SEED_IDS.voiceScarecrow,
+		providerVoiceId: "seed-scarecrow",
+		displayName: "Seed Scarecrow",
+		settings: '{"stability":0.55,"similarity_boost":0.8}',
+	},
+];
+
+/** The cast per story and language (audio-narration); voices are shared resources. */
+const STORY_CAST_ROWS: ReadonlyArray<{
+	readonly storyId: string;
+	readonly lang: string;
+	readonly character: string;
+	readonly voiceId: string;
+}> = [
+	{
+		storyId: SEED_IDS.storyTale,
+		lang: "en",
+		character: "Narrator",
+		voiceId: SEED_IDS.voiceNarrator,
+	},
+	{ storyId: SEED_IDS.storyTale, lang: "en", character: "First Pig", voiceId: SEED_IDS.voicePig },
+	{ storyId: SEED_IDS.storyTale, lang: "en", character: "Wolf", voiceId: SEED_IDS.voiceWolf },
+	{
+		storyId: SEED_IDS.storyBook,
+		lang: "en",
+		character: "Narrator",
+		voiceId: SEED_IDS.voiceNarrator,
+	},
+	{ storyId: SEED_IDS.storyBook, lang: "en", character: "Dorothy", voiceId: SEED_IDS.voiceDorothy },
+	{
+		storyId: SEED_IDS.storyBook,
+		lang: "en",
+		character: "Scarecrow",
+		voiceId: SEED_IDS.voiceScarecrow,
+	},
+];
 
 const TALE_TEXT = [
 	"Once upon a time three little pigs left home to build houses of their own. The first pig made his house of straw, because it was quick and easy, and the second pig made his of sticks.",
@@ -290,6 +387,13 @@ function sqlIdList(ids: readonly string[]): string {
 }
 
 function buildSeedSql(bytes: number, durationS: number): string {
+	// The seed is the only r2_key writer today — every key it writes is
+	// validated through the shared schema (add-content-model design decision
+	// 7). Throws with the schema's message on the first invalid key.
+	for (const row of AUDIO_ROWS) {
+		r2KeySchema.parse(row.r2Key);
+	}
+
 	const ts = String(SEED_TIMESTAMP_MS);
 	const pdNotes = "Seed data for the Stage 0 technical spike; not a real catalog entry.";
 
@@ -301,10 +405,13 @@ function buildSeedSql(bytes: number, durationS: number): string {
 		`(${sqlString(SEED_IDS.storyDraft)}, 'tale', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'draft', ${ts}, ${ts})`,
 	].join(",\n\t");
 
+	// story_i18n gains seo_title/seo_desc in migration 0002; the published
+	// rows carry them (nullable until the SEO change consumes them), the
+	// draft row stays null.
 	const storyI18nValues = [
-		`(${sqlString(SEED_IDS.storyTale)}, 'en', ${sqlString(TALE_SLUG)}, 'The Three Little Pigs', ${sqlString("Three pigs, three houses, and one very out-of-breath wolf: a retelling for bedtime.")}, ${sqlString("A seed retelling of the English fairy tale, written for the Stage 0 spike so the stream, cache and page work has real content to serve.")}, 'published', ${sqlString("seed")}, ${ts})`,
-		`(${sqlString(SEED_IDS.storyBook)}, 'en', ${sqlString(BOOK_SLUG)}, 'The Wonderful Wizard of Oz', ${sqlString("A cyclone carries Dorothy and Toto to Oz; the first three chapters of the seed book.")}, ${sqlString("Seed chapters one to three, retold for the Stage 0 spike. Chapter 1 is free; chapters 2 and 3 stand in for paid audio.")}, 'published', ${sqlString("seed")}, ${ts})`,
-		`(${sqlString(SEED_IDS.storyDraft)}, 'en', ${sqlString(DRAFT_SLUG)}, 'Seed Draft Story', ${sqlString("Draft summary; filled in before review.")}, ${sqlString("Draft about-this-tale text; filled in before review.")}, 'draft', ${sqlNullableString(null)}, ${sqlNullableInt(null)})`,
+		`(${sqlString(SEED_IDS.storyTale)}, 'en', ${sqlString(TALE_SLUG)}, 'The Three Little Pigs', ${sqlString("Three pigs, three houses, and one very out-of-breath wolf: a retelling for bedtime.")}, ${sqlString("A seed retelling of the English fairy tale, written for the Stage 0 spike so the stream, cache and page work has real content to serve.")}, ${sqlString("The Three Little Pigs — a bedtime retelling")}, ${sqlString("Three pigs, three houses and one out-of-breath wolf, retold for bedtime with free AI narration.")}, 'published', ${sqlString("seed")}, ${ts})`,
+		`(${sqlString(SEED_IDS.storyBook)}, 'en', ${sqlString(BOOK_SLUG)}, 'The Wonderful Wizard of Oz', ${sqlString("A cyclone carries Dorothy and Toto to Oz; the first three chapters of the seed book.")}, ${sqlString("Seed chapters one to three, retold for the Stage 0 spike. Chapter 1 is free; chapters 2 and 3 stand in for paid audio.")}, ${sqlString("The Wonderful Wizard of Oz — free first chapters")}, ${sqlString("Read and hear the first chapters of Oz for free; the full book comes with the subscription.")}, 'published', ${sqlString("seed")}, ${ts})`,
+		`(${sqlString(SEED_IDS.storyDraft)}, 'en', ${sqlString(DRAFT_SLUG)}, 'Seed Draft Story', ${sqlString("Draft summary; filled in before review.")}, ${sqlString("Draft about-this-tale text; filled in before review.")}, ${sqlNullableString(null)}, ${sqlNullableString(null)}, 'draft', ${sqlNullableString(null)}, ${sqlNullableInt(null)})`,
 	].join(",\n\t");
 
 	const chapterValues = [
@@ -320,11 +427,16 @@ function buildSeedSql(bytes: number, durationS: number): string {
 		"Chapter 2: The Council with the Munchkins",
 		"Chapter 3: How Dorothy Saved the Scarecrow",
 	];
+	// chapter_i18n gains script_json/est_minutes/text_version/similarity_flag/
+	// similarity_note in migration 0002: the seed pins text_version 1 and
+	// similarity_flag 0 explicitly, carries est_minutes (the tale sits in the
+	// "short" catalog bucket, the book totals 21 minutes — "long"), and
+	// leaves script_json and the similarity note to the pipeline.
 	const chapterI18nValues = [
-		`(${sqlString(SEED_IDS.chapterI18nTale1En)}, ${sqlString(SEED_IDS.chapterTale1)}, 'en', ${sqlString(chapterTitles[0])}, ${sqlString(TALE_TEXT)}, 'published')`,
-		`(${sqlString(SEED_IDS.chapterI18nBook1En)}, ${sqlString(SEED_IDS.chapterBook1)}, 'en', ${sqlString(chapterTitles[1])}, ${sqlString(BOOK_CHAPTER_TEXTS[0])}, 'published')`,
-		`(${sqlString(SEED_IDS.chapterI18nBook2En)}, ${sqlString(SEED_IDS.chapterBook2)}, 'en', ${sqlString(chapterTitles[2])}, ${sqlString(BOOK_CHAPTER_TEXTS[1])}, 'published')`,
-		`(${sqlString(SEED_IDS.chapterI18nBook3En)}, ${sqlString(SEED_IDS.chapterBook3)}, 'en', ${sqlString(chapterTitles[3])}, ${sqlString(BOOK_CHAPTER_TEXTS[2])}, 'published')`,
+		`(${sqlString(SEED_IDS.chapterI18nTale1En)}, ${sqlString(SEED_IDS.chapterTale1)}, 'en', ${sqlString(chapterTitles[0])}, ${sqlString(TALE_TEXT)}, ${sqlNullableString(null)}, 4, 1, 0, ${sqlNullableString(null)}, 'published')`,
+		`(${sqlString(SEED_IDS.chapterI18nBook1En)}, ${sqlString(SEED_IDS.chapterBook1)}, 'en', ${sqlString(chapterTitles[1])}, ${sqlString(BOOK_CHAPTER_TEXTS[0])}, ${sqlNullableString(null)}, 6, 1, 0, ${sqlNullableString(null)}, 'published')`,
+		`(${sqlString(SEED_IDS.chapterI18nBook2En)}, ${sqlString(SEED_IDS.chapterBook2)}, 'en', ${sqlString(chapterTitles[2])}, ${sqlString(BOOK_CHAPTER_TEXTS[1])}, ${sqlNullableString(null)}, 7, 1, 0, ${sqlNullableString(null)}, 'published')`,
+		`(${sqlString(SEED_IDS.chapterI18nBook3En)}, ${sqlString(SEED_IDS.chapterBook3)}, 'en', ${sqlString(chapterTitles[3])}, ${sqlString(BOOK_CHAPTER_TEXTS[2])}, ${sqlNullableString(null)}, 8, 1, 0, ${sqlNullableString(null)}, 'published')`,
 	].join(",\n\t");
 
 	const audioValues = AUDIO_ROWS.map(
@@ -332,21 +444,58 @@ function buildSeedSql(bytes: number, durationS: number): string {
 			`(${sqlString(row.id)}, ${sqlString(row.chapterI18nId)}, 1, 'ready', ${sqlString(row.r2Key)}, ${bytes}, ${durationS}, 'audio/mpeg')`,
 	).join(",\n\t");
 
+	const collectionValues = SEED_COLLECTION_IDS.map((id) => `(${sqlString(id)}, ${ts})`).join(
+		",\n\t",
+	);
+
+	const collectionI18nValues = COLLECTION_I18N_ROWS.map(
+		(row) =>
+			`(${sqlString(row.collectionId)}, ${sqlString(row.lang)}, ${sqlString(row.slug)}, ${sqlString(row.name)})`,
+	).join(",\n\t");
+
+	const storyCollectionValues = STORY_COLLECTION_ROWS.map(
+		(row) => `(${sqlString(row.storyId)}, ${sqlString(row.collectionId)})`,
+	).join(",\n\t");
+
+	const voiceValues = VOICE_ROWS.map(
+		(row) =>
+			`(${sqlString(row.id)}, 'seed', ${sqlString(row.providerVoiceId)}, 'en', ${sqlString(row.displayName)}, ${sqlString(row.settings)})`,
+	).join(",\n\t");
+
+	const castValues = STORY_CAST_ROWS.map(
+		(row) =>
+			`(${sqlString(row.storyId)}, ${sqlString(row.lang)}, ${sqlString(row.character)}, ${sqlString(row.voiceId)})`,
+	).join(",\n\t");
+
+	const restrictionValues = `(${sqlString(SEED_IDS.storyDraft)}, 'de', ${String(SEED_RESTRICTION_UNTIL_MS)})`;
+
 	return [
 		"-- cleanup, child tables first (re-runs converge to the same state)",
 		`DELETE FROM audio_assets WHERE id IN (${sqlIdList(SEED_AUDIO_IDS)});`,
 		`DELETE FROM chapter_i18n WHERE id IN (${sqlIdList(SEED_CHAPTER_I18N_IDS)});`,
 		`DELETE FROM chapters WHERE id IN (${sqlIdList(SEED_CHAPTER_IDS)});`,
+		`DELETE FROM story_cast WHERE story_id IN (${sqlIdList(SEED_STORY_IDS)});`,
+		`DELETE FROM story_restrictions WHERE story_id IN (${sqlIdList(SEED_STORY_IDS)});`,
+		`DELETE FROM story_collections WHERE story_id IN (${sqlIdList(SEED_STORY_IDS)}) OR collection_id IN (${sqlIdList(SEED_COLLECTION_IDS)});`,
 		// "seed-" is this script's slug namespace; catches stale i18n rows from older runs.
 		`DELETE FROM story_i18n WHERE slug LIKE 'seed-%';`,
 		`DELETE FROM stories WHERE id IN (${sqlIdList(SEED_STORY_IDS)});`,
+		`DELETE FROM collection_i18n WHERE collection_id IN (${sqlIdList(SEED_COLLECTION_IDS)});`,
+		`DELETE FROM collections WHERE id IN (${sqlIdList(SEED_COLLECTION_IDS)});`,
+		`DELETE FROM voices WHERE id IN (${sqlIdList(SEED_VOICE_IDS)});`,
 		"",
 		"-- seed rows, parent tables first",
 		`INSERT INTO stories (id, type, origin_lang, source_collection, pd_source_ref, pd_notes, age_min, age_max, status, created_at, updated_at) VALUES\n\t${storyValues};`,
-		`INSERT INTO story_i18n (story_id, lang, slug, title, summary, about_md, status, reviewed_by, reviewed_at) VALUES\n\t${storyI18nValues};`,
+		`INSERT INTO story_i18n (story_id, lang, slug, title, summary, about_md, seo_title, seo_desc, status, reviewed_by, reviewed_at) VALUES\n\t${storyI18nValues};`,
 		`INSERT INTO chapters (id, story_id, number) VALUES\n\t${chapterValues};`,
-		`INSERT INTO chapter_i18n (id, chapter_id, lang, title, text_md, status) VALUES\n\t${chapterI18nValues};`,
+		`INSERT INTO chapter_i18n (id, chapter_id, lang, title, text_md, script_json, est_minutes, text_version, similarity_flag, similarity_note, status) VALUES\n\t${chapterI18nValues};`,
 		`INSERT INTO audio_assets (id, chapter_i18n_id, version, status, r2_key, bytes, duration_s, content_type) VALUES\n\t${audioValues};`,
+		`INSERT INTO collections (id, created_at) VALUES\n\t${collectionValues};`,
+		`INSERT INTO collection_i18n (collection_id, lang, slug, name) VALUES\n\t${collectionI18nValues};`,
+		`INSERT INTO story_collections (story_id, collection_id) VALUES\n\t${storyCollectionValues};`,
+		`INSERT INTO voices (id, provider, provider_voice_id, lang, display_name, settings_json) VALUES\n\t${voiceValues};`,
+		`INSERT INTO story_cast (story_id, lang, character, voice_id) VALUES\n\t${castValues};`,
+		`INSERT INTO story_restrictions (story_id, lang, restricted_until) VALUES\n\t${restrictionValues};`,
 		"",
 	].join("\n");
 }
@@ -459,7 +608,7 @@ function printFreshIds(): void {
 	for (const [name, id] of Object.entries(SEED_IDS)) {
 		console.log(`${name}\t${id}`);
 	}
-	console.log(`fresh story id:\t${generateUlid()}`);
+	console.log(`fresh story id:\t${newUlid()}`);
 }
 
 async function main(): Promise<void> {
@@ -509,6 +658,8 @@ async function main(): Promise<void> {
 
 		console.log(
 			`seed: done — 3 stories, 4 chapters, 4 chapter_i18n, 4 audio_assets, ` +
+				`${SEED_COLLECTION_IDS.length} collections (${COLLECTION_I18N_ROWS.length} i18n rows), ` +
+				`${VOICE_ROWS.length} voices, ${STORY_CAST_ROWS.length} cast rows, 1 restriction demo, ` +
 				`${AUDIO_ROWS.length * 2} R2 uploads`,
 		);
 		await rm(tempDir, { recursive: true, force: true });

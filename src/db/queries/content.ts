@@ -1,0 +1,406 @@
+/**
+ * The typed query layer — the single read surface for content
+ * (add-content-model design decision 5). Story by language and slug, a story
+ * with its ordered episodes and the free/paid boundary, the catalog listing
+ * with its filters, collections with their stories, and the per-story cast.
+ *
+ * Publication states, market restrictions and the free-chapters boundary are
+ * applied IN SQL, not in JavaScript, so one D1 round trip returns exactly the
+ * servable rows — D1 round trips are the latency budget on Workers. Pages
+ * must not bypass this module with raw drizzle calls; `add-story-pages` will
+ * consume these functions through its cache wrappers.
+ *
+ * Every function takes the `Db` instance as its first argument (the caller
+ * resolves it from the request context), which also lets the Workers-runtime
+ * tests inject their own database — the same seam as `handleStream`.
+ *
+ * Relative imports only: this module runs in the Workers-runtime vitest
+ * project, whose in-workerd resolver does not apply tsconfig path aliases
+ * (see the note in src/lib/stream.ts).
+ */
+
+import { and, asc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
+import type { Db } from "../../db/client";
+import {
+	type AudioAsset,
+	audioAssets,
+	type Chapter,
+	type ChapterI18n,
+	type Collection,
+	type CollectionI18n,
+	chapterI18n,
+	chapters,
+	collectionI18n,
+	collections,
+	type Story,
+	type StoryI18n,
+	stories,
+	storyCast,
+	storyCollections,
+	storyI18n,
+	storyRestrictions,
+	type Voice,
+	voices,
+} from "../../db/schema";
+import type { AudioStatus, StoryI18nStatus, StoryType } from "../../db/schema/vocabulary";
+
+/** The only statuses visitor-facing queries serve (design decision 2). */
+const PUBLISHED = "published" satisfies StoryI18nStatus;
+const AUDIO_READY = "ready" satisfies AudioStatus;
+
+/**
+ * Length-bucket thresholds in estimated listening minutes (design decision
+ * 5): under 6 / 6–10 / over 10. Tales of 900–1,400 words sit in the middle
+ * bucket at reading pace. A starting point — tunable when the catalog pages
+ * land, without a migration.
+ */
+const SHORT_MAX_MINUTES = 6;
+const MEDIUM_MAX_MINUTES = 10;
+
+export type LengthBucket = "short" | "medium" | "long";
+
+/**
+ * SQL predicate: the story is not restricted in `lang` at `now`
+ * (content-catalog "Per-market restrictions"). Must only be used in queries
+ * whose FROM/JOIN carries the `stories` table.
+ */
+function visibleInMarket(lang: string, now: number): SQL {
+	return sql`NOT EXISTS (
+		SELECT 1 FROM ${storyRestrictions}
+		WHERE ${storyRestrictions.storyId} = ${stories.id}
+			AND ${storyRestrictions.lang} = ${lang}
+			AND ${storyRestrictions.restrictedUntil} > ${now}
+	)`;
+}
+
+/** Options shared by the story-resolution functions. */
+export type GetStoryOptions = {
+	/**
+	 * Pipeline/admin escape hatch (design decision 2): with this flag, draft
+	 * and beta language versions are returned and market restrictions are
+	 * ignored, so the pipeline can work on what it may not yet publish.
+	 * Without it (the default), only `published` versions in unrestricted
+	 * markets are visible — draft and beta never leak.
+	 */
+	includeUnpublished?: boolean;
+	/** Clock override for tests; defaults to `Date.now()`. */
+	now?: number;
+};
+
+export type FoundStory = { story: Story; i18n: StoryI18n };
+
+/**
+ * One story language version by (lang, slug), published-only by default.
+ * Returns null when the version does not exist or is not servable in that
+ * market — the caller turns null into a 404.
+ */
+export async function getStoryBySlug(
+	db: Db,
+	lang: string,
+	slug: string,
+	opts: GetStoryOptions = {},
+): Promise<FoundStory | null> {
+	const now = opts.now ?? Date.now();
+	const filters = [eq(storyI18n.lang, lang), eq(storyI18n.slug, slug)];
+	if (!opts.includeUnpublished) {
+		filters.push(
+			eq(stories.status, PUBLISHED),
+			eq(storyI18n.status, PUBLISHED),
+			visibleInMarket(lang, now),
+		);
+	}
+	const [row] = await db
+		.select({ story: stories, i18n: storyI18n })
+		.from(storyI18n)
+		.innerJoin(stories, eq(stories.id, storyI18n.storyId))
+		.where(and(...filters))
+		// (lang, slug) is unique in story_i18n; limit(1) is belt and braces.
+		.limit(1);
+	return row ?? null;
+}
+
+export type StoryEpisode = {
+	chapter: Chapter;
+	i18n: ChapterI18n;
+	/** The newest `ready` audio asset of this chapter language version, or null. */
+	audio: AudioAsset | null;
+	/**
+	 * The free/paid boundary from `stories.free_chapters`, applied in SQL
+	 * alongside the row: a tale is fully free; a book's chapters
+	 * 1..free_chapters are free. The same rule as `isFreeChapter`
+	 * (src/lib/entitlement.ts), which the stream handler enforces per request.
+	 */
+	isFree: boolean;
+};
+
+/**
+ * Ordered episodes of one story in a language: chapters by number ascending,
+ * each with its language version (chapters without a row in the requested
+ * language are skipped) and the newest `ready` audio attached. The ready
+ * audio rows are fetched in a second query; picking the newest per chapter
+ * version reduces the already-filtered rows.
+ */
+export async function getStoryEpisodes(
+	db: Db,
+	story: Pick<Story, "id" | "type" | "freeChapters">,
+	lang: string,
+): Promise<StoryEpisode[]> {
+	const episodeQuery = db
+		.select({
+			chapter: chapters,
+			i18n: chapterI18n,
+			// SQLite answers 1/0; normalized to a boolean below.
+			isFree:
+				sql<number>`CASE WHEN ${stories.type} = 'tale' THEN 1 ELSE CASE WHEN ${chapters.number} <= ${stories.freeChapters} THEN 1 ELSE 0 END END`.as(
+					"is_free",
+				),
+		})
+		.from(chapters)
+		.innerJoin(stories, eq(stories.id, chapters.storyId))
+		.innerJoin(chapterI18n, and(eq(chapterI18n.chapterId, chapters.id), eq(chapterI18n.lang, lang)))
+		.where(eq(chapters.storyId, story.id))
+		.orderBy(asc(chapters.number));
+
+	const readyAudioQuery = db
+		.select({ asset: audioAssets })
+		.from(audioAssets)
+		.innerJoin(chapterI18n, eq(chapterI18n.id, audioAssets.chapterI18nId))
+		.innerJoin(chapters, eq(chapters.id, chapterI18n.chapterId))
+		.where(
+			and(
+				eq(chapters.storyId, story.id),
+				eq(chapterI18n.lang, lang),
+				eq(audioAssets.status, AUDIO_READY),
+			),
+		);
+
+	// Two sequential queries, deliberately NOT db.batch(): the D1 batch decoder
+	// of drizzle-orm 0.45.4 drops the last selected field when it is a raw
+	// `sql` fragment (the is_free CASE), which would silently lose the
+	// boundary. Verified against the installed version — revisit if drizzle
+	// fixes the batch mapping.
+	const episodeRows = await episodeQuery;
+	const audioRows = await readyAudioQuery;
+
+	// Regenerating narration inserts a new row with the next version; keep the
+	// newest ready one per chapter language version.
+	const newestAudio = new Map<string, AudioAsset>();
+	for (const { asset } of audioRows) {
+		const current = newestAudio.get(asset.chapterI18nId);
+		if (!current || asset.version > current.version) {
+			newestAudio.set(asset.chapterI18nId, asset);
+		}
+	}
+
+	return episodeRows.map((row) => ({
+		chapter: row.chapter,
+		i18n: row.i18n,
+		audio: newestAudio.get(row.i18n.id) ?? null,
+		isFree: row.isFree === 1,
+	}));
+}
+
+export type StoryDetail = FoundStory & { episodes: StoryEpisode[] };
+
+/**
+ * One story language version with its ordered episodes — the full page data
+ * (story, then episodes + audio).
+ */
+export async function getStoryDetail(
+	db: Db,
+	lang: string,
+	slug: string,
+	opts: GetStoryOptions = {},
+): Promise<StoryDetail | null> {
+	const found = await getStoryBySlug(db, lang, slug, opts);
+	if (!found) {
+		return null;
+	}
+	const episodes = await getStoryEpisodes(db, found.story, lang);
+	return { ...found, episodes };
+}
+
+/** Filters of the catalog listing; every filter is optional and conjunctive. */
+export type CatalogFilters = {
+	/** Only this story type ("tale" or "book"). */
+	type?: StoryType;
+	/** Only stories that are members of the collection with this per-language slug. */
+	collectionSlug?: string;
+	/**
+	 * Requested age window: a story matches when its recommended bracket
+	 * [age_min, age_max] overlaps the window (a story for 4–8 shows under a
+	 * 6–9 filter).
+	 */
+	ageMin?: number;
+	ageMax?: number;
+	/** Only stories whose summed est_minutes lands in this bucket. */
+	lengthBucket?: LengthBucket;
+	/** Same escape hatch as {@link GetStoryOptions.includeUnpublished}. */
+	includeUnpublished?: boolean;
+	/** Clock override for tests; defaults to `Date.now()`. */
+	now?: number;
+};
+
+export type CatalogEntry = FoundStory & {
+	/**
+	 * The story's estimated listening minutes in this language: the sum of
+	 * its chapters' est_minutes. Null when no chapter version in the language
+	 * carries est_minutes — such stories never match a length-bucket filter.
+	 */
+	totalMinutes: number | null;
+};
+
+/** The SQL fragment summing a story's est_minutes in one language. */
+function totalMinutesInLang(lang: string): SQL<number | null> {
+	return sql<number | null>`(
+		SELECT SUM(${chapterI18n.estMinutes})
+		FROM ${chapterI18n}
+		JOIN ${chapters} ON ${chapters.id} = ${chapterI18n.chapterId}
+		WHERE ${chapters.storyId} = ${stories.id} AND ${chapterI18n.lang} = ${lang}
+	)`;
+}
+
+/** The SQL predicate of one length bucket; null totals never match. */
+function lengthBucketPredicate(bucket: LengthBucket, total: SQL<number | null>): SQL {
+	switch (bucket) {
+		case "short":
+			return sql`${total} < ${SHORT_MAX_MINUTES}`;
+		case "medium":
+			return sql`${total} >= ${SHORT_MAX_MINUTES} AND ${total} <= ${MEDIUM_MAX_MINUTES}`;
+		case "long":
+			return sql`${total} > ${MEDIUM_MAX_MINUTES}`;
+	}
+}
+
+/**
+ * The catalog listing for one language: published stories with their
+ * per-language metadata, filters applied in SQL (type, collection membership,
+ * age overlap, length bucket), market restrictions included.
+ */
+export async function listCatalog(
+	db: Db,
+	lang: string,
+	filters: CatalogFilters = {},
+): Promise<CatalogEntry[]> {
+	return catalogRows(db, lang, filters);
+}
+
+/**
+ * The published stories of one collection in a language, same shape and
+ * rules as {@link listCatalog} (content-catalog "Collections").
+ */
+export async function getCollectionStories(
+	db: Db,
+	collectionId: string,
+	lang: string,
+	opts: GetStoryOptions = {},
+): Promise<CatalogEntry[]> {
+	return catalogRows(
+		db,
+		lang,
+		{ includeUnpublished: opts.includeUnpublished, now: opts.now },
+		{
+			collectionId,
+		},
+	);
+}
+
+/** Shared implementation of the catalog-shaped queries. */
+async function catalogRows(
+	db: Db,
+	lang: string,
+	filters: CatalogFilters,
+	membership?: { collectionId: string },
+): Promise<CatalogEntry[]> {
+	const now = filters.now ?? Date.now();
+	const totalMinutes = totalMinutesInLang(lang);
+	const where: SQL[] = [];
+
+	if (!filters.includeUnpublished) {
+		where.push(
+			sql`${stories.status} = ${PUBLISHED}`,
+			sql`${storyI18n.status} = ${PUBLISHED}`,
+			visibleInMarket(lang, now),
+		);
+	}
+	if (filters.type) {
+		where.push(sql`${stories.type} = ${filters.type}`);
+	}
+	if (filters.collectionSlug !== undefined) {
+		where.push(sql`EXISTS (
+			SELECT 1 FROM ${storyCollections}
+			JOIN ${collectionI18n} ON ${collectionI18n.collectionId} = ${storyCollections.collectionId}
+			WHERE ${storyCollections.storyId} = ${stories.id}
+				AND ${collectionI18n.lang} = ${lang}
+				AND ${collectionI18n.slug} = ${filters.collectionSlug}
+		)`);
+	}
+	if (membership) {
+		where.push(sql`EXISTS (
+			SELECT 1 FROM ${storyCollections}
+			WHERE ${storyCollections.storyId} = ${stories.id}
+				AND ${storyCollections.collectionId} = ${membership.collectionId}
+		)`);
+	}
+	if (filters.ageMin !== undefined) {
+		where.push(gte(stories.ageMax, filters.ageMin));
+	}
+	if (filters.ageMax !== undefined) {
+		where.push(lte(stories.ageMin, filters.ageMax));
+	}
+	if (filters.lengthBucket) {
+		where.push(lengthBucketPredicate(filters.lengthBucket, totalMinutes));
+	}
+
+	const rows = await db
+		.select({ story: stories, i18n: storyI18n, totalMinutes })
+		.from(storyI18n)
+		.innerJoin(stories, eq(stories.id, storyI18n.storyId))
+		.where(and(eq(storyI18n.lang, lang), ...where))
+		.orderBy(asc(storyI18n.title));
+
+	return rows.map((row) => ({ ...row, totalMinutes: row.totalMinutes ?? null }));
+}
+
+export type ListedCollection = { collection: Collection; i18n: CollectionI18n };
+
+/** All collections carrying display data in the language, by name. */
+export async function listCollections(db: Db, lang: string): Promise<ListedCollection[]> {
+	return db
+		.select({ collection: collections, i18n: collectionI18n })
+		.from(collectionI18n)
+		.innerJoin(collections, eq(collections.id, collectionI18n.collectionId))
+		.where(eq(collectionI18n.lang, lang))
+		.orderBy(asc(collectionI18n.name));
+}
+
+/**
+ * Resolve a collection by its per-language slug (content-catalog
+ * "Collections": exactly one collection per (lang, slug) — the unique index
+ * on `collection_i18n(lang, slug)` guarantees it).
+ */
+export async function getCollectionBySlug(
+	db: Db,
+	lang: string,
+	slug: string,
+): Promise<ListedCollection | null> {
+	const [row] = await db
+		.select({ collection: collections, i18n: collectionI18n })
+		.from(collectionI18n)
+		.innerJoin(collections, eq(collections.id, collectionI18n.collectionId))
+		.where(and(eq(collectionI18n.lang, lang), eq(collectionI18n.slug, slug)))
+		.limit(1);
+	return row ?? null;
+}
+
+export type CastMember = { character: string; voice: Voice };
+
+/** The cast of one story and language, joined to the voices, by character. */
+export async function getStoryCast(db: Db, storyId: string, lang: string): Promise<CastMember[]> {
+	return db
+		.select({ character: storyCast.character, voice: voices })
+		.from(storyCast)
+		.innerJoin(voices, eq(voices.id, storyCast.voiceId))
+		.where(and(eq(storyCast.storyId, storyId), eq(storyCast.lang, lang)))
+		.orderBy(asc(storyCast.character));
+}

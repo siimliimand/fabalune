@@ -17,6 +17,7 @@
  * ```
  *   asset not found or not ready              → 404 { error: "not found" }
  *   chapter is free                           → 302 Location: <public URL>
+ *   free chapter but a malformed r2_key       → 500 { error: "internal error" }
  *   no session                                → 401 { error: "sign in required" }
  *   not entitled                              → 403 { error: "not entitled" }
  *   Range header unsatisfiable                → 416 Content-Range: bytes *\/<size>
@@ -58,6 +59,7 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { type AudioAsset, audioAssets, chapterI18n, chapters, stories } from "../db/schema";
+import { r2KeySchema } from "./audio/r2-key";
 import { isEntitled, isFreeChapter, type SubscriptionForEntitlement } from "./entitlement";
 import { type ByteRange, parseRangeHeader } from "./range";
 
@@ -110,13 +112,25 @@ export async function handleStream(
 	}
 
 	if (isFreeChapter(row.story, row.chapter)) {
+		// The redirect target is built from attacker-reachable database data:
+		// validate the key before it becomes a Location (design decision 7,
+		// add-content-model task 1.3), so a corrupt key can never turn this
+		// endpoint into a cross-origin redirect. Fail loud and local instead.
+		const parsedKey = r2KeySchema.safeParse(row.asset.r2Key);
+		if (!parsedKey.success) {
+			console.error(
+				`stream: asset ${row.asset.id} has a malformed r2_key ` +
+					`${JSON.stringify(row.asset.r2Key)}: ${parsedKey.error.issues[0]?.message}`,
+			);
+			return Response.json({ error: "internal error" }, { status: 500 });
+		}
 		// Free precedes auth (the decision-11 table lists the redirect above
 		// 401/403): signed-out visitors stream free chapters too, so the
 		// <audio> element never needs a session for them.
 		const base = deps.publicAudioBaseUrl.replace(/\/$/, "");
 		return new Response(null, {
 			status: 302,
-			headers: { Location: `${base}/${row.asset.r2Key}` },
+			headers: { Location: `${base}/${parsedKey.data}` },
 		});
 	}
 

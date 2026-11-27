@@ -3,7 +3,7 @@ import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "../../src/db/schema";
 import { handleStream, type StreamDeps } from "../../src/lib/stream";
 
@@ -15,14 +15,17 @@ const migrations = (env as Cloudflare.Env & { TEST_MIGRATIONS: D1Migration[] }).
 // safe (same recipe as migrations.test.ts).
 const db = drizzle(env.DB, { schema });
 
-// Fixed ids/keys so the pre-insert cleanup makes reruns idempotent.
+// Fixed ids/keys so the pre-insert cleanup makes reruns idempotent. Keys are
+// schema-valid `audio_assets.r2_key` values (`<lang>/<story-slug>/<file>`,
+// src/lib/audio/r2-key.ts) — the stream handler validates them before
+// redirecting, so fixture keys must pass the shared schema.
 const TALE = {
 	storyId: "stream-test-tale",
 	chapterId: "stream-test-tale-ch",
 	chapterI18nId: "stream-test-tale-ci",
 	assetReady: "stream-test-asset-tale",
 	assetWip: "stream-test-asset-tale-wip",
-	key: "e2e/tale.mp3",
+	key: "en/stream-test/tale.mp3",
 	bytes: 1000,
 };
 const BOOK = {
@@ -33,13 +36,32 @@ const BOOK = {
 	ch2I18nId: "stream-test-book-ci2",
 	assetCh1: "stream-test-asset-book-ch1",
 	assetCh2: "stream-test-asset-book-ch2",
-	ch1Key: "e2e/book-ch1.mp3",
-	ch2Key: "e2e/book-ch2.mp3",
+	ch1Key: "en/stream-test/book-ch1.mp3",
+	ch2Key: "en/stream-test/book-ch2.mp3",
 	ch1Bytes: 2000,
 	ch2Bytes: 3000,
 };
-const ALL_ASSET_IDS = [TALE.assetReady, TALE.assetWip, BOOK.assetCh1, BOOK.assetCh2];
-const ALL_CHAPTER_I18N_IDS = [TALE.chapterI18nId, BOOK.ch1I18nId, BOOK.ch2I18nId];
+const BAD_KEY = {
+	// Its own chapter i18n row (the ready asset owns TALE's), attached to the
+	// free tale story so the request reaches the redirect branch.
+	chapterI18nId: "stream-test-tale-ci-bad",
+	assetId: "stream-test-asset-tale-bad",
+	// Traversal + non-slug segments: rejected by the shared r2-key schema.
+	key: "../evil/key.mp3",
+};
+const ALL_ASSET_IDS = [
+	TALE.assetReady,
+	TALE.assetWip,
+	BOOK.assetCh1,
+	BOOK.assetCh2,
+	BAD_KEY.assetId,
+];
+const ALL_CHAPTER_I18N_IDS = [
+	TALE.chapterI18nId,
+	BAD_KEY.chapterI18nId,
+	BOOK.ch1I18nId,
+	BOOK.ch2I18nId,
+];
 const ALL_CHAPTER_IDS = [TALE.chapterId, BOOK.ch1Id, BOOK.ch2Id];
 const ALL_STORY_IDS = [TALE.storyId, BOOK.storyId];
 const PRIVATE_KEYS = [TALE.key, BOOK.ch1Key, BOOK.ch2Key];
@@ -148,6 +170,14 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 					status: "reviewed",
 				},
 				{
+					id: BAD_KEY.chapterI18nId,
+					chapterId: TALE.chapterId,
+					lang: "de",
+					title: "Märchenkapitel",
+					textMd: "Es war einmal.",
+					status: "reviewed",
+				},
+				{
 					id: BOOK.ch1I18nId,
 					chapterId: BOOK.ch1Id,
 					lang: "en",
@@ -180,9 +210,21 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 					id: TALE.assetWip,
 					chapterI18nId: TALE.chapterI18nId,
 					version: 2,
-					status: "processing",
-					r2Key: "e2e/tale-wip.mp3",
+					status: "generating",
+					r2Key: "en/stream-test/tale-wip.mp3",
 					bytes: 555,
+					durationS: 60,
+					contentType: "audio/mpeg",
+				},
+				{
+					// Corrupt key on an otherwise-ready free asset: the redirect
+					// branch must refuse it with 500 (task 1.3).
+					id: BAD_KEY.assetId,
+					chapterI18nId: BAD_KEY.chapterI18nId,
+					version: 1,
+					status: "ready",
+					r2Key: BAD_KEY.key,
+					bytes: 42,
 					durationS: 60,
 					contentType: "audio/mpeg",
 				},
@@ -251,7 +293,7 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 			makeDeps(),
 		);
 		expect(response.status).toBe(302);
-		expect(response.headers.get("location")).toBe("https://public.example.com/audio/e2e/tale.mp3");
+		expect(response.headers.get("location")).toBe(`https://public.example.com/audio/${TALE.key}`);
 		expect(await response.text()).toBe("");
 
 		// Chapter 1 of a free_chapters=1 book is free by the same rule, for a
@@ -263,6 +305,26 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 		);
 		expect(bookCh1.status).toBe(302);
 		expect(bookCh1.headers.get("location")).toBe(`https://public.example.com/audio/${BOOK.ch1Key}`);
+	});
+
+	it("answers 500 and never redirects when a free asset's r2_key is malformed", async () => {
+		// A corrupt key must not become the 302's Location (task 1.3): the
+		// redirect branch validates through the shared r2-key schema first.
+		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const response = await handleStream(
+				streamRequest(BAD_KEY.assetId),
+				BAD_KEY.assetId,
+				makeDeps(), // signed out — free precedes auth, so the branch is reached
+			);
+			expect(response.status).toBe(500);
+			await expect(response.json()).resolves.toEqual({ error: "internal error" });
+			expect(response.headers.get("location")).toBeNull();
+			expect(errorSpy).toHaveBeenCalledTimes(1);
+			expect(String(errorSpy.mock.calls[0]?.[0])).toContain(BAD_KEY.assetId);
+		} finally {
+			errorSpy.mockRestore();
+		}
 	});
 
 	it("answers 401 for a paid chapter when signed out", async () => {
