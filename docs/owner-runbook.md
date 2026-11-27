@@ -167,12 +167,12 @@ Report anything odd; I fold the results into the spike report, then we archive t
 
 The zone `fabaluna.com` is active on the Cloudflare account and the Workers serve it. Routes live in `wrangler.jsonc` (`routes` + `custom_domain`), so every deploy keeps them attached:
 
-| Host                     | Environment            | Notes                                                                                                       |
-| ------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `fabaluna.com`           | production             | Canonical host                                                                                              |
-| `www.fabaluna.com`       | production             | Same Worker; a www → apex 301 is deferred to launch (site is `noindex` until `launch-free-mvp`)             |
-| `staging.fabaluna.com`   | staging                |                                                                                                             |
-| `*.siim-531.workers.dev` | both                   | Kept (`workers_dev: true`): the Paddle sandbox webhook destination and the registered Google callback URI still point here |
+| Host                     | Environment | Notes                                                                                                                      |
+| ------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `fabaluna.com`           | production  | Canonical host                                                                                                             |
+| `www.fabaluna.com`       | production  | Same Worker; a www → apex 301 is deferred to launch (site is `noindex` until `launch-free-mvp`)                            |
+| `staging.fabaluna.com`   | staging     |                                                                                                                            |
+| `*.siim-531.workers.dev` | both        | Kept (`workers_dev: true`): the Paddle sandbox webhook destination and the registered Google callback URI still point here |
 
 Changed alongside:
 

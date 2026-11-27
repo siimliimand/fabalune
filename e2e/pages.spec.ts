@@ -28,9 +28,7 @@ test("the home page highlights tonight's story and the catalog", async ({ page }
 	await page.goto("/en");
 	// Tonight's story: the only published tale of the language.
 	await expect(page.getByRole("heading", { name: "Tonight's story" })).toBeVisible();
-	await expect(
-		page.getByRole("link", { name: "The Three Little Pigs" }).first(),
-	).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Three Little Pigs" }).first()).toBeVisible();
 	// Draft and beta never appear on the home page (spec "Draft never on the
 	// home page").
 	await expect(page.getByText("The Seed Beta Tale")).toHaveCount(0);
@@ -101,7 +99,9 @@ test("the tale page shows text, the about block, the disclosure and the free pla
 	page,
 }) => {
 	await page.goto(TALE_PATH);
-	await expect(page.getByRole("heading", { level: 1, name: "The Three Little Pigs" })).toBeVisible();
+	await expect(
+		page.getByRole("heading", { level: 1, name: "The Three Little Pigs" }),
+	).toBeVisible();
 	// Age guidance is on the page (content-catalog "Age guidance").
 	await expect(page.getByText("Ages 3–7")).toBeVisible();
 	// The full text (seed paragraphs) renders.
@@ -120,7 +120,10 @@ test("the tale page shows text, the about block, the disclosure and the free pla
 	const src = await audio.getAttribute("src");
 	expect(src).toMatch(/^\/api\/stream\/[a-zA-Z0-9]+$/);
 	// Breadcrumbs back to catalog and home.
-	await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Stories" }).click();
+	await page
+		.getByRole("navigation", { name: "Breadcrumb" })
+		.getByRole("link", { name: "Stories" })
+		.click();
 	await expect(page).toHaveURL(/\/en\/stories$/);
 });
 
@@ -133,10 +136,16 @@ test("the book overview lists episodes in order with free/paid markers", async (
 	const episodes = page.getByRole("heading", { name: "Episodes" });
 	await expect(episodes).toBeVisible();
 	// In order: 1..3, each with its marker (free_chapters = 1).
-	const list = page.locator("ul").filter({ has: page.getByRole("link", { name: /Chapter 1: The Cyclone/ }) });
+	const list = page
+		.locator("ul")
+		.filter({ has: page.getByRole("link", { name: /Chapter 1: The Cyclone/ }) });
 	await expect(list.getByRole("link", { name: /1\. Chapter 1: The Cyclone/ })).toBeVisible();
-	await expect(list.getByRole("link", { name: /2\. Chapter 2: The Council with the Munchkins/ })).toBeVisible();
-	await expect(list.getByRole("link", { name: /3\. Chapter 3: How Dorothy Saved the Scarecrow/ })).toBeVisible();
+	await expect(
+		list.getByRole("link", { name: /2\. Chapter 2: The Council with the Munchkins/ }),
+	).toBeVisible();
+	await expect(
+		list.getByRole("link", { name: /3\. Chapter 3: How Dorothy Saved the Scarecrow/ }),
+	).toBeVisible();
 	await expect(list.getByText("Free", { exact: true })).toHaveCount(1);
 	await expect(list.getByText("With subscription")).toHaveCount(2);
 });
@@ -146,7 +155,9 @@ test("a free episode plays, a locked episode shows text with the locked panel", 
 }) => {
 	// Episode 1 is free: text + player.
 	await page.goto(`${BOOK_PATH}/1`);
-	await expect(page.getByRole("heading", { level: 1, name: "Chapter 1: The Cyclone" })).toBeVisible();
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Chapter 1: The Cyclone" }),
+	).toBeVisible();
 	await expect(page.locator("audio")).toHaveCount(1);
 	await expect(page.getByText("Dorothy lived on the flat gray prairie")).toBeVisible();
 	await expect(page.getByText("This episode is part of the subscription")).toHaveCount(0);
@@ -154,7 +165,9 @@ test("a free episode plays, a locked episode shows text with the locked panel", 
 	// Episode 2 is paid: the SAME text stays readable, the player is replaced
 	// by the locked panel (no price, no checkout).
 	await page.goto(`${BOOK_PATH}/2`);
-	await expect(page.getByRole("heading", { level: 1, name: "Chapter 2: The Council with the Munchkins" })).toBeVisible();
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Chapter 2: The Council with the Munchkins" }),
+	).toBeVisible();
 	await expect(page.locator("audio")).toHaveCount(0);
 	await expect(page.getByText("Dorothy stepped out into the sunshine")).toBeVisible();
 	await expect(page.getByText("This episode is part of the subscription")).toBeVisible();
@@ -166,7 +179,9 @@ test("episode navigation moves between neighbours and the overview", async ({ pa
 	// Previous → episode 1.
 	await page.getByRole("link", { name: "Previous episode" }).click();
 	await expect(page).toHaveURL(`${BOOK_PATH}/1`);
-	await expect(page.getByRole("heading", { level: 1, name: "Chapter 1: The Cyclone" })).toBeVisible();
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Chapter 1: The Cyclone" }),
+	).toBeVisible();
 	// From episode 1 only "next" exists — and back to the overview.
 	await page.getByRole("link", { name: "All episodes" }).click();
 	await expect(page).toHaveURL(BOOK_PATH);
