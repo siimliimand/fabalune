@@ -217,9 +217,10 @@ export async function applyRetell(
 	const source = await loadSourceArtifact(io, manifest.storySlug);
 	const now = Date.now();
 
-	// The story bible on the language version.
+	// The story bible on the language version (story_i18n carries no
+	// updated_at column — the stories master row's timestamp drives freshness).
 	await io.d1.execute({
-		sql: "UPDATE story_i18n SET title = ?, summary = ?, about_md = ?, seo_title = ?, seo_desc = ?, edited_by = COALESCE(?, edited_by), status = 'draft', updated_at = ? WHERE story_id = ? AND lang = ?",
+		sql: "UPDATE story_i18n SET title = ?, summary = ?, about_md = ?, seo_title = ?, seo_desc = ?, edited_by = COALESCE(?, edited_by), status = 'draft' WHERE story_id = ? AND lang = ?",
 		params: [
 			draft.story.title,
 			draft.story.summary,
@@ -227,7 +228,6 @@ export async function applyRetell(
 			draft.story.seo_title,
 			draft.story.seo_desc,
 			options.editedBy,
-			now,
 			manifest.storyId,
 			manifest.lang,
 		],

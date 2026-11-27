@@ -277,7 +277,6 @@ export async function applyLocalization(
 ): Promise<{ appliedChapters: number }> {
 	await requireEnglishEditor(io, manifest);
 	const source = await io.privateStore.getText(`pipeline/${manifest.storySlug}/source.txt`);
-	const now = Date.now();
 
 	// The language version row (draft until its native reviewer signs off).
 	const existingI18n = await io.d1.rows(
@@ -303,14 +302,13 @@ export async function applyLocalization(
 		});
 	} else {
 		await io.d1.execute({
-			sql: "UPDATE story_i18n SET title = ?, summary = ?, about_md = ?, seo_title = ?, seo_desc = ?, updated_at = ? WHERE story_id = ? AND lang = ?",
+			sql: "UPDATE story_i18n SET title = ?, summary = ?, about_md = ?, seo_title = ?, seo_desc = ? WHERE story_id = ? AND lang = ?",
 			params: [
 				draft.story.title,
 				draft.story.summary,
 				draft.story.about_block,
 				draft.story.seo_title,
 				draft.story.seo_desc,
-				now,
 				manifest.storyId,
 				lang,
 			],
