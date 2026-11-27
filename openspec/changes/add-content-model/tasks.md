@@ -27,6 +27,6 @@
 
 ## 5. Deploy and verify
 
-- [ ] 5.1 Push and let CI apply 0002 to staging and deploy; run the staging seed; verify the health endpoint and free + paid playback on staging
-- [ ] 5.2 Run the manual production deploy workflow (its migrate step applies 0002); verify health on production D1, noindex intact and isolation unchanged (no subscription rows, staging-signed webhook still rejected)
-- [ ] 5.3 `openspec validate --strict` passes for the change and all tasks are checked off
+- [x] 5.1 Push and let CI apply 0002 to staging and deploy; run the staging seed; verify the health endpoint and free + paid playback on staging
+- [x] 5.2 Run the manual production deploy workflow (its migrate step applies 0002); verify health on production D1, noindex intact and isolation unchanged (no subscription rows, staging-signed webhook still rejected)
+- [x] 5.3 `openspec validate --strict` passes for the change and all tasks are checked off
