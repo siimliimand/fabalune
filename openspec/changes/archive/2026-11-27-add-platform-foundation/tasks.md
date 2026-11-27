@@ -104,8 +104,8 @@
 
 ## 12. Device tests and spike report
 
-- [ ] 12.1 Run the device checklist on an iPhone (Safari) against staging: play the paid chapter, lock the screen for five minutes, use lock-screen play and pause, seek forwards and backwards, switch apps and return, resume after an interruption (owner)
-- [ ] 12.2 Run the same checklist on an Android phone (Chrome)
+- [x] 12.1 Run the device checklist on an iPhone (Safari) against staging: play the paid chapter, lock the screen for five minutes, use lock-screen play and pause, seek forwards and backwards, switch apps and return, resume after an interruption (owner)
+- [x] 12.2 Run the same checklist on an Android phone (Chrome)
 - [x] 12.3 Write `docs/spikes/stage-0-technical-spike.md`: result per item of site plan §6.5, versions used, measured bundle size, deviations from this design, and answers to its open questions
 - [x] 12.4 Update `docs/implementation-plan.md` §13 with the answers, add the spike report to `docs/README.md`, and update the current state in `AGENTS.md`
 - [x] 12.5 Run `pnpm check` and `openspec validate add-platform-foundation --strict`; confirm every requirement of the `platform-foundation` delta has passing evidence

@@ -1,5 +1,7 @@
 # Owner runbook — unblocking Stage 0
 
+**Status: completed 2026-11-27 — all phases executed; kept as a record.**
+
 **Date:** 2026-11-26 · **Audience:** the owner · **Context:** `add-platform-foundation` is implemented, validated and audited locally (see `stage-0-technical-spike.md`). Everything that remains needs accounts, credentials, a pushed repository and real devices — none of it needs code changes.
 
 **Your total time: ~45–60 minutes of clicks, spread over two sessions.** Session 1 = Phase 1 (accounts) + the decision confirmations. Session 2 = ~15 minutes of device testing, after staging is green.
