@@ -1,6 +1,6 @@
 ## 1. Prerequisites (owner)
 
-- [ ] 1.1 Create or choose the Cloudflare account, enable the Workers Paid plan, and run `wrangler login` on the development machine
+- [x] 1.1 Create or choose the Cloudflare account, enable the Workers Paid plan, and run `wrangler login` on the development machine
 - [x] 1.2 Create a private GitHub repository, add it as `origin`, and push `main` (decision F in `docs/implementation-plan.md`)
 - [x] 1.3 Create a Resend account and an API key
 - [x] 1.4 Create a Google Cloud OAuth client with redirect URIs for `http://localhost:3000` and the staging address (`/api/auth/callback/google`)
