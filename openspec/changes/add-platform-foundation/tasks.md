@@ -84,7 +84,7 @@
 - [x] 9.4 Add the `/api/stream/[assetId]` route wiring the session, the database and the private bucket into `handleStream`
 - [x] 9.5 Add a private `/dev/stream-test` page with `<audio>` elements for the free tale, a free chapter and a paid chapter
 - [x] 9.6 Add a Playwright test: an entitled user plays and seeks the paid chapter; a signed-in user without a subscription gets 403; a signed-out request gets 401
-- [ ] 9.7 Deploy to staging, link a simulated subscription to the test user, and confirm playback and seeking in a desktop browser
+- [x] 9.7 Deploy to staging, link a simulated subscription to the test user, and confirm playback and seeking in a desktop browser
 
 ## 10. Bundle budget and continuous integration
 
