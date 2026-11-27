@@ -9,7 +9,7 @@
 - [x] 2.1 Add the canonical status/type vocabulary module (story language version `draft | beta | published`, audio `pending | generating | qa | ready | error`) with guards, per design decision 2
 - [x] 2.2 Extend `src/db/schema/content.ts`: `story_i18n` gains `seo_title`/`seo_desc`; `chapter_i18n` gains `script_json`, `est_minutes`, `text_version` (default 1), `similarity_flag` (default 0), `similarity_note`; `audio_assets` gains `lufs`, `provider`, `model`, `timings_json`, `cost_micros_usd`; new tables `collections`, `collection_i18n`, `story_collections`, `voices`, `story_cast`, `story_restrictions`; unique indexes on `audio_assets(chapter_i18n_id, version)` and `audio_assets(r2_key)`, catalog index `story_i18n(lang, status)`; type exports updated
 - [x] 2.3 Generate migration 0002 with drizzle-kit, hand-review the SQL (additive only: no drops, renames or type changes), apply it to the local D1
-- [ ] 2.4 Verify migrated-local behaviour: existing seed rows still stream and revalidate — full Vitest and Playwright suites green against the migrated database
+- [x] 2.4 Verify migrated-local behaviour: existing seed rows still stream and revalidate — full Vitest and Playwright suites green against the migrated database
 
 ## 3. Query layer
 
