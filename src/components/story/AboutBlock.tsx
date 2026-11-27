@@ -8,10 +8,12 @@ import { Paragraphs } from "./Paragraphs";
  */
 export async function AboutBlock({
 	aboutMd,
+	editedBy,
 	reviewedBy,
 	policyHref,
 }: {
 	aboutMd: string;
+	editedBy: string | null;
 	reviewedBy: string | null;
 	policyHref: string;
 }) {
@@ -22,7 +24,7 @@ export async function AboutBlock({
 			<div className="mt-2 space-y-3 text-neutral-700">
 				<Paragraphs md={aboutMd} />
 			</div>
-			<DisclosureLabel reviewedBy={reviewedBy} policyHref={policyHref} />
+			<DisclosureLabel editedBy={editedBy} reviewedBy={reviewedBy} policyHref={policyHref} />
 		</section>
 	);
 }

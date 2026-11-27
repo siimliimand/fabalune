@@ -1,0 +1,586 @@
+#!/usr/bin/env node
+
+// The pipeline CLI (add-pipeline-cli task 1.7, plan §7.7's nine commands +
+// the `cast` helper). Every command takes `--env staging|production`
+// (default staging) and reads the git-ignored `.env.pipeline`.
+//
+// The one-way import rule (pipeline/README.md): nothing under src/ imports
+// this file or anything else under pipeline/.
+
+import { readFileSync } from "node:fs";
+import { Command } from "commander";
+import { PIPELINE_ENVS, type PipelineEnv } from "./config";
+import {
+	buildContext,
+	buildOfflineContext,
+	getElevenlabs,
+	type PipelineIo,
+	requireManifest,
+} from "./context";
+import { readManifest } from "./io/manifest";
+import { dirStateStore } from "./io/store";
+import { listCast, listVoices, setCastMember, setVoice } from "./steps/cast";
+import { uploadDictionary } from "./steps/dictionary";
+import { runLocalize } from "./steps/localize";
+import { runMaster } from "./steps/master";
+import { runPublish } from "./steps/publish";
+import { runQa } from "./steps/qa";
+import { runRetell } from "./steps/retell";
+import { runScript } from "./steps/script";
+import { runSource } from "./steps/source";
+import { formatStatus, runStatus } from "./steps/status";
+import { runVoice } from "./steps/voice";
+
+const program = new Command();
+
+program
+	.name("pnpm pipeline")
+	.description(
+		"The Fabaluna content pipeline: a public-domain source to a published, narrated episode.",
+	)
+	.option("--env <env>", "target environment (staging|production)", "staging")
+	.option(
+		"--state-dir <dir>",
+		"read/write manifests in a local directory instead of the private bucket (offline runs, the dry-run demo)",
+	);
+
+function resolveEnv(globalEnv: string): PipelineEnv {
+	const env = globalEnv as PipelineEnv;
+	if (!PIPELINE_ENVS.includes(env)) {
+		throw new Error(`--env must be one of ${PIPELINE_ENVS.join("|")}, got "${globalEnv}"`);
+	}
+	return env;
+}
+
+function context(): PipelineIo {
+	const env = resolveEnv(program.opts().env as string);
+	const io = buildContext(env);
+	const stateDir = program.opts().stateDir as string | undefined;
+	if (stateDir) {
+		io.state = dirStateStore(stateDir);
+	}
+	return io;
+}
+
+function fail(error: unknown): never {
+	console.error(`error: ${error instanceof Error ? error.message : String(error)}`);
+	process.exit(1);
+}
+
+// ---------------------------------------------------------------------------
+// source <slug> --url <pd-url>
+// ---------------------------------------------------------------------------
+
+function parseRestrictions(values: readonly string[]): Array<{ lang: string; untilMs: number }> {
+	return values.map((value) => {
+		const [lang, until] = value.split("=", 2);
+		if (!lang || !until) {
+			throw new Error(`--restrict expects lang=until (ISO date or epoch ms), got "${value}"`);
+		}
+		const ms = /^\d+$/.test(until) ? Number(until) : Date.parse(until);
+		if (!Number.isFinite(ms)) {
+			throw new Error(`--restrict could not parse "${until}" as a date`);
+		}
+		return { lang, untilMs: ms };
+	});
+}
+
+program
+	.command("source")
+	.description("fetch the PD source text, record the reference, create the story draft")
+	.argument("<slug>", "the story's URL slug")
+	.requiredOption("--url <url>", "the public-domain source URL")
+	.requiredOption("--collection <name>", "the source anthology (source_collection)")
+	.requiredOption("--ref <ref>", "the specific source reference (pd_source_ref)")
+	.option("--author <name>", "the original author (omit for folk/anonymous tales)")
+	.option(
+		"--notes <text>",
+		"PD notes",
+		"Imported via the pipeline from a verified public-domain source.",
+	)
+	.option("--ages <min-max>", "target age range", "3-7")
+	.option("--kind <kind>", "tale or book", "tale")
+	.option("--free-chapters <n>", "free chapters (paid beyond this)", "1")
+	.option("--chapters <n>", "chapters to create at source", "1")
+	.option("--origin-lang <lang>", "the origin language", "en")
+	.option(
+		"--restrict <lang=until>",
+		"add a per-market restriction (repeatable)",
+		(value: string, previous: string[]) => [...previous, value],
+		[] as string[],
+	)
+	.action(async (slug: string, options: Record<string, string | string[]>) => {
+		try {
+			const io = context();
+			const [ageMin, ageMax] = String(options.ages).split("-").map(Number);
+			const manifest = await runSource(io, {
+				slug,
+				url: String(options.url),
+				collection: String(options.collection),
+				ref: String(options.ref),
+				author: options.author ? String(options.author) : null,
+				notes: String(options.notes),
+				ageMin,
+				ageMax,
+				kind: String(options.kind) === "book" ? "book" : "tale",
+				freeChapters: Number(options.freeChapters),
+				chapters: Number(options.chapters),
+				originLang: String(options.originLang),
+				restrictions: parseRestrictions(options.restrict as string[]),
+			});
+			console.log(
+				`source: done — story ${manifest.storyId}, ${manifest.rowIds.chapterIds ? Object.keys(manifest.rowIds.chapterIds).length : 1} chapter(s) in draft.`,
+			);
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+// ---------------------------------------------------------------------------
+// retell <slug>
+// ---------------------------------------------------------------------------
+
+program
+	.command("retell")
+	.description(
+		"LLM retelling to the story bible → local draft; --apply lands the owner-edited draft",
+	)
+	.argument("<slug>", "the story's URL slug")
+	.option("--lang <lang>", "the language to retell (the origin language)", "en")
+	.option("--apply", "apply the edited draft to D1 (the similarity gate runs here)")
+	.option(
+		"--edited-by <name>",
+		"record the about-block editor (required before localize/script/voice)",
+	)
+	.action(async (slug: string, options: { lang: string; apply?: boolean; editedBy?: string }) => {
+		try {
+			const io = context();
+			const manifest = await requireManifest(io, slug, options.lang);
+			const result = await runRetell(io, manifest, {
+				apply: options.apply ?? false,
+				editedBy: options.editedBy ?? null,
+			});
+			if ("draftPath" in result) {
+				console.log(
+					`retell: draft written to ${result.draftPath} — edit it, then run with --apply.`,
+				);
+				for (const flag of result.lengthFlags) {
+					console.log(
+						`  chapter ${flag.number}: ${flag.words} words ${flag.ok ? "within" : "OUTSIDE"} ${flag.range[0]}–${flag.range[1]}`,
+					);
+				}
+			} else {
+				console.log(`retell: applied ${result.updatedChapters} chapter(s).`);
+				for (const flag of result.similarityFlags) {
+					console.log(`  SIMILARITY FLAG chapter ${flag.number}: ${flag.note}`);
+				}
+				if (result.textVersionBumps.length > 0) {
+					console.log(`  text_version bumped for chapters ${result.textVersionBumps.join(", ")}`);
+				}
+				if (options.editedBy) {
+					console.log(`  editor recorded: ${options.editedBy}`);
+				}
+			}
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+// ---------------------------------------------------------------------------
+// localize <slug> --lang de
+// ---------------------------------------------------------------------------
+
+program
+	.command("localize")
+	.description("localization sheet + translation draft; --apply writes the draft story_i18n")
+	.argument("<slug>", "the story's URL slug")
+	.requiredOption("--lang <lang>", "the target language")
+	.option("--apply", "apply the edited translation draft to D1")
+	.action(async (slug: string, options: { lang: string; apply?: boolean }) => {
+		try {
+			const io = context();
+			const manifest = await requireManifest(io, slug, "en");
+			const result = await runLocalize(io, manifest, {
+				lang: options.lang,
+				apply: options.apply ?? false,
+			});
+			if ("sheetPath" in result) {
+				console.log(`localize: sheet at ${result.sheetPath}`);
+				console.log(
+					`localize: translation draft at ${result.translationPath} — edit both, then run with --apply --lang ${options.lang}`,
+				);
+			} else {
+				console.log(
+					`localize: applied ${result.appliedChapters} chapter(s) as a ${options.lang} draft (awaiting its native reviewer).`,
+				);
+			}
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+// ---------------------------------------------------------------------------
+// script <slug> --lang en
+// ---------------------------------------------------------------------------
+
+program
+	.command("script")
+	.description("speaker script from the final text + cast sheet; --apply validates and writes it")
+	.argument("<slug>", "the story's URL slug")
+	.requiredOption("--lang <lang>", "the language")
+	.option("--chapter <n>", "the chapter number", "1")
+	.option("--apply", "apply the edited script draft")
+	.action(async (slug: string, options: { lang: string; chapter: string; apply?: boolean }) => {
+		try {
+			const io = context();
+			const manifest = await requireManifest(io, slug, options.lang);
+			const chapterNumber = Number(options.chapter);
+			if (options.apply) {
+				const result = await runScript(io, manifest, {
+					lang: options.lang,
+					chapterNumber,
+					apply: true,
+				});
+				if ("retainedKey" in result) {
+					console.log(
+						`script: applied chapter ${result.chapterNumber} — ${result.lines} lines, text_version ${result.textVersion}${result.versionBumped ? " (bumped)" : " (unchanged)"}, retained at ${result.retainedKey}`,
+					);
+				}
+			} else {
+				const result = await runScript(io, manifest, {
+					lang: options.lang,
+					chapterNumber,
+					apply: false,
+				});
+				if ("draftPath" in result) {
+					console.log(
+						`script: draft at ${result.draftPath} (${result.script.lines.length} lines) — edit it, then run with --apply.`,
+					);
+				}
+			}
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+// ---------------------------------------------------------------------------
+// voice <slug> --lang en
+// ---------------------------------------------------------------------------
+
+program
+	.command("voice")
+	.description("TTS → segments (line-by-line default; --mode dialogue for Text-to-Dialogue)")
+	.argument("<slug>", "the story's URL slug")
+	.requiredOption("--lang <lang>", "the language")
+	.option("--chapter <n>", "the chapter number", "1")
+	.option("--mode <mode>", "line or dialogue", "line")
+	.option(
+		"--redo <line|all>",
+		"regenerate one line number or all (audio never regenerates silently)",
+	)
+	.action(
+		async (
+			slug: string,
+			options: { lang: string; chapter: string; mode: string; redo?: string },
+		) => {
+			try {
+				const io = context();
+				io.elevenlabs = getElevenlabs(io);
+				const manifest = await requireManifest(io, slug, options.lang);
+				const result = await runVoice(io, manifest, {
+					chapterNumber: Number(options.chapter),
+					mode: options.mode === "dialogue" ? "dialogue" : "line",
+					redo: options.redo === "all" ? "all" : options.redo ? Number(options.redo) : null,
+				});
+				console.log(
+					`voice: ${result.generated} generated, ${result.skipped} skipped (unchanged), ${result.failed} failed — cost $${(result.costMicrosUsd / 1_000_000).toFixed(6)}`,
+				);
+				if (result.failed > 0) {
+					process.exitCode = 1;
+				}
+			} catch (error) {
+				fail(error);
+			}
+		},
+	);
+
+// ---------------------------------------------------------------------------
+// master <slug> --lang en
+// ---------------------------------------------------------------------------
+
+program
+	.command("master")
+	.description("merge, loudness, encode: pauses + gain → two-pass loudnorm → fade → MP3 96k mono")
+	.argument("<slug>", "the story's URL slug")
+	.requiredOption("--lang <lang>", "the language")
+	.option("--chapter <n>", "the chapter number", "1")
+	.action(async (slug: string, options: { lang: string; chapter: string }) => {
+		try {
+			const io = context();
+			const manifest = await requireManifest(io, slug, options.lang);
+			const result = await runMaster(io, manifest, { chapterNumber: Number(options.chapter) });
+			console.log(
+				`master: ${result.durationS.toFixed(2)} s, ${(result.bytes / 1024).toFixed(0)} KiB — measurement ${result.lufs.toFixed(1)} LUFS / ${result.truePeakDbtp.toFixed(2)} dBTP (qa re-measures the output)`,
+			);
+			console.log(`master: ${result.timings.length} line timings recorded`);
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+// ---------------------------------------------------------------------------
+// qa <slug> --lang en
+// ---------------------------------------------------------------------------
+
+program
+	.command("qa")
+	.description("Scribe transcription vs script, loudness and duration re-checks")
+	.argument("<slug>", "the story's URL slug")
+	.requiredOption("--lang <lang>", "the language")
+	.option("--chapter <n>", "the chapter number", "1")
+	.action(async (slug: string, options: { lang: string; chapter: string }) => {
+		try {
+			const io = context();
+			io.elevenlabs = getElevenlabs(io);
+			const manifest = await requireManifest(io, slug, options.lang);
+			const result = await runQa(io, manifest, { chapterNumber: Number(options.chapter) });
+			console.log(
+				`qa: WER ${(result.werRate * 100).toFixed(1)}%, ${result.missingSentenceCount} missing sentence(s), ${result.measuredLufs?.toFixed(1)} LUFS / ${result.measuredTruePeakDbtp?.toFixed(2)} dBTP — ${result.passed ? "PASSED" : "FAILED"}`,
+			);
+			for (const failure of result.failures) {
+				console.log(
+					`  ✗ ${failure.kind}: ${failure.detail}${failure.lines ? ` (lines ${failure.lines.join(", ")})` : ""}`,
+				);
+			}
+			if (!result.passed) {
+				process.exitCode = 1;
+			}
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+// ---------------------------------------------------------------------------
+// publish <slug> --lang en
+// ---------------------------------------------------------------------------
+
+program
+	.command("publish")
+	.description(
+		"gates → D1 writes → R2 placement → revalidate; --dry-run evaluates the gates and writes nothing",
+	)
+	.argument("<slug>", "the story's URL slug")
+	.requiredOption("--lang <lang>", "the language")
+	.option("--edited-by <name>", "record the about-block editor")
+	.option("--approved-by <name>", "record the audio listener approval")
+	.option("--allow-out-of-range", "record the length override (editorial-format out-of-range)")
+	.option("--dry-run", "evaluate the publish gates without writing")
+	.action(
+		async (
+			slug: string,
+			options: {
+				lang: string;
+				editedBy?: string;
+				approvedBy?: string;
+				allowOutOfRange?: boolean;
+				dryRun?: boolean;
+			},
+		) => {
+			try {
+				const io = context();
+				const manifest = await requireManifest(io, slug, options.lang);
+				const result = await runPublish(io, manifest, {
+					lang: options.lang,
+					editedBy: options.editedBy ?? null,
+					approvedBy: options.approvedBy ?? null,
+					allowOutOfRange: options.allowOutOfRange ?? false,
+					dryRun: options.dryRun ?? false,
+				});
+				if (result.refused) {
+					console.error(`publish: REFUSED — ${result.gates.length} gate(s) not met:`);
+					for (const refusal of result.gates) {
+						console.error(`  ✗ [${refusal.gate}] ${refusal.detail}`);
+					}
+					process.exitCode = 1;
+					return;
+				}
+				if (options.dryRun) {
+					console.log(
+						`publish (dry run): all gates pass — no writes performed (${result.mode} mode).`,
+					);
+					return;
+				}
+				console.log(
+					`publish: done (${result.mode}) — ${result.assetRows.length} audio asset(s), ${result.purgedTags.length} cache tags, sitemap rides the dynamic route.`,
+				);
+				for (const asset of result.assetRows) {
+					console.log(
+						`  ch${asset.chapterNumber} v${asset.version}: ${asset.r2Key} (${(asset.bytes / 1024).toFixed(0)} KiB, ${asset.durationS} s)`,
+					);
+				}
+			} catch (error) {
+				fail(error);
+			}
+		},
+	);
+
+// ---------------------------------------------------------------------------
+// status
+// ---------------------------------------------------------------------------
+
+program
+	.command("status")
+	.description("what is waiting at which step, and what it has cost")
+	.action(async () => {
+		try {
+			// The global --state-dir switches to the offline store (no R2, no
+			// credentials needed) — commander routes it to program.opts().
+			const stateDir = program.opts().stateDir as string | undefined;
+			const io = stateDir ? buildOfflineContext(stateDir) : context();
+			console.log(formatStatus(await runStatus(io)));
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+// ---------------------------------------------------------------------------
+// cast
+// ---------------------------------------------------------------------------
+
+const cast = program.command("cast").description("voices and story_cast management");
+
+cast
+	.command("set-voice")
+	.description("add or update a voice row (idempotent by provider + provider voice id)")
+	.requiredOption("--provider <name>", "the provider (elevenlabs)")
+	.requiredOption("--provider-voice-id <id>", "the provider's voice id")
+	.requiredOption("--lang <lang>", "the voice's language")
+	.requiredOption("--display-name <name>", "display name")
+	.option(
+		"--settings-json <json>",
+		"voice settings JSON (stability/similarityBoost/style/useSpeakerBoost, optional gain_db)",
+	)
+	.action(async (options: Record<string, string | null>) => {
+		try {
+			const io = context();
+			const result = await setVoice(io, {
+				provider: String(options.provider),
+				providerVoiceId: String(options.providerVoiceId),
+				lang: String(options.lang),
+				displayName: String(options.displayName),
+				settingsJson: options.settingsJson ? String(options.settingsJson) : null,
+			});
+			console.log(`cast: voice ${result.id} saved.`);
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+cast
+	.command("list-voices")
+	.description("list voices (optionally per language)")
+	.option("--lang <lang>", "filter by language")
+	.action(async (options: { lang?: string }) => {
+		try {
+			const io = context();
+			const voices = await listVoices(io, options.lang ?? null);
+			for (const voice of voices) {
+				console.log(
+					`${voice.id}  ${voice.provider}:${voice.providerVoiceId}  ${voice.lang}  ${voice.displayName}`,
+				);
+			}
+			if (voices.length === 0) {
+				console.log("no voices — add one with `cast set-voice`.");
+			}
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+cast
+	.command("set")
+	.description("assign a story character to a voice for one language")
+	.argument("<slug>", "the story's URL slug")
+	.requiredOption("--lang <lang>", "the language")
+	.requiredOption("--character <name>", "the speaker label the script uses")
+	.requiredOption("--voice-id <id>", "the voices.id (see `cast list-voices`)")
+	.action(async (slug: string, options: { lang: string; character: string; voiceId: string }) => {
+		try {
+			const io = context();
+			const manifest = await readManifest(io.state, slug, options.lang);
+			const storyId = manifest?.storyId;
+			if (!storyId) {
+				// Cast can be set before source when the D1 row exists; resolve by slug.
+				throw new Error(
+					`no pipeline state for ${slug} — run source first (cast keys off the story id)`,
+				);
+			}
+			await setCastMember(io, {
+				storyId,
+				lang: options.lang,
+				character: options.character,
+				voiceId: options.voiceId,
+			});
+			console.log(`cast: ${options.character} → ${options.voiceId} for ${slug} (${options.lang}).`);
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+cast
+	.command("list")
+	.description("list a story's cast for a language")
+	.argument("<slug>", "the story's URL slug")
+	.requiredOption("--lang <lang>", "the language")
+	.action(async (slug: string, options: { lang: string }) => {
+		try {
+			const io = context();
+			const manifest = await readManifest(io.state, slug, options.lang);
+			if (!manifest) {
+				throw new Error(`no pipeline state for ${slug} (${options.lang}) — run source first`);
+			}
+			const rows = await listCast(io, manifest.storyId, options.lang);
+			for (const row of rows) {
+				console.log(`${row.character}  →  ${row.displayName} (${row.providerVoiceId})`);
+			}
+			if (rows.length === 0) {
+				console.log(`no cast for ${slug} (${options.lang}) — add members with \`cast set\`.`);
+			}
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+// ---------------------------------------------------------------------------
+// voice dictionary (pronunciation lists per language)
+// ---------------------------------------------------------------------------
+
+program
+	.command("dictionary")
+	.description(
+		"upload a pronunciation dictionary (PLS) for a language; it applies to every later generation",
+	)
+	.argument("<file>", "the PLS/XML file")
+	.requiredOption("--lang <lang>", "the language the dictionary is for")
+	.option("--name <name>", "a name for the dictionary (defaults to fabaluna-<lang>)")
+	.action(async (file: string, options: { lang: string; name?: string }) => {
+		try {
+			const io = context();
+			io.elevenlabs = getElevenlabs(io);
+			const result = await uploadDictionary(io, {
+				lang: options.lang,
+				name: options.name ?? `fabaluna-${options.lang}`,
+				plsContents: readFileSync(file, "utf8"),
+			});
+			console.log(
+				`dictionary: ${options.lang} → ${result.pronunciationDictionaryId} v${result.versionId} (stored; applies to future voice runs).`,
+			);
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+program.parseAsync(process.argv).catch((error: unknown) => {
+	console.error(`error: ${error instanceof Error ? error.message : String(error)}`);
+	process.exit(1);
+});

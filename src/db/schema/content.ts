@@ -79,6 +79,13 @@ export const storyI18n = sqliteTable(
 		// Null until a native reviewer signs off — draft versions are pre-review.
 		reviewedBy: text("reviewed_by"),
 		reviewedAt: integer("reviewed_at"),
+		/**
+		 * The named human editor of the "about this tale" block (editorial-format
+		 * "About this tale block" — add-pipeline-cli migration 0004). Nullable:
+		 * drafts are pre-editorial; the disclosure label renders the name and
+		 * publish refuses without it.
+		 */
+		editedBy: text("edited_by"),
 	},
 	(table) => [
 		primaryKey({ columns: [table.storyId, table.lang] }),
@@ -154,6 +161,13 @@ export const audioAssets = sqliteTable(
 		model: text("model"),
 		timingsJson: text("timings_json"),
 		costMicrosUsd: integer("cost_micros_usd"),
+		/**
+		 * The human sign-off (audio-narration "Human sign-off" — add-pipeline-cli
+		 * migration 0004): who listened and approved this asset, and when.
+		 * Publish refuses an unsigned-off asset instead of inventing an approval.
+		 */
+		approvedBy: text("approved_by"),
+		approvedAt: integer("approved_at"),
 	},
 	(table) => [
 		uniqueIndex("audio_assets_chapter_version_unique").on(table.chapterI18nId, table.version),

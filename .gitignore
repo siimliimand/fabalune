@@ -16,12 +16,18 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.pipeline.example
 .dev.vars*
 !.dev.vars.example
 
 # Cloudflare / Wrangler
 .wrangler/
 .open-next/
+
+# Pipeline local state (add-pipeline-cli design decision 4): owner-edited
+# working drafts and the optional local state store never enter git.
+pipeline/work/
+pipeline/state/
 
 # Playwright
 test-results/

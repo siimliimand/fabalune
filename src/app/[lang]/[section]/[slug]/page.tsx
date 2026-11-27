@@ -285,6 +285,7 @@ async function StoryOrBook({
 
 			<AboutBlock
 				aboutMd={page.i18n.aboutMd}
+				editedBy={page.i18n.editedBy}
 				reviewedBy={page.i18n.reviewedBy}
 				policyHref={policyHref}
 			/>

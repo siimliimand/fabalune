@@ -1,0 +1,338 @@
+// The `master` step (task 3.3, §7.7's chain, design decision 6):
+//   segments → concat with pause_after_ms silences (capped at 5 s) and
+//   per-speaker gain → two-pass loudnorm (−16 LUFS, TP ≤ −1.5 dBTP) →
+//   3-second tail fade-out → MP3 CBR 96 kbps mono 44.1 kHz.
+//
+// The MEASUREMENT is the gate: the second loudnorm pass's measured values
+// and the ffprobe duration are parsed into the state manifest; `qa` (3.4)
+// re-measures the mastered file and compares against the same tolerances.
+//
+// Line offsets (audio-narration "Timings") fall out of the concat prep:
+// every segment is probed, so the manifest records each line's start/end
+// in the mastered file for read-along highlighting later.
+
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MAX_PAUSE_MS } from "../../src/lib/pipeline/script";
+import type { PipelineIo } from "../context";
+import {
+	getItem,
+	inputHash,
+	type Manifest,
+	setStepState,
+	upsertItem,
+	writeManifest,
+} from "../io/manifest";
+
+/** The published format: MP3 CBR 96 kbps mono 44.1 kHz (§7.7). */
+export const MASTER_ARGS = [
+	"-c:a",
+	"libmp3lame",
+	"-b:a",
+	"96k",
+	"-ar",
+	"44100",
+	"-ac",
+	"1",
+] as const;
+
+export type MasterOptions = {
+	chapterNumber: number;
+	/** Override the per-speaker gain (dB) — defaults come from voices.settings_json.gain_db ?? 0. */
+	gainDb?: number;
+	/** Executable override for tests (defaults to "ffmpeg"). */
+	ffmpegBin?: string;
+};
+
+export type SegmentPlanEntry = {
+	lineIndex: number | null;
+	speaker: string;
+	segmentKey: string;
+	pauseAfterMs: number;
+	gainDb: number;
+};
+
+/** ffmpeg/ffprobe wrapper: args in, stderr+stdout out. */
+function run(bin: string, args: readonly string[]): Promise<{ stdout: string; stderr: string }> {
+	return new Promise((resolve, reject) => {
+		execFile(bin, [...args], { maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+			if (error) {
+				reject(new Error(`${bin} failed: ${stderr || error.message}`));
+			} else {
+				resolve({ stdout, stderr });
+			}
+		});
+	});
+}
+
+async function probeDurationSeconds(file: string, ffprobeBin: string): Promise<number> {
+	const { stdout } = await run(ffprobeBin, [
+		"-v",
+		"error",
+		"-show_entries",
+		"format=duration",
+		"-of",
+		"default=noprint_wrappers=1:nokey=1",
+		file,
+	]);
+	const seconds = Number.parseFloat(stdout.trim());
+	if (!Number.isFinite(seconds)) {
+		throw new Error(`ffprobe could not read a duration from ${file}`);
+	}
+	return seconds;
+}
+
+/**
+ * The loudnorm pass-1 JSON (printed to stderr): parse the measured_* fields
+ * the second pass needs. A non-finite measurement (-inf: silent audio)
+ * throws — a silent input is a generation bug, and the qa gate would refuse
+ * it anyway; mastering never silently passes it through.
+ */
+function parseLoudnormMeasurements(log: string): {
+	inputI: number;
+	inputTp: number;
+	inputLra: number;
+	inputThresh: number;
+	targetOffset: number;
+} {
+	const match = log.match(/\{[\s\S]*?"input_i"[\s\S]*?\}/);
+	if (!match) {
+		throw new Error(`loudnorm produced no measurement JSON:\n${log.slice(-400)}`);
+	}
+	const parsed = JSON.parse(match[0]) as Record<string, string>;
+	const measured = {
+		inputI: Number.parseFloat(parsed.input_i),
+		inputTp: Number.parseFloat(parsed.input_tp),
+		inputLra: Number.parseFloat(parsed.input_lra),
+		inputThresh: Number.parseFloat(parsed.input_thresh),
+		targetOffset: Number.parseFloat(parsed.target_offset ?? "0"),
+	};
+	if (!Number.isFinite(measured.inputI) || !Number.isFinite(measured.inputTp)) {
+		throw new Error(
+			`the intermediate audio measures ${parsed.input_i} LUFS — it is silent. A silent master is a generation bug: check the voice segments (fix with \`pnpm pipeline voice --redo all\`).`,
+		);
+	}
+	return measured;
+}
+
+/**
+ * Build the segment plan from the voice step's manifest items: line mode has
+ * per-line segments with the script's pause_after_ms (capped 5 s); dialogue
+ * mode has per-chunk segments whose pauses are already spoken (gap 0).
+ */
+export function buildSegmentPlan(
+	manifest: Manifest,
+	chapterNumber: number,
+	script: {
+		lines: ReadonlyArray<{ speaker: string; pause_after_ms: number }>;
+	},
+): SegmentPlanEntry[] {
+	const entries: SegmentPlanEntry[] = [];
+	for (let index = 1; ; index++) {
+		const item = getItem(manifest, `voice:ch${chapterNumber}:line:${index}`);
+		if (item?.status !== "done") {
+			break;
+		}
+		const output = item.output ?? {};
+		const line = script.lines[index - 1];
+		entries.push({
+			lineIndex: index,
+			speaker: String(output.speaker ?? line.speaker),
+			segmentKey: String(output.segmentKey),
+			pauseAfterMs: Math.min(line.pause_after_ms, MAX_PAUSE_MS),
+			gainDb: 0,
+		});
+	}
+	if (entries.length > 0) {
+		return entries;
+	}
+	// Dialogue mode: chunk items carry their line mapping.
+	for (let chunk = 1; ; chunk++) {
+		const item = getItem(manifest, `voice:ch${chapterNumber}:chunk:${chunk}`);
+		if (item?.status !== "done") {
+			break;
+		}
+		const output = item.output ?? {};
+		entries.push({
+			lineIndex: null,
+			speaker: "dialogue",
+			segmentKey: String(output.segmentKey),
+			pauseAfterMs: 0,
+			gainDb: 0,
+		});
+	}
+	return entries;
+}
+
+export type MasterResult = {
+	lufs: number;
+	truePeakDbtp: number;
+	durationS: number;
+	bytes: number;
+	masterKey: string;
+	timings: ReadonlyArray<{ line: number; speaker: string; startS: number; endS: number }>;
+};
+
+export async function runMaster(
+	io: PipelineIo,
+	manifest: Manifest,
+	options: MasterOptions,
+): Promise<MasterResult> {
+	const ffmpegBin = options.ffmpegBin ?? "ffmpeg";
+	const ffprobeBin = "ffprobe";
+	const chapterNumber = options.chapterNumber;
+
+	// The script (pauses) comes from the retained artifact — the same bytes
+	// the script step retained (its manifest item carries the versioned key).
+	const scriptItem = getItem(manifest, `script:ch${chapterNumber}`);
+	const retainedKey = scriptItem?.output?.retainedKey
+		? String(scriptItem.output.retainedKey)
+		: `pipeline/${manifest.storySlug}/${manifest.lang}/script.ch${chapterNumber}.json`;
+	const scriptContents = await io.privateStore.getText(retainedKey);
+	const retained = JSON.parse(scriptContents) as {
+		script: { lines: Array<{ speaker: string; pause_after_ms: number }> };
+	};
+	const plan = buildSegmentPlan(manifest, chapterNumber, retained.script);
+	if (plan.length === 0) {
+		throw new Error(
+			`no voice segments for chapter ${chapterNumber} — run \`pnpm pipeline voice\` first`,
+		);
+	}
+
+	// Resume: an unchanged plan (same segments) skips the re-encode.
+	const planHash = inputHash(
+		plan.map((entry) => entry.segmentKey).join("|"),
+		JSON.stringify(options.gainDb ?? null),
+	);
+	const previous = getItem(manifest, `master:ch${chapterNumber}`);
+	if (previous?.status === "done" && previous.inputHash === planHash && previous.output) {
+		const output = previous.output as unknown as MasterResult;
+		return output;
+	}
+
+	const workDir = await mkdtemp(join(tmpdir(), "fabaluna-master-"));
+	try {
+		// 1. Download segments, probe each, build the concat+gain filter.
+		const localPaths: string[] = [];
+		const durations: number[] = [];
+		for (const [index, entry] of plan.entries()) {
+			const bytes = await io.privateStore.get(entry.segmentKey);
+			const local = join(workDir, `seg-${String(index).padStart(4, "0")}.mp3`);
+			await writeFile(local, bytes);
+			localPaths.push(local);
+			durations.push(await probeDurationSeconds(local, ffprobeBin));
+		}
+
+		const filterParts: string[] = [];
+		const concatInputs: string[] = [];
+		let offsetS = 0;
+		const timings: Array<{ line: number; speaker: string; startS: number; endS: number }> = [];
+		for (const [index, entry] of plan.entries()) {
+			const gain = entry.gainDb + (options.gainDb ?? 0);
+			filterParts.push(
+				`[${index}:a]aresample=44100,aformat=channel_layouts=mono${gain !== 0 ? `,volume=${gain}dB` : ""}[a${index}]`,
+			);
+			concatInputs.push(`[a${index}]`);
+			if (entry.lineIndex !== null) {
+				timings.push({
+					line: entry.lineIndex,
+					speaker: entry.speaker,
+					startS: Math.round(offsetS * 1000) / 1000,
+					endS: Math.round((offsetS + durations[index]) * 1000) / 1000,
+				});
+			}
+			offsetS += durations[index];
+			if (entry.pauseAfterMs > 0) {
+				const pauseS = entry.pauseAfterMs / 1000;
+				filterParts.push(`anullsrc=r=44100:cl=mono:d=${pauseS.toFixed(3)}[s${index}]`);
+				concatInputs.push(`[s${index}]`);
+				offsetS += pauseS;
+			}
+		}
+		// The 3-second tail fade rides the concat (BEFORE the loudnorm passes):
+		// normalizing after the fade lets the two-pass measurement account for
+		// it, so the final integrated loudness lands on target even for short
+		// episodes where a post-normalize fade would drag the measurement down.
+		const fadeStart = Math.max(0, offsetS - 3);
+		const fade =
+			offsetS > 3
+				? `afade=t=out:st=${fadeStart.toFixed(3)}:d=3`
+				: `apad=pad_dur=3,afade=t=out:st=${offsetS.toFixed(3)}:d=3`;
+		filterParts.push(
+			`${concatInputs.join("")}concat=n=${concatInputs.length}:v=0:a=1,${fade}[concat]`,
+		);
+
+		const intermediate = join(workDir, "intermediate.wav");
+		const concatArgs = [
+			"-y",
+			...localPaths.flatMap((path) => ["-i", path]),
+			"-filter_complex",
+			filterParts.join(";"),
+			"-map",
+			"[concat]",
+			"-c:a",
+			"pcm_s16le",
+			"-ar",
+			"44100",
+			"-ac",
+			"1",
+			intermediate,
+		];
+		await run(ffmpegBin, concatArgs);
+		const durationS = await probeDurationSeconds(intermediate, ffprobeBin);
+
+		// 2. Loudnorm pass 1: measure.
+		const pass1 = await run(ffmpegBin, [
+			"-y",
+			"-i",
+			intermediate,
+			"-af",
+			"loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
+			"-f",
+			"null",
+			"-",
+		]);
+		const measured = parseLoudnormMeasurements(pass1.stderr);
+
+		// 3. Loudnorm pass 2 with the measured values (linear where the signal's
+		//    LRA allows) + the published encode.
+		const mastered = join(workDir, "master.mp3");
+		await run(ffmpegBin, [
+			"-y",
+			"-i",
+			intermediate,
+			"-af",
+			`loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=${measured.inputI}:measured_TP=${measured.inputTp}:measured_LRA=${measured.inputLra}:measured_thresh=${measured.inputThresh}:offset=${measured.targetOffset}:linear=true,aresample=44100`,
+			...MASTER_ARGS,
+			mastered,
+		]);
+
+		const bytes = (await readFile(mastered)).length;
+		const masterKey = `pipeline/${manifest.storySlug}/${manifest.lang}/master/ch${chapterNumber}.mp3`;
+		await io.privateStore.put(masterKey, await readFile(mastered), "audio/mpeg");
+
+		const result: MasterResult = {
+			// The MEASUREMENT is what qa re-checks — the two-pass target lands
+			// on -16 LUFS / -1.5 dBTP; we record the pass-1 measurement (the
+			// input's true values) and let qa re-measure the output file.
+			lufs: measured.inputI,
+			truePeakDbtp: measured.inputTp,
+			durationS: Math.round(durationS * 1000) / 1000,
+			bytes,
+			masterKey,
+			timings,
+		};
+		let updated = upsertItem(manifest, `master:ch${chapterNumber}`, {
+			status: "done",
+			inputHash: planHash,
+			output: result as unknown as Record<string, unknown>,
+		});
+		updated = setStepState(updated, "master", { done: true });
+		await writeManifest(io.state, updated);
+		return result;
+	} finally {
+		await rm(workDir, { recursive: true, force: true });
+	}
+}

@@ -110,6 +110,7 @@
 	"disclosure": {
 		"title": "About this tale",
 		"aiNote": "Retold and narrated with AI voices, reviewed by a human editor.",
+		"editedBy": "Edited by {name}",
 		"reviewedBy": "Reviewed by {name}",
 		"policyLink": "How we edit"
 	},

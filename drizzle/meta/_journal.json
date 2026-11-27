@@ -22,6 +22,13 @@
       "when": 1795787740739,
       "tag": "0002_known_omega_flight",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795792347825,
+      "tag": "0003_empty_shockwave",
+      "breakpoints": true
     }
   ]
 }

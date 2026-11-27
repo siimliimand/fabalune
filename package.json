@@ -21,6 +21,7 @@
 		"test:e2e:devices": "playwright test --config playwright.devices.config.ts",
 		"check:edge-runtime": "tsx scripts/check-edge-runtime.ts",
 		"check:bundle-size": "tsx scripts/check-bundle-size.ts",
+		"pipeline": "tsx pipeline/cli.ts",
 		"check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:edge-runtime && pnpm check:bundle-size"
 	},
 	"dependencies": {
@@ -37,11 +38,14 @@
 	"devDependencies": {
 		"@biomejs/biome": "2.6.9",
 		"@cloudflare/vitest-plugin": "1.9.2",
+		"@elevenlabs/elevenlabs-js": "2.80.0",
 		"@playwright/test": "1.65.1",
 		"@tailwindcss/postcss": "4.3.5",
 		"@types/node": "22.20.7",
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
+		"aws4fetch": "^1.0.20",
+		"commander": "15.1.0",
 		"drizzle-kit": "0.31.11",
 		"tailwindcss": "4.3.5",
 		"tsx": "4.23.15",

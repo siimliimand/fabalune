@@ -110,8 +110,11 @@ test("the tale page shows text, the about block, the disclosure and the free pla
 	await expect(
 		page.getByText("Once upon a time three little pigs left home to build houses of their own."),
 	).toBeVisible();
-	// The human-edited about block with the reviewer's name in the disclosure.
+	// The human-edited about block: the disclosure names the editor
+	// (add-pipeline-cli records story_i18n.edited_by; the seed backfills it)
+	// and keeps the reviewer line.
 	await expect(page.getByRole("heading", { name: "About this tale" })).toBeVisible();
+	await expect(page.getByText("Edited by seed")).toBeVisible();
 	await expect(page.getByText("Reviewed by seed")).toBeVisible();
 	await expect(page.getByText("Narrated by AI voices.")).toBeVisible();
 	// The free player points at the stream endpoint (playback itself is

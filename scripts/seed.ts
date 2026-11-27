@@ -22,6 +22,7 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { r2KeySchema } from "../src/lib/audio/r2-key";
+import { placement } from "../src/lib/pipeline/placement";
 import { newUlid } from "../src/lib/ulid";
 
 // ---------------------------------------------------------------------------
@@ -187,32 +188,50 @@ type AudioRow = {
 	readonly r2Key: string;
 	/** Which generated MP3 this row plays ("bedtime" = the 30 s fixture). */
 	readonly file: "main" | "bedtime";
+	/** The chapter's 1-based number within its story (placement() needs it). */
+	readonly chapterNumber: number;
+	/** The story's free_chapters (seed: tale 1, Oz book 1, bedtime book 2). */
+	readonly freeChapters: number;
 };
 
+/**
+ * The audio fixtures. The paid rows (Oz chapters 2–3: the book's
+ * free_chapters is 1) carry NO public object — audio-delivery "Private
+ * storage" (add-pipeline-cli task 1.3 corrected the old both-buckets habit);
+ * the upload loop decides via the shared placement() rule.
+ */
 const AUDIO_ROWS: readonly AudioRow[] = [
 	{
 		id: SEED_IDS.audioTale1V1,
 		chapterI18nId: SEED_IDS.chapterI18nTale1En,
 		r2Key: "en/seed-the-three-little-pigs/ch1-v1.mp3",
 		file: "main",
+		chapterNumber: 1,
+		freeChapters: 1,
 	},
 	{
 		id: SEED_IDS.audioBook1V1,
 		chapterI18nId: SEED_IDS.chapterI18nBook1En,
 		r2Key: "en/seed-the-wonderful-wizard-of-oz/ch1-v1.mp3",
 		file: "main",
+		chapterNumber: 1,
+		freeChapters: 1,
 	},
 	{
 		id: SEED_IDS.audioBook2V1,
 		chapterI18nId: SEED_IDS.chapterI18nBook2En,
 		r2Key: "en/seed-the-wonderful-wizard-of-oz/ch2-v1.mp3",
 		file: "main",
+		chapterNumber: 2,
+		freeChapters: 1,
 	},
 	{
 		id: SEED_IDS.audioBook3V1,
 		chapterI18nId: SEED_IDS.chapterI18nBook3En,
 		r2Key: "en/seed-the-wonderful-wizard-of-oz/ch3-v1.mp3",
 		file: "main",
+		chapterNumber: 3,
+		freeChapters: 1,
 	},
 	// add-audio-player (task 3.2): the two FREE chapters of the bedtime book.
 	{
@@ -220,12 +239,16 @@ const AUDIO_ROWS: readonly AudioRow[] = [
 		chapterI18nId: SEED_IDS.chapterI18nBedtime1En,
 		r2Key: "en/seed-the-sleepy-train/ch1-v1.mp3",
 		file: "bedtime",
+		chapterNumber: 1,
+		freeChapters: 2,
 	},
 	{
 		id: SEED_IDS.audioBedtime2V1,
 		chapterI18nId: SEED_IDS.chapterI18nBedtime2En,
 		r2Key: "en/seed-the-sleepy-train/ch2-v1.mp3",
 		file: "bedtime",
+		chapterNumber: 2,
+		freeChapters: 2,
 	},
 ];
 
@@ -519,14 +542,16 @@ function buildSeedSql(files: Mp3Files): string {
 
 	// story_i18n gains seo_title/seo_desc in migration 0002; the published
 	// rows carry them (nullable until the SEO change consumes them), the
-	// draft row stays null.
+	// draft row stays null. Migration 0004 (add-pipeline-cli) adds
+	// edited_by — the about-block editor: the published fixtures carry
+	// "seed" (the disclosure renders it), draft/beta stay null (pre-editorial).
 	const storyI18nValues = [
-		`(${sqlString(SEED_IDS.storyTale)}, 'en', ${sqlString(TALE_SLUG)}, 'The Three Little Pigs', ${sqlString("Three pigs, three houses, and one very out-of-breath wolf: a retelling for bedtime.")}, ${sqlString("A seed retelling of the English fairy tale, written for the Stage 0 spike so the stream, cache and page work has real content to serve.")}, ${sqlString("The Three Little Pigs — a bedtime retelling")}, ${sqlString("Three pigs, three houses and one out-of-breath wolf, retold for bedtime with free AI narration.")}, 'published', ${sqlString("seed")}, ${ts})`,
-		`(${sqlString(SEED_IDS.storyBook)}, 'en', ${sqlString(BOOK_SLUG)}, 'The Wonderful Wizard of Oz', ${sqlString("A cyclone carries Dorothy and Toto to Oz; the first three chapters of the seed book.")}, ${sqlString("Seed chapters one to three, retold for the Stage 0 spike. Chapter 1 is free; chapters 2 and 3 stand in for paid audio.")}, ${sqlString("The Wonderful Wizard of Oz — free first chapters")}, ${sqlString("Read and hear the first chapters of Oz for free; the full book comes with the subscription.")}, 'published', ${sqlString("seed")}, ${ts})`,
-		`(${sqlString(SEED_IDS.storyDraft)}, 'en', ${sqlString(DRAFT_SLUG)}, 'Seed Draft Story', ${sqlString("Draft summary; filled in before review.")}, ${sqlString("Draft about-this-tale text; filled in before review.")}, ${sqlNullableString(null)}, ${sqlNullableString(null)}, 'draft', ${sqlNullableString(null)}, ${sqlNullableInt(null)})`,
-		`(${sqlString(SEED_IDS.storyBeta)}, 'en', ${sqlString(BETA_SLUG)}, 'The Seed Beta Tale', ${sqlString("A beta language version: readable before its full editorial review, out of every listing, and not shown to search engines.")}, ${sqlString("Seeded by add-story-pages (task 2.4) so the beta label and the per-page noindex directive are verifiable end to end. No audio is attached on purpose: the page must render its no-audio note.")}, ${sqlNullableString(null)}, ${sqlNullableString(null)}, 'beta', ${sqlNullableString(null)}, ${sqlNullableInt(null)})`,
+		`(${sqlString(SEED_IDS.storyTale)}, 'en', ${sqlString(TALE_SLUG)}, 'The Three Little Pigs', ${sqlString("Three pigs, three houses, and one very out-of-breath wolf: a retelling for bedtime.")}, ${sqlString("A seed retelling of the English fairy tale, written for the Stage 0 spike so the stream, cache and page work has real content to serve.")}, ${sqlString("The Three Little Pigs — a bedtime retelling")}, ${sqlString("Three pigs, three houses and one out-of-breath wolf, retold for bedtime with free AI narration.")}, 'published', ${sqlString("seed")}, ${ts}, ${sqlString("seed")})`,
+		`(${sqlString(SEED_IDS.storyBook)}, 'en', ${sqlString(BOOK_SLUG)}, 'The Wonderful Wizard of Oz', ${sqlString("A cyclone carries Dorothy and Toto to Oz; the first three chapters of the seed book.")}, ${sqlString("Seed chapters one to three, retold for the Stage 0 spike. Chapter 1 is free; chapters 2 and 3 stand in for paid audio.")}, ${sqlString("The Wonderful Wizard of Oz — free first chapters")}, ${sqlString("Read and hear the first chapters of Oz for free; the full book comes with the subscription.")}, 'published', ${sqlString("seed")}, ${ts}, ${sqlString("seed")})`,
+		`(${sqlString(SEED_IDS.storyDraft)}, 'en', ${sqlString(DRAFT_SLUG)}, 'Seed Draft Story', ${sqlString("Draft summary; filled in before review.")}, ${sqlString("Draft about-this-tale text; filled in before review.")}, ${sqlNullableString(null)}, ${sqlNullableString(null)}, 'draft', ${sqlNullableString(null)}, ${sqlNullableInt(null)}, ${sqlNullableString(null)})`,
+		`(${sqlString(SEED_IDS.storyBeta)}, 'en', ${sqlString(BETA_SLUG)}, 'The Seed Beta Tale', ${sqlString("A beta language version: readable before its full editorial review, out of every listing, and not shown to search engines.")}, ${sqlString("Seeded by add-story-pages (task 2.4) so the beta label and the per-page noindex directive are verifiable end to end. No audio is attached on purpose: the page must render its no-audio note.")}, ${sqlNullableString(null)}, ${sqlNullableString(null)}, 'beta', ${sqlNullableString(null)}, ${sqlNullableInt(null)}, ${sqlNullableString(null)})`,
 		// add-audio-player (task 3.2): the autoplay fixture's language version.
-		`(${sqlString(SEED_IDS.storyBedtime)}, 'en', ${sqlString(BEDTIME_SLUG)}, 'The Sleepy Train', ${sqlString("A gentle train ride to Bedtime Lane: two short, sleepy chapters, both free.")}, ${sqlString("Seeded by add-audio-player (task 3.2) as the autoplay fixture: a book with two free chapters and short audio, so a natural end — and the automatic start of the next episode — is reachable in tests. Its pages behave like any published book's.")}, ${sqlString("The Sleepy Train — two free bedtime chapters")}, ${sqlString("Ride to Bedtime Lane in two short chapters; both play free, one flowing into the next.")}, 'published', ${sqlString("seed")}, ${ts})`,
+		`(${sqlString(SEED_IDS.storyBedtime)}, 'en', ${sqlString(BEDTIME_SLUG)}, 'The Sleepy Train', ${sqlString("A gentle train ride to Bedtime Lane: two short, sleepy chapters, both free.")}, ${sqlString("Seeded by add-audio-player (task 3.2) as the autoplay fixture: a book with two free chapters and short audio, so a natural end — and the automatic start of the next episode — is reachable in tests. Its pages behave like any published book's.")}, ${sqlString("The Sleepy Train — two free bedtime chapters")}, ${sqlString("Ride to Bedtime Lane in two short chapters; both play free, one flowing into the next.")}, 'published', ${sqlString("seed")}, ${ts}, ${sqlString("seed")})`,
 	].join(",\n\t");
 
 	const chapterValues = [
@@ -612,7 +637,7 @@ function buildSeedSql(files: Mp3Files): string {
 		"-- seed rows, parent tables first",
 		`INSERT INTO stories (id, type, origin_lang, source_collection, pd_source_ref, pd_notes, original_author, age_min, age_max, status, created_at, updated_at) VALUES\n\t${storyValues};`,
 		`INSERT INTO stories (id, type, origin_lang, source_collection, pd_source_ref, pd_notes, original_author, age_min, age_max, status, created_at, updated_at, free_chapters) VALUES\n\t${bedtimeStoryValues};`,
-		`INSERT INTO story_i18n (story_id, lang, slug, title, summary, about_md, seo_title, seo_desc, status, reviewed_by, reviewed_at) VALUES\n\t${storyI18nValues};`,
+		`INSERT INTO story_i18n (story_id, lang, slug, title, summary, about_md, seo_title, seo_desc, status, reviewed_by, reviewed_at, edited_by) VALUES\n\t${storyI18nValues};`,
 		`INSERT INTO chapters (id, story_id, number) VALUES\n\t${chapterValues};`,
 		`INSERT INTO chapter_i18n (id, chapter_id, lang, title, text_md, script_json, est_minutes, text_version, similarity_flag, similarity_note, status) VALUES\n\t${chapterI18nValues};`,
 		`INSERT INTO audio_assets (id, chapter_i18n_id, version, status, r2_key, bytes, duration_s, content_type) VALUES\n\t${audioValues};`,
@@ -788,23 +813,29 @@ async function main(): Promise<void> {
 			"apply seed SQL to D1",
 		);
 
-		// Every seed key is uploaded to BOTH buckets: r2_key does not encode the bucket,
-		// the stream handler decides public vs private by rule, and this keeps both the
-		// free-redirect path and the paid-range path working. The bedtime rows upload
-		// their own short file.
+		// Placement follows audio-delivery "Private storage" via the shared
+		// placement() rule (add-pipeline-cli task 1.3): free chapters keep the
+		// public object the 302 redirect points at; PAID rows upload to the
+		// PRIVATE bucket only — the old both-buckets habit was a fixture-only
+		// deviation from the spec. The bedtime rows upload their own short file.
 		for (const row of AUDIO_ROWS) {
 			const filePath = row.file === "bedtime" ? bedtimePath : mp3Path;
-			await uploadToR2(target, target.publicBucket, row.r2Key, filePath);
+			if (placement(row.freeChapters, row.chapterNumber) === "public+private") {
+				await uploadToR2(target, target.publicBucket, row.r2Key, filePath);
+			}
 			await uploadToR2(target, target.privateBucket, row.r2Key, filePath);
 		}
 
+		const publicUploads = AUDIO_ROWS.filter(
+			(row) => placement(row.freeChapters, row.chapterNumber) === "public+private",
+		).length;
 		console.log(
 			`seed: done — ${SEED_STORY_IDS.length} stories (1 beta version, 1 two-free-chapter book, 1 authored original), ` +
 				`${SEED_CHAPTER_IDS.length} chapters, ` +
 				`${SEED_CHAPTER_I18N_IDS.length} chapter_i18n, ${AUDIO_ROWS.length} audio_assets, ` +
 				`${SEED_COLLECTION_IDS.length} collections (${COLLECTION_I18N_ROWS.length} i18n rows), ` +
 				`${VOICE_ROWS.length} voices, ${STORY_CAST_ROWS.length} cast rows, 1 restriction demo, ` +
-				`${AUDIO_ROWS.length * 2} R2 uploads`,
+				`${publicUploads} public + ${AUDIO_ROWS.length} private R2 uploads`,
 		);
 		await rm(tempDir, { recursive: true, force: true });
 	} catch (error) {

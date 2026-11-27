@@ -1,0 +1,109 @@
+// The LLM seam (add-pipeline-cli design decision 11): an OpenAI-compatible
+// chat client over fetch — `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` are
+// the plan's own environment names, so the owner picks the provider without a
+// code change. The retell/localize/script steps need structured JSON back:
+// `chatJson` requests JSON (response_format when supported) and zod-validates
+// the parsed content, so a chatty model fails at the seam, not downstream.
+
+import { z } from "zod";
+
+export type LlmConfig = {
+	baseUrl: string;
+	apiKey: string;
+	model: string;
+};
+
+export type ChatMessage = { role: "system" | "user"; content: string };
+
+/** Rates for the cost module (input vs output tokens, src/lib/pipeline/pricing). */
+export type LlmUsage = {
+	inputTokens: number;
+	outputTokens: number;
+};
+
+export class LlmError extends Error {
+	constructor(
+		message: string,
+		readonly status?: number,
+	) {
+		super(message);
+		this.name = "LlmError";
+	}
+}
+
+const completionSchema = z.object({
+	choices: z
+		.array(
+			z.object({
+				message: z.object({
+					content: z.string().nullish(),
+				}),
+			}),
+		)
+		.min(1),
+	usage: z
+		.object({
+			prompt_tokens: z.number().default(0),
+			completion_tokens: z.number().default(0),
+		})
+		.default({ prompt_tokens: 0, completion_tokens: 0 }),
+});
+
+const jsonFence = /^```(?:json)?\s*([\s\S]*?)\s*```$/;
+
+/**
+ * One chat completion returning structured JSON. `schema` validates the
+ * parsed object — a model that returns prose or a wrong shape throws here,
+ * at the seam. Code fences are tolerated (models add them unprompted).
+ */
+export async function chatJson<T>(
+	config: LlmConfig,
+	params: {
+		messages: ChatMessage[];
+		schema: z.ZodType<T>;
+		/** Ask for the JSON response format (OpenAI-compatible providers). */
+		jsonMode?: boolean;
+		temperature?: number;
+	},
+): Promise<{ data: T; usage: LlmUsage }> {
+	const response = await fetch(`${config.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+		method: "POST",
+		headers: {
+			authorization: `Bearer ${config.apiKey}`,
+			"content-type": "application/json",
+		},
+		body: JSON.stringify({
+			model: config.model,
+			messages: params.messages,
+			temperature: params.temperature,
+			...(params.jsonMode === false ? {} : { response_format: { type: "json_object" } }),
+		}),
+	});
+	const body: unknown = await response.json().catch(() => null);
+	const parsed = completionSchema.safeParse(body);
+	if (!response.ok || !parsed.success) {
+		throw new LlmError(
+			`LLM chat completion failed (HTTP ${response.status}): ${JSON.stringify(body)}`,
+			response.status,
+		);
+	}
+	const content = parsed.data.choices[0]?.message?.content;
+	if (!content) {
+		throw new LlmError("LLM returned an empty completion");
+	}
+	const fenced = content.trim().match(jsonFence);
+	const jsonText = fenced ? fenced[1] : content.trim();
+	let value: unknown;
+	try {
+		value = JSON.parse(jsonText);
+	} catch {
+		throw new LlmError(`LLM returned non-JSON content: ${content.slice(0, 200)}…`);
+	}
+	return {
+		data: params.schema.parse(value),
+		usage: {
+			inputTokens: parsed.data.usage.prompt_tokens,
+			outputTokens: parsed.data.usage.completion_tokens,
+		},
+	};
+}
