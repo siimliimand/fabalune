@@ -207,21 +207,36 @@ The staging secret was set during the add-seo-base verification sweep; productio
 
 1. Copy `.env.pipeline.example` to `.env.pipeline` (git-ignored) and fill in:
 
-   | Key(s)                                       | Where to get it                                                                                                                                                               |
-   | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | `CLOUDFLARE_ACCOUNT_ID`                      | Dashboard → Workers & Pages → right sidebar (or `.env`, already there)                                                                                                        |
-   | `CLOUDFLARE_API_TOKEN`                       | **Create a dedicated token, least privilege:** Permissions `D1 → Edit` on `fabaluna-db-staging` + `fabaluna-db` only. The `.env` token works but is broader than needed       |
-   | `R2_ACCESS_KEY_ID` / `…SECRET…`              | Dashboard → R2 → Manage R2 API Tokens → **create S3 credentials scoped to the four buckets** (`fabaluna-public[-staging]`, `fabaluna-private[-staging]`), Object Read & Write |
-   | `D1_DATABASE_ID_*`                           | Already filled from `wrangler.jsonc`                                                                                                                                          |
-   | `REVALIDATE_TOKEN_*`                         | The per-environment value of the Worker secret `REVALIDATE_TOKEN` (staging + production)                                                                                      |
-   | `ELEVENLABS_API_KEY`                         | elevenlabs.io → Profile → API keys. Creator tier covers `mp3_44100_192` segments; Pro adds WAV/PCM 44.1 kHz                                                                   |
-   | `ELEVENLABS_EU_HOST`                         | Keep `true` — requests go to `https://api.eu.residency.elevenlabs.io` (EU data residency)                                                                                     |
-   | `ELEVENLABS_MODEL`                           | `eleven_multilingual_v2` default; switch between runs to compare models (the comparison report collects this)                                                                 |
-   | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | Any OpenAI-compatible chat endpoint (the retell/localize/script steps)                                                                                                        |
-   | `PIPELINE_COST_LIMIT_USD`                    | The per-batch refusal ceiling (default 25). **Provider spending alerts stay on** (plan §12) — the limit is a seatbelt, not the alarm                                          |
+   | Key(s)                                       | Where to get it                                                                                                                                                                                                                  |
+   | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `CLOUDFLARE_ACCOUNT_ID`                      | Dashboard → Workers & Pages → right sidebar (or `.env`, already there)                                                                                                                                                           |
+   | `CLOUDFLARE_API_TOKEN`                       | **Create a dedicated token, least privilege:** Permissions `D1 → Edit` on `fabaluna-db-staging` + `fabaluna-db` only. The `.env` token works but is broader than needed                                                          |
+   | `R2_ACCESS_KEY_ID` / `…SECRET…`              | Dashboard → R2 → Manage R2 API Tokens → **create S3 credentials scoped to the four buckets** (`fabaluna-public[-staging]`, `fabaluna-private[-staging]`), Object Read & Write                                                    |
+   | `D1_DATABASE_ID_*`                           | Already filled from `wrangler.jsonc`                                                                                                                                                                                             |
+   | `REVALIDATE_TOKEN_*`                         | The per-environment value of the Worker secret `REVALIDATE_TOKEN` (staging + production)                                                                                                                                         |
+   | `ELEVENLABS_API_KEY`                         | elevenlabs.io → avatar → Profile → API keys → Create. **Subscribe Creator tier** (see "Picking the ElevenLabs plan" below) — Creator is the minimum for `mp3_44100_192` segments, and your pipeline generates exactly that       |
+   | `ELEVENLABS_EU_HOST`                         | Keep **false** — EU data residency is an **Enterprise-only** feature (verified 2026-11-27); the `eu.residency` host rejects Creator/Pro keys. Flip to `true` only on an Enterprise workspace with its own key                    |
+   | `ELEVENLABS_MODEL`                           | `eleven_multilingual_v2` default; switch between runs to compare models (the comparison report collects this). Note: pronunciation dictionaries on this model honour **alias tags only** — phoneme/IPA tags need v4-class models |
+   | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | Any OpenAI-compatible chat endpoint (the retell/localize/script steps)                                                                                                                                                           |
+   | `PIPELINE_COST_LIMIT_USD`                    | The per-batch refusal ceiling (default 25). **Provider spending alerts stay on** (plan §12) — the limit is a seatbelt, not the alarm                                                                                             |
 
 2. Sanity-check: `pnpm pipeline status` (needs no state → "No stories in progress"), then `pnpm pipeline status --env staging` against the live bucket.
 3. Cast a story's voices once voices exist: `pnpm pipeline cast set-voice --provider elevenlabs --provider-voice-id <id> --lang en --display-name "Narrator"`, then `pnpm pipeline cast set <slug> --lang en --character Narrator --voice-id <voices.id>` (the `voices.id` prints on save). Cast consistency is enforced: one voice per character per story+language.
+
+### Picking the ElevenLabs plan (verified against elevenlabs.io, 2026-11-27)
+
+ElevenLabs sells two subscription lines with the same tier names: **ElevenCreative** (the app, `elevenlabs.io/pricing`) and **ElevenAPI** (developers, `elevenlabs.io/pricing/api`). Same prices, different allowances — the CLI pipeline is API-only, so the **ElevenAPI line** is the one that matters. At Creator the API allowance is **275k characters/month** (vs 121k credits on the Creative view); list prices are identical on every plan: TTS `multilingual_v2` **$0.08 per 1,000 chars**, Scribe **$0.20 per audio-hour**.
+
+**Which plan beats which:** legacy "usage-based billing" (postpaid overage) is closed to new subscriptions; the replacement is prepaid **Top Up / PAYG** (min $5, drawn only after plan credits run out, funds expire after 12 months, service pauses at $0). PAYG overflow costs the same $0.08/1k chars as any tier's allowance — so there is **no price break-even between tiers**, only these real differences:
+
+- **Creator ($22/mo; $18.33 annual; ≥5-concurrent requests)** — the floor for us: commercial use + `mp3_44100_192`. First full production run (~30 episodes incl. 25% redo overhead ≈ 319k chars + Scribe) costs **≈ $26 total** on Creator monthly + PAYG.
+- **Pro ($99/mo)** — never wins on price at list rates; only for 10-way concurrency in parallel multi-title production.
+- **Free tier** — non-commercial + attribution only, 128 kbps cap: unusable for Fabaluna.
+- **EU data residency** — **Enterprise-only** (separate workspace + key). Our payload is public-domain story text and the pipeline discloses AI narration everywhere (EU AI Act Art. 50 is on us as deployer and is covered); the US-processing trade-off is documented here — revisit only if policy changes.
+
+**Recommendation:** Creator on the API funnel + Auto Top Up enabled (default recharge $20 when balance < $10; enable 2FA to lift the $100/mo purchase cap, and note PAYG $0 pauses generation). Steady state (a few episodes/month) sits comfortably in Creator's allowance; rollover keeps unused credits 2 months (cap 2× quota; lost on downgrade).
+
+**Verify in your dashboard** (owner-only; official pages disagree on three points): `GET /v1/user/subscription` → `character_limit` (275,000 = API economics; 121,000 = Creative economics) and `tier`; whether "Usage based billing" (legacy) or only "Top Up" appears; the actual Scribe credit deduction after one QA run (pages conflict: 330 credits/min vs ~1,100/hour); one test request with `output_format=mp3_44100_192` (if it 4xx-s, the account is somehow below Creator).
 
 ### A title, step by step (the walkthrough)
 

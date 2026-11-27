@@ -40,8 +40,11 @@ export type ElevenLabsConfig = {
 	euHost: boolean;
 };
 
-/** The scribe speech-to-text model used for QA (task 3.4). */
-export const STT_MODEL = "scribe_v1" as const;
+/** The Scribe speech-to-text model used for QA (task 3.4). scribe_v1 is
+ * deprecated per the models docs (verified 2026-11-27) — v3 is the current
+ * batch model (−27% WER vs v2; numbers_format/secondary_language_codes
+ * help the German QA later). */
+export const STT_MODEL = "scribe_v3" as const;
 
 /** TTS model for narration — the first-title run compares models (task 6.3). */
 export const DEFAULT_TTS_MODEL = "eleven_multilingual_v2" as const;

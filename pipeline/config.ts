@@ -71,10 +71,16 @@ export const pipelineFileSchema = z.object({
 	REVALIDATE_TOKEN_STAGING: z.string().default(""),
 	REVALIDATE_TOKEN_PRODUCTION: z.string().default(""),
 	ELEVENLABS_API_KEY: z.string().default(""),
+	/**
+	 * EU data residency is an Enterprise-only feature (verified against the
+	 * data-residency docs 2026-11-27) — the eu.residency host is unusable at
+	 * Creator/Pro, so the DEFAULT IS OFF. Flip to true only on an Enterprise
+	 * workspace with its own API key.
+	 */
 	ELEVENLABS_EU_HOST: z
 		.string()
 		.refine((v) => v === "" || v === "true" || v === "false", "must be true or false")
-		.default("true"),
+		.default("false"),
 	/** The narration model id (the first-title run compares models — task 6.3). */
 	ELEVENLABS_MODEL: z.string().default("eleven_multilingual_v2"),
 	LLM_API_KEY: z.string().default(""),
