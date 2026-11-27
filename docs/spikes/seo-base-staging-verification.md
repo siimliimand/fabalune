@@ -2,16 +2,24 @@
 
 Evidence for `openspec/changes/add-seo-base/` tasks 5.1–5.3, recorded 2026-11-27.
 
-## Local (commit `266c7b5`)
+## Local
 
-- `pnpm check` green: typecheck, biome (201 files), unit suites **262/262**
+Numbers from the mid-implementation run at commit `266c7b5`, re-run in full on
+2026-11-27 at the final state of the change (the committed suites are the
+source of truth; the close-out commits touch only docs/tasks — the code is
+identical, and biome counts one more file today, the spike doc itself).
+
+- `pnpm check` green: typecheck, biome (201 files then, 202 at the re-run),
+  unit suites **262/262**
   (34 new: jsonld builders/duration/scrubbing, alternates + x-default,
   crawler-policy both branches, coverUrl/coverOgUrl, site-url, sitemap
-  assembly/escaping), Workers-runtime suites **58/58** (9 new: sibling
+  assembly/escaping), Workers-runtime suites **58/58** (7 new: sibling
   clusters, indexable pages, hub lastmod, disabled-language exclusion),
-  edge-runtime check, bundle 1983.49 KiB gzip of the 7 MiB budget.
+  edge-runtime check, bundle 1965.71 KiB gzip of the 7 MiB budget
+  (re-measured on the fresh final-state build; the 1983.49 KiB first
+  recorded here was the add-audio-player figure carried over by mistake).
 - E2E (`pnpm test:e2e`): **58/58**, including the new `e2e/seo.spec.ts`
-  (13 tests: canonical + hreflang self/x-default, default-card og:image,
+  (12 tests: canonical + hreflang self/x-default, default-card og:image,
   Audiobook with the `readBy` AI disclosure + null-author behaviour, Oz
   `author: L. Frank Baum`, chapter `partOf`, `isAccessibleForFree` per
   chapter, home WebSite/Organization, sitemap contents/exclusions/404 for
