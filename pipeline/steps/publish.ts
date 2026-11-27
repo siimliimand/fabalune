@@ -251,6 +251,22 @@ export async function runPublish(
 		if (qa?.status !== "done" || !qa.output) {
 			continue;
 		}
+		const master = getItem(manifest, `master:ch${chapter.number}`);
+		const masterKey = String(master?.output?.masterKey ?? "");
+		// Idempotent versioning (the design's "re-runs converge"): publishing
+		// the SAME master again rewrites the SAME asset row — the version this
+		// manifest last published for the chapter, while its master key is
+		// unchanged. Only a genuinely new master takes the next version.
+		const publishDone = getItem(manifest, "publish:done");
+		const previousAssetRows =
+			(publishDone?.output?.assetRows as PublishResult["assetRows"] | undefined) ?? [];
+		const previousMasterKeys =
+			(publishDone?.output?.masterKeys as Record<string, string> | undefined) ?? {};
+		const priorForChapter = previousAssetRows.find((row) => row.chapterNumber === chapter.number);
+		const priorVersion =
+			priorForChapter && previousMasterKeys[String(chapter.number)] === masterKey
+				? priorForChapter.version
+				: null;
 		const [maxRow] = await io.d1.rows(
 			{
 				sql: "SELECT MAX(version) AS max_version FROM audio_assets WHERE chapter_i18n_id = ?",
@@ -258,7 +274,7 @@ export async function runPublish(
 			},
 			audioVersionRowSchema,
 		);
-		const version = (maxRow?.max_version ?? 0) + 1;
+		const version = priorVersion ?? (maxRow?.max_version ?? 0) + 1;
 		const assetId = ensureAudioAssetId(manifest.rowIds, chapter.number, version);
 		const r2Key = `${lang}/${i18n.slug}/ch${chapter.number}-v${version}.mp3`;
 		const finalLufs = typeof qa.output.finalLufs === "number" ? qa.output.finalLufs : null;
@@ -266,9 +282,19 @@ export async function runPublish(
 			typeof qa.output.finalTruePeakDbtp === "number" ? qa.output.finalTruePeakDbtp : null;
 		const finalDurationS =
 			typeof qa.output.finalDurationS === "number" ? Math.round(qa.output.finalDurationS) : 0;
-		const master = getItem(manifest, `master:ch${chapter.number}`);
+		const scriptItem = getItem(manifest, `script:ch${chapter.number}`);
 		const timings = master?.output?.timings ?? [];
-		const totalCost = (qa.costMicrosUsd ?? 0) + (master?.costMicrosUsd ?? 0);
+		// The summed production cost of THIS asset: script + every voice
+		// segment that produced it (the line-mode items; comparison
+		// experiments like a dialogue run keep their costs in the manifest,
+		// not on the asset) + master + qa.
+		let totalCost =
+			(qa.costMicrosUsd ?? 0) + (master?.costMicrosUsd ?? 0) + (scriptItem?.costMicrosUsd ?? 0);
+		for (const [key, item] of Object.entries(manifest.items)) {
+			if (key.startsWith(`voice:ch${chapter.number}:line:`) && item.status === "done") {
+				totalCost += item.costMicrosUsd ?? 0;
+			}
+		}
 		assetStatements.push({
 			sql: `INSERT INTO audio_assets (id, chapter_i18n_id, version, status, r2_key, bytes, duration_s, content_type, lufs, provider, model, timings_json, cost_micros_usd, approved_by, approved_at)
 				VALUES (?, ?, ?, 'ready', ?, ?, ?, 'audio/mpeg', ?, 'elevenlabs', ?, ?, ?, ?, ?)
@@ -375,11 +401,15 @@ export async function runPublish(
 		{ tags: [...tags], paths: [...paths] },
 	);
 
-	// 5. State: publish done.
+	// 5. State: publish done (with the master keys for version idempotency).
 	let updated = upsertItem(manifest, "publish:done", {
 		status: "done",
 		inputHash: `publish:${now}`,
-		output: { lang, assetRows },
+		output: {
+			lang,
+			assetRows,
+			masterKeys: Object.fromEntries(assetRows.map((asset) => [String(asset.chapterNumber), String(getItem(manifest, `master:ch${asset.chapterNumber}`)?.output?.masterKey ?? "")])),
+		},
 	});
 	updated = setStepState(updated, "publish", { done: true });
 	updated.lang = lang;
