@@ -43,6 +43,7 @@ import {
 	voices,
 } from "../../db/schema";
 import type { AudioStatus, StoryI18nStatus, StoryType } from "../../db/schema/vocabulary";
+import { isStoryType } from "../../db/schema/vocabulary";
 
 /** The only statuses visitor-facing queries serve (design decision 2). */
 const PUBLISHED = "published" satisfies StoryI18nStatus;
@@ -422,6 +423,165 @@ export async function getStoryCast(db: Db, storyId: string, lang: string): Promi
 		.innerJoin(voices, eq(voices.id, storyCast.voiceId))
 		.where(and(eq(storyCast.storyId, storyId), eq(storyCast.lang, lang)))
 		.orderBy(asc(storyCast.character));
+}
+
+// ---------------------------------------------------------------------------
+// SEO helpers (add-seo-base tasks 1.3, design decisions 2 and 4) — published
+// sibling versions for hreflang clusters and the indexable-page set for the
+// per-language sitemaps. Same visibility rules as the listing queries:
+// published-only, applied in SQL.
+// ---------------------------------------------------------------------------
+
+/** One published language version of a story: its lang and address slug. */
+export type StoryVersionLang = { lang: string; slug: string };
+
+/**
+ * The published sibling versions of a story — the story's own version in
+ * every language whose `story_i18n` row is published while the master row is
+ * published. This is the hreflang cluster of a story page (localization
+ * "Alternate-language links"); a beta or draft sibling is never advertised.
+ * The current page's own (lang, slug) IS part of the result (hreflang self).
+ * Market restrictions do not remove a sibling here: a restricted version is
+ * hidden from listings, not un-published — its page still resolves.
+ */
+export async function listStoryVersionLangs(db: Db, storyId: string): Promise<StoryVersionLang[]> {
+	return db
+		.select({ lang: storyI18n.lang, slug: storyI18n.slug })
+		.from(storyI18n)
+		.innerJoin(stories, eq(stories.id, storyI18n.storyId))
+		.where(
+			and(
+				eq(storyI18n.storyId, storyId),
+				eq(stories.status, PUBLISHED),
+				eq(storyI18n.status, PUBLISHED),
+			),
+		)
+		.orderBy(asc(storyI18n.lang));
+}
+
+/** A published story in a language, as the sitemap needs it (decision 4). */
+export type IndexableStory = {
+	storyId: string;
+	slug: string;
+	type: StoryType;
+	/** The master row's update time — the sitemap `lastmod` (ms epoch). */
+	updatedAt: number;
+	/** Chapter numbers whose language version exists (episode addresses). */
+	chapterNumbers: number[];
+	/** The story's published versions — the sitemap's alternates cluster. */
+	versions: StoryVersionLang[];
+};
+
+/** A collection hub in a language, as the sitemap needs it. */
+export type IndexableHub = { slug: string; createdAt: number };
+
+export type IndexablePages = { stories: IndexableStory[]; hubs: IndexableHub[] };
+
+/**
+ * Every published, indexable page of one language in one round-trip set:
+ * the stories (with their chapter numbers and published version cluster) and
+ * the collection hubs. Beta and draft versions never appear — the published
+ * filters are the same SQL the catalog listing applies, market restrictions
+ * included. The sitemap route calls this per request (decision 4: dynamic,
+ * no cache wiring).
+ */
+export async function listIndexablePages(db: Db, lang: string): Promise<IndexablePages> {
+	const now = Date.now();
+	const storyRows = await db
+		.select({
+			storyId: stories.id,
+			slug: storyI18n.slug,
+			type: stories.type,
+			updatedAt: stories.updatedAt,
+		})
+		.from(storyI18n)
+		.innerJoin(stories, eq(stories.id, storyI18n.storyId))
+		.where(
+			and(
+				eq(storyI18n.lang, lang),
+				eq(stories.status, PUBLISHED),
+				eq(storyI18n.status, PUBLISHED),
+				visibleInMarket(lang, now),
+			),
+		)
+		.orderBy(asc(storyI18n.title));
+
+	if (storyRows.length === 0) {
+		// Hubs still resolve without stories — fetch them before returning.
+		const hubs = await listIndexableHubs(db, lang);
+		return { stories: [], hubs };
+	}
+
+	const storyIds = storyRows.map((row) => row.storyId);
+	const [chapterRows, versionRows, hubs] = await Promise.all([
+		db
+			.select({ storyId: chapters.storyId, number: chapters.number })
+			.from(chapters)
+			.innerJoin(chapterI18n, eq(chapterI18n.chapterId, chapters.id))
+			.where(and(inArray(chapters.storyId, storyIds), eq(chapterI18n.lang, lang)))
+			.orderBy(asc(chapters.number)),
+		db
+			.select({ storyId: storyI18n.storyId, lang: storyI18n.lang, slug: storyI18n.slug })
+			.from(storyI18n)
+			.innerJoin(stories, eq(stories.id, storyI18n.storyId))
+			.where(
+				and(
+					inArray(storyI18n.storyId, storyIds),
+					eq(stories.status, PUBLISHED),
+					eq(storyI18n.status, PUBLISHED),
+				),
+			)
+			.orderBy(asc(storyI18n.lang)),
+		listIndexableHubs(db, lang),
+	]);
+
+	const chaptersByStory = new Map<string, number[]>();
+	for (const row of chapterRows) {
+		const list = chaptersByStory.get(row.storyId);
+		if (list) {
+			list.push(row.number);
+		} else {
+			chaptersByStory.set(row.storyId, [row.number]);
+		}
+	}
+	const versionsByStory = new Map<string, StoryVersionLang[]>();
+	for (const row of versionRows) {
+		const list = versionsByStory.get(row.storyId);
+		const version = { lang: row.lang, slug: row.slug };
+		if (list) {
+			list.push(version);
+		} else {
+			versionsByStory.set(row.storyId, [version]);
+		}
+	}
+
+	return {
+		stories: storyRows.map((row) => ({
+			...row,
+			type: asStoryType(row.type),
+			chapterNumbers: chaptersByStory.get(row.storyId) ?? [],
+			versions: versionsByStory.get(row.storyId) ?? [],
+		})),
+		hubs,
+	};
+}
+
+/** Narrows the raw text column to the vocabulary union; fails loudly. */
+function asStoryType(value: string): StoryType {
+	if (!isStoryType(value)) {
+		throw new Error(`unknown story type in database: ${value}`);
+	}
+	return value;
+}
+
+/** The collection hubs of a language (slug + creation time for lastmod). */
+async function listIndexableHubs(db: Db, lang: string): Promise<IndexableHub[]> {
+	return db
+		.select({ slug: collectionI18n.slug, createdAt: collections.createdAt })
+		.from(collectionI18n)
+		.innerJoin(collections, eq(collections.id, collectionI18n.collectionId))
+		.where(eq(collectionI18n.lang, lang))
+		.orderBy(asc(collectionI18n.name));
 }
 
 /**

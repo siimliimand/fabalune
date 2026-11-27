@@ -186,3 +186,15 @@ Changed alongside:
 3. Quick re-check (device checklist steps 1–4 above) against `https://staging.fabaluna.com`.
 
 Deferred to launch cleanup (not now): retire the workers.dev hosts (update the Paddle webhook destination + Google URIs first), www → apex 301 redirect, `audio.fabaluna.com` custom domain on the public R2 bucket (comes with real free audio), Resend domain verification for a branded `EMAIL_FROM`.
+
+## SITE_URL per environment (add-seo-base, 2026-11-27)
+
+Canonical links, `og:url` and the per-language sitemap addresses are composed from the `SITE_URL` value (design decision 1). It is provisioned like `PUBLIC_AUDIO_BASE_URL` — in `.dev.vars` locally, as a secret per environment. Unset or empty falls back to the fixed production constant `https://fabaluna.com` (robots.txt uses the same constant at build time).
+
+| Environment | Value                          | Set with                                        |
+| ----------- | ------------------------------ | ----------------------------------------------- |
+| local       | `http://localhost:8787`        | `.dev.vars` (already set)                       |
+| staging     | `https://staging.fabaluna.com` | `wrangler secret put SITE_URL --env staging`    |
+| production  | `https://fabaluna.com`         | `wrangler secret put SITE_URL --env production` |
+
+The staging secret was set during the add-seo-base verification sweep; production's is set before the next manual production deploy (any deploy that runs before that still serves correctly — the fallback constant is production's real origin).

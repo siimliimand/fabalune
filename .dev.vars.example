@@ -26,3 +26,8 @@ AUTH_ALLOWED_EMAILS=e2e@example.com,dev@example.com
 # Local emulation has no public r2.dev URL, so this is a harmless placeholder;
 # staging/production set the real bucket URL once created (tasks 3.2 / 11.1).
 PUBLIC_AUDIO_BASE_URL=http://localhost:8787
+
+# Canonical site origin for SEO addresses (add-seo-base design decision 1):
+# canonical links, og:url, the sitemap locs. Local value is the preview host;
+# staging/production set the real origin with `wrangler secret put SITE_URL`.
+SITE_URL=http://localhost:8787

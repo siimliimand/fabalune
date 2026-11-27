@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import {
+	languageSitemapEntries,
+	type SitemapEntry,
+	sitemapXml,
+} from "../../src/lib/seo/sitemap-xml";
+
+const TS = Date.parse("2026-11-01T00:00:00Z");
+
+/** A test resolver standing in for the section-word configuration. */
+const syntheticStoryPath = (lang: string, slug: string): string | null =>
+	`/${lang}/stories/${slug}`;
+
+const PAGES = {
+	stories: [
+		{
+			slug: "seed-the-wizard",
+			type: "book",
+			updatedAt: TS,
+			chapterNumbers: [1, 2],
+			versions: [
+				{ lang: "de", slug: "der-zauberer" },
+				{ lang: "en", slug: "seed-the-wizard" },
+			],
+		},
+		{
+			slug: "seed-pigs",
+			type: "tale",
+			updatedAt: TS,
+			chapterNumbers: [1],
+			versions: [{ lang: "en", slug: "seed-pigs" }],
+		},
+	],
+	hubs: [{ slug: "seed-grimm", createdAt: TS }],
+};
+
+describe("languageSitemapEntries", () => {
+	const entries = languageSitemapEntries("https://fabaluna.com", "en", PAGES, syntheticStoryPath);
+
+	it("opens with the home and catalog of the language", () => {
+		expect(entries[0]?.url).toBe("https://fabaluna.com/en");
+		expect(entries[1]?.url).toBe("https://fabaluna.com/en/stories");
+		expect(entries[0]?.lastModified).toBeUndefined();
+	});
+
+	it("lists hubs with lastmod", () => {
+		const hub = entries.find((entry) => entry.url.endsWith("/collections/seed-grimm"));
+		expect(hub?.lastModified).toEqual(new Date(TS));
+	});
+
+	it("lists story pages with lastmod, no episode addresses for tales", () => {
+		const pigs = entries.find((entry) => entry.url.endsWith("/stories/seed-pigs"));
+		expect(pigs?.lastModified).toEqual(new Date(TS));
+		expect(entries.some((entry) => entry.url.endsWith("/stories/seed-pigs/1"))).toBe(false);
+	});
+
+	it("lists episode addresses for books only", () => {
+		expect(entries.some((entry) => entry.url.endsWith("/stories/seed-the-wizard/1"))).toBe(true);
+		expect(entries.some((entry) => entry.url.endsWith("/stories/seed-the-wizard/2"))).toBe(true);
+	});
+
+	it("carries the alternates cluster for multi-version stories, x-default → English", () => {
+		const wizard = entries.find((entry) => entry.url.endsWith("/stories/seed-the-wizard"));
+		expect(wizard?.alternates).toEqual({
+			de: "https://fabaluna.com/de/stories/der-zauberer",
+			en: "https://fabaluna.com/en/stories/seed-the-wizard",
+			"x-default": "https://fabaluna.com/en/stories/seed-the-wizard",
+		});
+	});
+
+	it("omits alternates for single-version stories", () => {
+		const pigs = entries.find((entry) => entry.url.endsWith("/stories/seed-pigs"));
+		expect(pigs?.alternates).toBeUndefined();
+	});
+
+	it("closes with the static pages, timestamp-less", () => {
+		const about = entries[entries.length - 2];
+		const policy = entries[entries.length - 1];
+		expect(about?.url).toBe("https://fabaluna.com/en/about");
+		expect(policy?.url).toBe("https://fabaluna.com/en/editorial-policy");
+		expect(about?.lastModified).toBeUndefined();
+		expect(policy?.lastModified).toBeUndefined();
+	});
+});
+
+describe("sitemapXml", () => {
+	it("serializes the urlset with lastmod and xhtml alternates", () => {
+		const entries: SitemapEntry[] = [
+			{ url: "https://fabaluna.com/en" },
+			{
+				url: "https://fabaluna.com/en/stories/seed-the-wizard",
+				lastModified: new Date(TS),
+				alternates: {
+					en: "https://fabaluna.com/en/stories/seed-the-wizard",
+					"x-default": "https://fabaluna.com/en/stories/seed-the-wizard",
+				},
+			},
+		];
+		const xml = sitemapXml(entries);
+		expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
+		expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"');
+		expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+		expect(xml).toContain("<loc>https://fabaluna.com/en</loc>");
+		expect(xml).toContain("<lastmod>2026-11-01T00:00:00.000Z</lastmod>");
+		expect(xml).toContain(
+			'<xhtml:link rel="alternate" hreflang="x-default" href="https://fabaluna.com/en/stories/seed-the-wizard"/>',
+		);
+	});
+
+	it("escapes XML-delimiting characters in the locs", () => {
+		const xml = sitemapXml([{ url: "https://fabaluna.com/a?x=1&y=<2>" }]);
+		expect(xml).toContain("<loc>https://fabaluna.com/a?x=1&amp;y=&lt;2&gt;</loc>");
+	});
+});

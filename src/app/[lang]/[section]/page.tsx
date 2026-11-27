@@ -5,6 +5,8 @@ import { CatalogBrowser, type CatalogBrowserStrings } from "@/components/story/c
 import { LENGTH_BUCKET_THRESHOLDS } from "@/db/queries/content";
 import { isLang } from "@/lib/languages";
 import { resolveSection, sectionPath } from "@/lib/sections";
+import { socialMetadata } from "@/lib/seo/page-metadata";
+import { getSiteUrl } from "@/lib/seo/site-url-server";
 import { getCatalogPage } from "@/lib/stories";
 
 export async function generateStaticParams() {
@@ -24,7 +26,18 @@ export async function generateMetadata({
 	}
 	setRequestLocale(lang);
 	const t = await getTranslations({ locale: lang, namespace: "catalog" });
-	return { title: `${t("title")} — Fabaluna` };
+	const origin = await getSiteUrl();
+	return {
+		title: `${t("title")} — Fabaluna`,
+		description: t("lead"),
+		...socialMetadata({
+			origin,
+			path: sectionPath(lang, "stories"),
+			title: `${t("title")} — Fabaluna`,
+			description: t("lead"),
+			lang,
+		}),
+	};
 }
 
 /**

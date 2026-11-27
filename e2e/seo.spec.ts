@@ -1,0 +1,246 @@
+/**
+ * The SEO surface of add-seo-base (task 4.3), against the seeded local
+ * database (scripts/seed.ts --local; the web server is the OpenNext preview
+ * Worker on :8787). The SAME base URL value feeds canonical/og:url/sitemap
+ * locs via SITE_URL in .dev.vars — so every absolute address asserted here
+ * is `http://localhost:8787…`.
+ *
+ * Contract under test (seo-discovery + the two ADDED requirements):
+ * - canonical + hreflang (self, x-default) on story/episode/static pages;
+ * - JSON-LD: Audiobook with the AI-narration disclosure in readBy, author
+ *   from stories.original_author (Oz: L. Frank Baum; pigs: null → omitted),
+ *   ISO 8601 duration, isAccessibleForFree; BreadcrumbList; chapter
+ *   Audiobook with partOf on episode pages; WebSite + Organization on home;
+ * - /<lang>/sitemap.xml: published pages only (beta/draft never), lastmod,
+ *   episode addresses for books, disabled languages 404;
+ * - robots.txt keeps the disallow-all posture locally (no ALLOW_INDEXING in
+ *   the build) and references no sitemap;
+ * - Open Graph cards: absolute og:image (per-story cover convention is null
+ *   → the committed default card), twitter summary_large_image;
+ * - internal linking: collection hub links + the related-stories block.
+ */
+import { expect, type Page, test } from "@playwright/test";
+
+const ORIGIN = "http://localhost:8787";
+const TALE_PATH = "/en/stories/seed-the-three-little-pigs";
+const BOOK_PATH = "/en/stories/seed-the-wonderful-wizard-of-oz";
+
+/** All JSON-LD scripts on the page, parsed. */
+async function jsonLdNodes(page: Page): Promise<Array<Record<string, unknown>>> {
+	const raw = await page
+		.locator('script[type="application/ld+json"]')
+		.evaluateAll((scripts) => scripts.map((script) => script.textContent ?? ""));
+	return raw.map((text) => JSON.parse(text) as Record<string, unknown>);
+}
+
+// ---------------------------------------------------------------------------
+// Story page: canonical, hreflang, Open Graph, JSON-LD
+// ---------------------------------------------------------------------------
+
+test("the tale page declares canonical, hreflang self + x-default and the default card", async ({
+	page,
+}) => {
+	await page.goto(TALE_PATH);
+
+	const canonical = page.locator('link[rel="canonical"]');
+	await expect(canonical).toHaveAttribute("href", `${ORIGIN}${TALE_PATH}`);
+
+	const self = page.locator('link[rel="alternate"][hreflang="en"]');
+	await expect(self).toHaveAttribute("href", `${ORIGIN}${TALE_PATH}`);
+	const xdefault = page.locator('link[rel="alternate"][hreflang="x-default"]');
+	await expect(xdefault).toHaveAttribute("href", `${ORIGIN}${TALE_PATH}`);
+
+	await expect(page.locator('meta[property="og:title"]')).toHaveCount(1);
+	await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+		"content",
+		`${ORIGIN}${TALE_PATH}`,
+	);
+	// No pipeline cover exists (covers/ is a convention until §7.10): the
+	// preview image is the committed default card — the "No cover produced
+	// yet" scenario.
+	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+		"content",
+		`${ORIGIN}/og-default.png`,
+	);
+	await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+		"content",
+		"summary_large_image",
+	);
+});
+
+test("the tale page emits a parseable Audiobook with the AI-narration disclosure", async ({
+	page,
+}) => {
+	await page.goto(TALE_PATH);
+	const nodes = await jsonLdNodes(page);
+
+	const audiobook = nodes.find((node) => node["@type"] === "Audiobook");
+	expect(audiobook).toBeTruthy();
+	expect(audiobook?.name).toBe("The Three Little Pigs");
+	expect(audiobook?.inLanguage).toBe("en");
+	// The disclosure (seo-discovery "AI-narration disclosure").
+	const readBy = audiobook?.readBy as { "@type": string; name: string };
+	expect(readBy.name).toContain("AI");
+	// The pigs tale is anonymous folk: no author is invented.
+	expect(audiobook && "author" in audiobook).toBe(false);
+	// Fully free content.
+	expect(audiobook?.isAccessibleForFree).toBe(true);
+	// 12-minute seed audio → ISO 8601.
+	expect(audiobook?.duration).toBe("PT12M");
+
+	const breadcrumbs = nodes.find((node) => node["@type"] === "BreadcrumbList");
+	expect(breadcrumbs).toBeTruthy();
+});
+
+test("the book overview carries the original author and the paid reality", async ({ page }) => {
+	await page.goto(BOOK_PATH);
+	const nodes = await jsonLdNodes(page);
+	const audiobook = nodes.find((node) => node["@type"] === "Audiobook");
+	expect(audiobook?.author).toEqual({ "@type": "Person", name: "L. Frank Baum" });
+	// Only chapter 1 of 3 is free: the book is NOT accessible for free.
+	expect(audiobook?.isAccessibleForFree).toBe(false);
+});
+
+test("the episode page emits a chapter audiobook that is part of its book", async ({ page }) => {
+	await page.goto(`${BOOK_PATH}/2`);
+	const nodes = await jsonLdNodes(page);
+	const chapter = nodes.find(
+		(node) => node["@type"] === "Audiobook" && (node.url as string).endsWith("/2"),
+	);
+	expect(chapter).toBeTruthy();
+	const partOf = chapter?.partOf as { name: string } | undefined;
+	expect(partOf?.name).toBe("The Wonderful Wizard of Oz");
+	expect(chapter?.isAccessibleForFree).toBe(false);
+
+	await page.goto(`${BOOK_PATH}/1`);
+	const freeNodes = await jsonLdNodes(page);
+	const freeChapter = freeNodes.find(
+		(node) => node["@type"] === "Audiobook" && (node.url as string).endsWith("/1"),
+	);
+	expect(freeChapter?.isAccessibleForFree).toBe(true);
+});
+
+// ---------------------------------------------------------------------------
+// Home: WebSite + Organization, canonical
+// ---------------------------------------------------------------------------
+
+test("the home page links the site identity and canonicales to the language home", async ({
+	page,
+}) => {
+	await page.goto("/en");
+	const nodes = await jsonLdNodes(page);
+	expect(nodes.find((node) => node["@type"] === "WebSite")).toBeTruthy();
+	expect(nodes.find((node) => node["@type"] === "Organization")).toBeTruthy();
+	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${ORIGIN}/en`);
+	await expect(page.locator('link[rel="alternate"][hreflang="x-default"]')).toHaveAttribute(
+		"href",
+		`${ORIGIN}/en`,
+	);
+});
+
+// ---------------------------------------------------------------------------
+// Sitemap: published pages only, books' episodes, 404 for disabled languages
+// ---------------------------------------------------------------------------
+
+test("/en/sitemap.xml lists the published pages and excludes beta/draft", async ({ request }) => {
+	const response = await request.get("/en/sitemap.xml");
+	expect(response.status()).toBe(200);
+	expect(response.headers()["content-type"]).toContain("application/xml");
+	const xml = await response.text();
+
+	// Static pages of the language.
+	for (const path of ["/en", "/en/stories", "/en/about", "/en/editorial-policy"]) {
+		expect(xml, path).toContain(`<loc>${ORIGIN}${path}</loc>`);
+	}
+	// Published stories and their addresses.
+	expect(xml).toContain(`${ORIGIN}${TALE_PATH}</loc>`);
+	expect(xml).toContain(`${ORIGIN}${BOOK_PATH}</loc>`);
+	// Episode addresses for the book (1..3) but none for the tale.
+	for (const episode of [1, 2, 3]) {
+		expect(xml).toContain(`<loc>${ORIGIN}${BOOK_PATH}/${episode}</loc>`);
+	}
+	expect(xml).not.toContain(`${TALE_PATH}/1</loc>`);
+	// The second published book (both chapters free).
+	expect(xml).toContain(`${ORIGIN}/en/stories/seed-the-sleepy-train</loc>`);
+	expect(xml).toContain(`${ORIGIN}/en/stories/seed-the-sleepy-train/2</loc>`);
+	// All three collection hubs.
+	expect(xml).toContain(`${ORIGIN}/en/collections/seed-brothers-grimm</loc>`);
+	expect(xml).toContain(`${ORIGIN}/en/collections/seed-oz-series</loc>`);
+	expect(xml).toContain(`${ORIGIN}/en/collections/seed-bedtime-favourites</loc>`);
+	// lastmod appears (stories and hubs carry it).
+	expect(xml).toContain("<lastmod>");
+	// Beta and draft never listed (published-only query layer).
+	expect(xml).not.toContain("seed-beta-tale");
+	expect(xml).not.toContain("seed-draft-story");
+});
+
+test("a disabled language has no sitemap", async ({ request }) => {
+	const response = await request.get("/de/sitemap.xml");
+	expect(response.status()).toBe(404);
+});
+
+// ---------------------------------------------------------------------------
+// Robots: the local build has no ALLOW_INDEXING — disallow-all, no sitemap
+// ---------------------------------------------------------------------------
+
+test("robots.txt keeps the pre-launch disallow-all posture and references no sitemap", async ({
+	request,
+}) => {
+	const response = await request.get("/robots.txt");
+	expect(response.status()).toBe(200);
+	const body = await response.text();
+	expect(body).toContain("User-Agent: *");
+	expect(body).toContain("Disallow: /");
+	// Case-insensitive: the serializer capitalizes the field names.
+	expect(/sitemap:/i.test(body)).toBe(false);
+});
+
+// ---------------------------------------------------------------------------
+// The default card asset resolves
+// ---------------------------------------------------------------------------
+
+test("the default Open Graph card is served", async ({ request }) => {
+	const response = await request.get("/og-default.png");
+	expect(response.status()).toBe(200);
+	expect(response.headers()["content-type"]).toBe("image/png");
+});
+
+// ---------------------------------------------------------------------------
+// Internal linking: collection hubs + related stories (task 2.3)
+// ---------------------------------------------------------------------------
+
+test("the pigs tale links its collection hubs and a related story", async ({ page }) => {
+	await page.goto(TALE_PATH);
+	// Two memberships (Grimm + Bedtime favourites), each linking its hub.
+	const collectionLink = page.getByRole("link", { name: "Brothers Grimm" });
+	await expect(collectionLink).toHaveAttribute("href", "/en/collections/seed-brothers-grimm");
+	await expect(page.getByRole("link", { name: "Bedtime favourites" })).toHaveAttribute(
+		"href",
+		"/en/collections/seed-bedtime-favourites",
+	);
+	// Related block: the bedtime book shares the Bedtime favourites
+	// collection; self never appears in its own related list.
+	await expect(page.getByRole("heading", { name: "More stories like this" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Sleepy Train" }).first()).toBeVisible();
+	// Following the related link lands on a real page (server-rendered href).
+	await page.getByRole("link", { name: "The Sleepy Train" }).first().click();
+	await expect(page).toHaveURL("/en/stories/seed-the-sleepy-train");
+});
+
+test("the sleepy train links back into the bedtime collection hub", async ({ page }) => {
+	await page.goto("/en/stories/seed-the-sleepy-train");
+	await expect(page.getByRole("link", { name: "Bedtime favourites" })).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------
+// Static pages carry the metadata too
+// ---------------------------------------------------------------------------
+
+test("the about page canonicales and declares its card", async ({ page }) => {
+	await page.goto("/en/about");
+	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${ORIGIN}/en/about`);
+	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+		"content",
+		`${ORIGIN}/og-default.png`,
+	);
+});

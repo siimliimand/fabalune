@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { StoryCard } from "@/components/story/StoryCard";
 import { isLang } from "@/lib/languages";
 import { sectionPath } from "@/lib/sections";
+import { organizationNode, websiteNode } from "@/lib/seo/jsonld";
+import { socialMetadata } from "@/lib/seo/page-metadata";
+import { getSiteUrl } from "@/lib/seo/site-url-server";
 import { getHomePage } from "@/lib/stories";
 
 /**
@@ -31,7 +35,18 @@ export async function generateMetadata({
 	}
 	setRequestLocale(lang);
 	const t = await getTranslations({ locale: lang, namespace: "home" });
-	return { title: t("metaTitle"), description: t("metaDescription") };
+	const origin = await getSiteUrl();
+	return {
+		title: t("metaTitle"),
+		description: t("metaDescription"),
+		...socialMetadata({
+			origin,
+			path: `/${lang}`,
+			title: t("metaTitle"),
+			description: t("metaDescription"),
+			lang,
+		}),
+	};
 }
 
 /**
@@ -47,11 +62,19 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 	}
 	setRequestLocale(lang);
 
-	const [home, t] = await Promise.all([getHomePage(lang), getTranslations("home")]);
+	const [home, t, origin] = await Promise.all([
+		getHomePage(lang),
+		getTranslations("home"),
+		getSiteUrl(),
+	]);
 	const storiesBase = sectionPath(lang, "stories");
 
 	return (
 		<div className="py-4">
+			{/* Structured data: the site and the organization behind it
+			    (add-seo-base task 2.2). */}
+			<JsonLd node={websiteNode({ url: `${origin}/${lang}`, inLanguage: lang })} />
+			<JsonLd node={organizationNode({ url: origin, description: t("metaDescription") })} />
 			{home.tonightsStory ? (
 				<section aria-labelledby="tonights-story">
 					<h2

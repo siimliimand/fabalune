@@ -102,8 +102,10 @@ test("the tale page shows text, the about block, the disclosure and the free pla
 	await expect(
 		page.getByRole("heading", { level: 1, name: "The Three Little Pigs" }),
 	).toBeVisible();
-	// Age guidance is on the page (content-catalog "Age guidance").
-	await expect(page.getByText("Ages 3–7")).toBeVisible();
+	// Age guidance is on the page (content-catalog "Age guidance"). The
+	// related-stories block (add-seo-base) adds cards that can repeat the
+	// ages line — the page's own meta line is the first match in DOM order.
+	await expect(page.getByText("Ages 3–7").first()).toBeVisible();
 	// The full text (seed paragraphs) renders.
 	await expect(
 		page.getByText("Once upon a time three little pigs left home to build houses of their own."),

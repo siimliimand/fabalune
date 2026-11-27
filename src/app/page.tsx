@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { DEFAULT_LANG, ENABLED_LANGUAGES, LANGUAGE_NAMES } from "@/lib/languages";
+import { socialMetadata } from "@/lib/seo/page-metadata";
+import { getSiteUrl } from "@/lib/seo/site-url-server";
 
 /**
  * The root address is a static language chooser (localization spec
@@ -15,10 +17,27 @@ import { DEFAULT_LANG, ENABLED_LANGUAGES, LANGUAGE_NAMES } from "@/lib/languages
  * fully static (no request-scoped API is touched during the prerender).
  */
 
-export const metadata: Metadata = {
-	title: "Fabaluna — classic stories for children, told aloud",
-	description: "Public-domain classics, retold for children and narrated aloud.",
-};
+const TITLE = "Fabaluna — classic stories for children, told aloud";
+const DESCRIPTION = "Public-domain classics, retold for children and narrated aloud.";
+
+// The chooser's alternates: canonical site root, one hreflang entry per
+// enabled language's home, x-default → the English home (add-seo-base
+// task 2.1). Runtime origin read is safe here: this page prerenders at
+// build (see below), where getSiteUrl falls back to the production constant.
+export async function generateMetadata(): Promise<Metadata> {
+	const origin = await getSiteUrl();
+	return {
+		title: TITLE,
+		description: DESCRIPTION,
+		...socialMetadata({
+			origin,
+			path: "/",
+			title: TITLE,
+			description: DESCRIPTION,
+			lang: DEFAULT_LANG,
+		}),
+	};
+}
 
 export default function LanguageChooserPage() {
 	const links = ENABLED_LANGUAGES.map((lang) => ({

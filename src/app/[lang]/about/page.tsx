@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { isLang } from "@/lib/languages";
+import { socialMetadata } from "@/lib/seo/page-metadata";
+import { getSiteUrl } from "@/lib/seo/site-url-server";
 
 export async function generateStaticParams() {
 	return [];
@@ -20,7 +22,19 @@ export async function generateMetadata({
 	}
 	setRequestLocale(lang);
 	const t = await getTranslations({ locale: lang, namespace: "about" });
-	return { title: `${t("title")} — Fabaluna` };
+	const origin = await getSiteUrl();
+	const description = (t.raw("paragraphs") as string[])[0] ?? t("title");
+	return {
+		title: `${t("title")} — Fabaluna`,
+		description,
+		...socialMetadata({
+			origin,
+			path: `/${lang}/about`,
+			title: `${t("title")} — Fabaluna`,
+			description,
+			lang,
+		}),
+	};
 }
 
 /**

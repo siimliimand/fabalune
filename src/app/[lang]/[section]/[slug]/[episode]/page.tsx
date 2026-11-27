@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { BedtimeToggle } from "@/components/player/BedtimeToggle";
 import { Player } from "@/components/player/Player";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { AboutBlock } from "@/components/story/AboutBlock";
 import { BetaLabel } from "@/components/story/BetaLabel";
 import { Breadcrumbs } from "@/components/story/Breadcrumbs";
@@ -11,9 +12,12 @@ import { LockedPanel } from "@/components/story/LockedPanel";
 import { Paragraphs } from "@/components/story/Paragraphs";
 import { isLang } from "@/lib/languages";
 import { coverUrl } from "@/lib/player/artwork";
-import { getPublicAudioBaseUrl } from "@/lib/player/artwork-server";
+import { getPublicAudioBaseUrl, resolveCoverOgUrl } from "@/lib/player/artwork-server";
 import { getBedtimeStrings, getPlayerStrings } from "@/lib/player/page-strings";
 import { resolveSection, sectionPath } from "@/lib/sections";
+import { breadcrumbNode, chapterAudiobookNode } from "@/lib/seo/jsonld";
+import { socialMetadata, storyVersionPaths } from "@/lib/seo/page-metadata";
+import { getSiteUrl } from "@/lib/seo/site-url-server";
 import { getStoryPage } from "@/lib/stories";
 
 export async function generateStaticParams() {
@@ -47,11 +51,28 @@ export async function generateMetadata({
 	if (!chapter) {
 		return {};
 	}
+	const origin = await getSiteUrl();
+	const episodeHref = `${sectionPath(lang, "stories")}/${slug}/${number}`;
+	// chapter_i18n carries no SEO columns (migration 0002): fall back to
+	// the episode title and the story summary.
+	const title = `${chapter.i18n.title} — ${page.i18n.title}`;
+	const description = page.i18n.summary;
 	const metadata: Metadata = {
-		// chapter_i18n carries no SEO columns (migration 0002): fall back to
-		// the episode title and the story summary.
-		title: `${chapter.i18n.title} — ${page.i18n.title}`,
-		description: page.i18n.summary,
+		title,
+		description,
+		...socialMetadata({
+			origin,
+			path: episodeHref,
+			title,
+			description,
+			lang,
+			versions: storyVersionPaths(page.siblings, (siblingLang) =>
+				sectionPath(siblingLang, "stories"),
+			),
+			// The story's cover only when the object exists in the public
+			// bucket; the default card otherwise (design decision 6).
+			imageUrl: await resolveCoverOgUrl(lang, slug),
+		}),
 	};
 	if (page.i18n.status === "beta") {
 		metadata.robots = { index: false, follow: false };
@@ -93,6 +114,7 @@ export default async function EpisodePage({
 	}
 	const { i18n, audio, isFree } = current;
 	const t = await getTranslations("story");
+	const origin = await getSiteUrl();
 	const storiesBase = sectionPath(lang, "stories");
 	const bookHref = `${storiesBase}/${slug}`;
 	const episodeHref = (episodeNumber: number) => `${bookHref}/${episodeNumber}`;
@@ -108,6 +130,20 @@ export default async function EpisodePage({
 
 	return (
 		<article className="py-4">
+			{/* Structured data: the chapter audiobook (partOf its book) and the
+			    trail (task 2.2). isAccessibleForFree follows the chapter's own
+			    boundary, not the book's. */}
+			<JsonLd
+				node={chapterAudiobookNode({
+					name: i18n.title,
+					partOf: { name: page.i18n.title, url: `${origin}${bookHref}` },
+					inLanguage: lang,
+					url: `${origin}${episodeHref(number)}`,
+					durationSeconds: audio?.durationS ?? null,
+					isAccessibleForFree: isFree,
+				})}
+			/>
+			<JsonLd node={breadcrumbNode(origin, breadcrumbs)} />
 			<Breadcrumbs items={breadcrumbs} />
 			<p className="mt-3 text-sm text-neutral-500">
 				<Link href={bookHref} className="hover:underline">

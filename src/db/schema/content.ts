@@ -41,6 +41,14 @@ export const stories = sqliteTable("stories", {
 	sourceCollection: text("source_collection").notNull(),
 	pdSourceRef: text("pd_source_ref").notNull(),
 	pdNotes: text("pd_notes").notNull(),
+	/**
+	 * The author of the original public-domain work (seo-discovery
+	 * "Structured data"). Nullable: anonymous/folk tales and original works
+	 * carry no author, and JSON-LD omits the field rather than inventing one
+	 * (add-seo-base design decision 3). The pipeline imports it from the PD
+	 * catalog for real content.
+	 */
+	originalAuthor: text("original_author"),
 	ageMin: integer("age_min").notNull(),
 	ageMax: integer("age_max").notNull(),
 	freeChapters: integer("free_chapters").notNull().default(1),

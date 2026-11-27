@@ -1,0 +1,63 @@
+/**
+ * The crawler policy (add-seo-base task 1.5, design decision 5) — a pure
+ * module exporting the robots.txt content for BOTH `ALLOW_INDEXING` states,
+ * so `src/app/robots.ts` is a thin call over it and the unit tests pin both
+ * branches.
+ *
+ * Disallowed (every pre-launch build — the flag is absent): disallow-all,
+ * and NO sitemap references (the ADDED "Sitemap discovery" requirement — a
+ * policy that blocks crawling must not advertise a sitemap).
+ *
+ * Allowed (only `launch-free-mvp`'s production build): everything is
+ * crawlable except the private dev surface, the API, sign-in — and the
+ * account/admin areas proactively, ahead of those routes existing (C11/C19).
+ * The AI crawlers of site plan §7.7 get explicit allow rules; the wildcard
+ * already permits them, so these are documentation with teeth. The sitemap
+ * references cover every enabled language's per-language sitemap.
+ */
+
+import type { MetadataRoute } from "next";
+
+import { siteUrl } from "./site-url";
+
+/** The AI crawlers the site plan explicitly welcomes (§7.7). */
+export const AI_CRAWLERS = ["GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended"] as const;
+
+/**
+ * Paths uncrawlable even when the site is indexed: the private dev surface,
+ * the API, sign-in, and the account/admin areas (which exist from C11/C19 —
+ * the policy forbids them ahead of time so the routes can never leak).
+ */
+const DISALLOWED_PATHS = ["/dev", "/api", "/signin", "/account", "/admin"] as const;
+
+export type CrawlerPolicyInput = {
+	allowIndexing: boolean;
+	/**
+	 * The origin for the sitemap references. robots.txt is baked at build
+	 * time, so callers pass a build-time constant (decision 1): only an
+	 * indexing-allowed build — production — ever uses it.
+	 */
+	origin: string;
+	/** The enabled languages, whose sitemaps are referenced. */
+	languages: readonly string[];
+};
+
+/** The robots.txt content for the given indexing state. */
+export function crawlerPolicy(input: CrawlerPolicyInput): MetadataRoute.Robots {
+	if (!input.allowIndexing) {
+		// Block every crawler from the entire site, advertise nothing.
+		return { rules: { userAgent: "*", disallow: "/" } };
+	}
+
+	return {
+		rules: [
+			{
+				userAgent: "*",
+				allow: "/",
+				disallow: [...DISALLOWED_PATHS],
+			},
+			...AI_CRAWLERS.map((userAgent) => ({ userAgent, allow: "/" })),
+		],
+		sitemap: input.languages.map((lang) => siteUrl(input.origin, `/${lang}/sitemap.xml`)),
+	};
+}

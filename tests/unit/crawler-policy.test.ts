@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { AI_CRAWLERS, crawlerPolicy } from "../../src/lib/seo/crawler-policy";
+
+const ORIGIN = "https://fabaluna.com";
+
+describe("crawlerPolicy", () => {
+	it("disallows everything and references no sitemap when indexing is closed", () => {
+		const policy = crawlerPolicy({ allowIndexing: false, origin: ORIGIN, languages: ["en"] });
+		expect(policy.rules).toEqual({ userAgent: "*", disallow: "/" });
+		// The ADDED "Sitemap discovery" requirement: no sitemap while blocked.
+		expect(policy.sitemap).toBeUndefined();
+	});
+
+	it("allows the site, disallows the private paths, and lists every language's sitemap when open", () => {
+		const policy = crawlerPolicy({
+			allowIndexing: true,
+			origin: ORIGIN,
+			languages: ["en", "de"],
+		});
+		const rules = policy.rules as Array<{ userAgent: string; allow?: string; disallow?: string[] }>;
+		expect(rules[0]).toEqual({
+			userAgent: "*",
+			allow: "/",
+			// The dev surface, API and sign-in were already disallowed; the
+			// account/admin areas are blocked ahead of existing (C11/C19).
+			disallow: ["/dev", "/api", "/signin", "/account", "/admin"],
+		});
+		// The AI crawler rules follow the wildcard rule.
+		expect(rules.slice(1).map((rule) => rule.userAgent)).toEqual([...AI_CRAWLERS]);
+		for (const rule of rules.slice(1)) {
+			expect(rule.allow).toBe("/");
+			expect(rule.disallow).toBeUndefined();
+		}
+		expect(policy.sitemap).toEqual([
+			"https://fabaluna.com/en/sitemap.xml",
+			"https://fabaluna.com/de/sitemap.xml",
+		]);
+	});
+
+	it("explicitly allows the site plan's AI crawlers", () => {
+		const policy = crawlerPolicy({ allowIndexing: true, origin: ORIGIN, languages: ["en"] });
+		const rules = policy.rules as Array<{ userAgent: string; allow?: string }>;
+		const aiRules = rules.filter((rule) =>
+			(AI_CRAWLERS as readonly string[]).includes(rule.userAgent),
+		);
+		expect(aiRules).toHaveLength(AI_CRAWLERS.length);
+		for (const rule of aiRules) {
+			expect(rule.allow).toBe("/");
+		}
+		expect(rules.some((rule) => rule.userAgent === "GPTBot")).toBe(true);
+		expect(rules.some((rule) => rule.userAgent === "Google-Extended")).toBe(true);
+	});
+});

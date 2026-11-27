@@ -15,6 +15,13 @@
       "when": 1795773561440,
       "tag": "0001_nervous_dragon_lord",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795787740739,
+      "tag": "0002_known_omega_flight",
+      "breakpoints": true
     }
   ]
 }

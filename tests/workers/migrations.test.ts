@@ -87,6 +87,8 @@ describe("D1 migrations on an empty database", () => {
 			ageMin: 4,
 			ageMax: 8,
 			freeChapters: 1,
+			// add-seo-base migration 0003: the nullable author, null when unset.
+			originalAuthor: null,
 			status: "draft",
 			createdAt: now,
 			updatedAt: now,

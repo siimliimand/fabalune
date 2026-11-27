@@ -1,0 +1,177 @@
+/**
+ * Sitemap assembly (add-seo-base task 3.1, design decision 4) — the pure
+ * half of the per-language sitemap route: entries from the query layer's
+ * indexable-page set, then the XML serialization. Unit tests pin the entry
+ * shape and the XML (escaping included); the route handler only validates
+ * the language, reads the origin and queries the database.
+ *
+ * The published-only / market-restriction / beta-exclusion visibility rules
+ * are the query layer's job (listIndexablePages) — this module trusts its
+ * result, exactly like the pages trust the listing wrappers.
+ */
+
+import { DEFAULT_LANG, isLang, type Lang } from "../languages";
+import { sectionPath } from "../sections";
+import { siteUrl } from "./site-url";
+
+/**
+ * The story-page path of a version: the version language's stories-section
+ * word plus the slug — or null when the language is not enabled (its pages
+ * 404, so it must not be listed or advertised). The resolver is injectable
+ * so unit tests can exercise multi-language clusters without configuring
+ * their section words.
+ */
+export type StoryPathResolver = (lang: string, slug: string) => string | null;
+
+function defaultStoryPath(lang: string, slug: string): string | null {
+	if (!isLang(lang)) {
+		return null;
+	}
+	return `${sectionPath(lang, "stories")}/${slug}`;
+}
+
+/** One sitemap `<url>` entry before serialization. */
+export type SitemapEntry = {
+	/** Absolute address (the `<loc>`). */
+	url: string;
+	/** The optional `<lastmod>`; ISO instant or Date. */
+	lastModified?: Date | string;
+	/**
+	 * hreflang alternates of the page (`xhtml:link` entries). Emitted only
+	 * for pages with more than one language version — a lone language's
+	 * self-link is noise.
+	 */
+	alternates?: Record<string, string>;
+};
+
+/** Structural shapes of the query layer's IndexablePages result. */
+export type IndexableStory = {
+	slug: string;
+	type: string;
+	updatedAt: number;
+	chapterNumbers: number[];
+	versions: Array<{ lang: string; slug: string }>;
+};
+export type IndexableHub = { slug: string; createdAt: number };
+
+/** The serialized sitemap XML for the entries (W3C dates, escaped text). */
+export function sitemapXml(entries: readonly SitemapEntry[]): string {
+	const urls = entries
+		.map((entry) => {
+			const parts = [`\t<url>`, `\t\t<loc>${escapeXml(entry.url)}</loc>`];
+			if (entry.alternates) {
+				for (const [lang, href] of Object.entries(entry.alternates)) {
+					parts.push(
+						`\t\t<xhtml:link rel="alternate" hreflang="${escapeXml(lang)}" href="${escapeXml(href)}"/>`,
+					);
+				}
+			}
+			if (entry.lastModified !== undefined) {
+				parts.push(`\t\t<lastmod>${toW3cDate(entry.lastModified)}</lastmod>`);
+			}
+			parts.push("\t</url>");
+			return parts.join("\n");
+		})
+		.join("\n");
+	return [
+		`<?xml version="1.0" encoding="UTF-8"?>`,
+		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">`,
+		urls,
+		`</urlset>`,
+		"",
+	].join("\n");
+}
+
+/**
+ * Every indexable page of one language, in sitemap order: the language
+ * home, the catalog, the collection hubs, the story and episode pages, and
+ * the static About / editorial-policy pages. Story `lastmod` is the master
+ * row's update time; hubs use their creation time; the timestamp-less
+ * static pages omit `lastmod` (optional in the protocol). Stories with
+ * published siblings carry their alternates cluster.
+ */
+export function languageSitemapEntries(
+	origin: string,
+	lang: string,
+	pages: { stories: readonly IndexableStory[]; hubs: readonly IndexableHub[] },
+	storyPath: StoryPathResolver = defaultStoryPath,
+): SitemapEntry[] {
+	// The caller validates the language (the route's isLang guard); the
+	// section-word tables are keyed by the enabled languages exactly.
+	const storiesBase = sectionPath(lang as Lang, "stories");
+	const collectionsBase = sectionPath(lang as Lang, "collections");
+
+	const entries: SitemapEntry[] = [
+		{ url: siteUrl(origin, `/${lang}`) },
+		{ url: siteUrl(origin, storiesBase) },
+	];
+
+	for (const hub of pages.hubs) {
+		entries.push({
+			url: siteUrl(origin, `${collectionsBase}/${hub.slug}`),
+			lastModified: new Date(hub.createdAt),
+		});
+	}
+
+	for (const story of pages.stories) {
+		// The story's own path must resolve (its language is the sitemap's —
+		// always enabled after the route's validation) — skip otherwise.
+		const ownPath = storyPath(lang, story.slug);
+		if (!ownPath) {
+			continue;
+		}
+		// Alternates only from servable versions; disabled languages never
+		// enter the cluster (their addresses do not exist).
+		const versionPaths = story.versions
+			.map((version) => ({ lang: version.lang, path: storyPath(version.lang, version.slug) }))
+			.filter((version): version is { lang: string; path: string } => version.path !== null);
+		let alternates: Record<string, string> | undefined;
+		if (versionPaths.length > 1) {
+			alternates = Object.fromEntries(
+				versionPaths.map((version) => [version.lang, siteUrl(origin, version.path)]),
+			);
+			// x-default points at the English page (site plan §7.2), matching
+			// the page-level hreflang.
+			const english = versionPaths.find((version) => version.lang === DEFAULT_LANG);
+			if (english) {
+				alternates["x-default"] = siteUrl(origin, english.path);
+			}
+		}
+		entries.push({
+			url: siteUrl(origin, ownPath),
+			lastModified: new Date(story.updatedAt),
+			alternates,
+		});
+		// Episode addresses exist for books only (a tale's /1 address 404s).
+		if (story.type === "book") {
+			for (const number of story.chapterNumbers) {
+				entries.push({
+					url: siteUrl(origin, `${ownPath}/${number}`),
+					lastModified: new Date(story.updatedAt),
+				});
+			}
+		}
+	}
+
+	entries.push(
+		{ url: siteUrl(origin, `/${lang}/about`) },
+		{ url: siteUrl(origin, `/${lang}/editorial-policy`) },
+	);
+	return entries;
+}
+
+/** Dates serialize as W3C instants (the sitemap protocol's date form). */
+function toW3cDate(value: Date | string): string {
+	const date = typeof value === "string" ? new Date(value) : value;
+	return date.toISOString();
+}
+
+/** XML text escaping for loc/href values (& first, then the delimiters). */
+function escapeXml(value: string): string {
+	return value
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&apos;");
+}

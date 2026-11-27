@@ -15,6 +15,8 @@ import {
 	listCatalog,
 	listCatalogWithCollections,
 	listCollections,
+	listIndexablePages,
+	listStoryVersionLangs,
 } from "../../src/db/queries/content";
 import * as schema from "../../src/db/schema";
 
@@ -708,6 +710,84 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 			const tales = await listCatalogWithCollections(db, "en", { type: "tale", now: NOW });
 			expect(tales.map((entry) => entry.i18n.slug)).toEqual(["q-edge", "q-restricted", "q-tale"]);
 			expect(tales.find((entry) => entry.i18n.slug === "q-tale")?.collections).toHaveLength(2);
+		});
+	});
+
+	// -----------------------------------------------------------------------
+	// add-seo-base 1.3 — published siblings and the indexable-page set
+	// -----------------------------------------------------------------------
+
+	describe("listStoryVersionLangs", () => {
+		it("returns the published version cluster, self included", async () => {
+			// q-restricted carries en + de published versions (the restriction
+			// hides it from de listings but does not un-publish it). Ordered by
+			// lang — SQLite binary collation puts "de" before "en".
+			const versions = await listStoryVersionLangs(db, S.restricted);
+			expect(versions).toEqual([
+				{ lang: "de", slug: "q-restricted-de" },
+				{ lang: "en", slug: "q-restricted" },
+			]);
+		});
+
+		it("omits beta and draft siblings", async () => {
+			// Only the en version of q-beta exists and it is beta — no published
+			// sibling at all, so the hreflang cluster of that page is empty.
+			await expect(listStoryVersionLangs(db, S.beta)).resolves.toEqual([]);
+			await expect(listStoryVersionLangs(db, S.draft)).resolves.toEqual([]);
+		});
+
+		it("returns one version for a single-language story", async () => {
+			await expect(listStoryVersionLangs(db, S.tale)).resolves.toEqual([
+				{ lang: "en", slug: "q-tale" },
+			]);
+		});
+	});
+
+	describe("listIndexablePages", () => {
+		it("lists the published stories of the language with chapters and versions", async () => {
+			const pages = await listIndexablePages(db, "en");
+			const slugs = pages.stories.map((story) => story.slug);
+			// Published-only, market-restriction-aware, ordered by title: beta,
+			// draft and the de-restricted rows stay out of the en listing;
+			// q-restricted IS restricted in de, not en.
+			expect(slugs).toEqual(["q-book", "q-edge", "q-medium", "q-restricted", "q-tale"]);
+
+			const book = pages.stories.find((story) => story.slug === "q-medium");
+			expect(book?.type).toBe("book");
+			expect(book?.chapterNumbers).toEqual([1, 2]);
+			expect(book?.versions).toEqual([{ lang: "en", slug: "q-medium" }]);
+			expect(book?.updatedAt).toBe(TS);
+
+			const restricted = pages.stories.find((story) => story.slug === "q-restricted");
+			expect(restricted?.versions).toEqual([
+				{ lang: "de", slug: "q-restricted-de" },
+				{ lang: "en", slug: "q-restricted" },
+			]);
+			// A tale has its single chapter but sitemap consumers emit episode
+			// addresses for books only — the shape still carries the number.
+			const tale = pages.stories.find((story) => story.slug === "q-tale");
+			expect(tale?.chapterNumbers).toEqual([1]);
+		});
+
+		it("excludes a story restricted in the requested language", async () => {
+			const pages = await listIndexablePages(db, "de");
+			// The de restriction (until 2030) hides q-restricted; no other story
+			// carries a de version.
+			expect(pages.stories).toEqual([]);
+		});
+
+		it("lists the collection hubs of the language with their creation time", async () => {
+			const pages = await listIndexablePages(db, "en");
+			expect(pages.hubs).toEqual([
+				{ slug: "q-grimm", createdAt: TS },
+				{ slug: "q-oz", createdAt: TS },
+			]);
+		});
+
+		it("returns the hubs even when the language has no stories", async () => {
+			const pages = await listIndexablePages(db, "de");
+			expect(pages.stories).toEqual([]);
+			expect(pages.hubs).toEqual([{ slug: "q-grimm-de", createdAt: TS }]);
 		});
 	});
 });

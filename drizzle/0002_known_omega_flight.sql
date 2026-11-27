@@ -1,0 +1,1 @@
+ALTER TABLE `stories` ADD `original_author` text;

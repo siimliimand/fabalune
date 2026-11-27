@@ -113,6 +113,10 @@ const SEED_IDS = {
 	// and seed voices for the per-story cast.
 	collectionGrimm: "01M7Q5CQG09ZDBNEWA3THNE6C2",
 	collectionOz: "01M7Q5CQG174K87CWS3TKZYR0R",
+	// add-seo-base (task 1.1/2.3): a second collection holding the pigs tale
+	// AND the sleepy train, so a story page has a same-collection neighbour —
+	// the related-stories block has a fixture and the bedtime hub is servable.
+	collectionBedtime: "01M8EMMXK23AXMB75NSBK7J6RH",
 	voiceNarrator: "01M7Q5CQG2MVBQEV7ERJS35T4Y",
 	voicePig: "01M7Q5CQG37GZV105G2GHDQ5SC",
 	voiceWolf: "01M7Q5CQG43FZC44DF3HK48KH3",
@@ -153,7 +157,11 @@ const SEED_AUDIO_IDS = [
 	SEED_IDS.audioBedtime1V1,
 	SEED_IDS.audioBedtime2V1,
 ];
-const SEED_COLLECTION_IDS = [SEED_IDS.collectionGrimm, SEED_IDS.collectionOz];
+const SEED_COLLECTION_IDS = [
+	SEED_IDS.collectionGrimm,
+	SEED_IDS.collectionOz,
+	SEED_IDS.collectionBedtime,
+];
 const SEED_VOICE_IDS = [
 	SEED_IDS.voiceNarrator,
 	SEED_IDS.voicePig,
@@ -252,6 +260,18 @@ const COLLECTION_I18N_ROWS: ReadonlyArray<{
 	},
 	{ collectionId: SEED_IDS.collectionOz, lang: "en", slug: "seed-oz-series", name: "Oz Series" },
 	{ collectionId: SEED_IDS.collectionOz, lang: "de", slug: "seed-oz-serie", name: "Oz-Serie" },
+	{
+		collectionId: SEED_IDS.collectionBedtime,
+		lang: "en",
+		slug: "seed-bedtime-favourites",
+		name: "Bedtime favourites",
+	},
+	{
+		collectionId: SEED_IDS.collectionBedtime,
+		lang: "de",
+		slug: "seed-bettgeschichten",
+		name: "Bettgeschichten",
+	},
 ];
 
 const STORY_COLLECTION_ROWS: ReadonlyArray<{
@@ -260,6 +280,11 @@ const STORY_COLLECTION_ROWS: ReadonlyArray<{
 }> = [
 	{ storyId: SEED_IDS.storyTale, collectionId: SEED_IDS.collectionGrimm },
 	{ storyId: SEED_IDS.storyBook, collectionId: SEED_IDS.collectionOz },
+	// add-seo-base: the pigs tale and the sleepy train share the bedtime
+	// collection — each story's page then has a published same-collection
+	// neighbour for the related-stories block (task 2.3).
+	{ storyId: SEED_IDS.storyTale, collectionId: SEED_IDS.collectionBedtime },
+	{ storyId: SEED_IDS.storyBedtime, collectionId: SEED_IDS.collectionBedtime },
 ];
 
 const VOICE_ROWS: ReadonlyArray<{
@@ -470,21 +495,27 @@ function buildSeedSql(files: Mp3Files): string {
 
 	// stories: free_chapters is omitted so the DEFAULT (1) applies — the tale is fully free
 	// by the type rule and book chapters 2-3 are paid, which is what the spike tests need.
+	// add-seo-base (task 1.1): original_author backfilled from the PD catalog —
+	// Oz's author is L. Frank Baum; the pigs tale is anonymous folk (null:
+	// JSON-LD omits the author rather than inventing one), the draft and beta
+	// fixtures stay null.
 	const storyValues = [
-		`(${sqlString(SEED_IDS.storyTale)}, 'tale', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'published', ${ts}, ${ts})`,
-		`(${sqlString(SEED_IDS.storyBook)}, 'book', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableInt(4)}, ${sqlNullableInt(9)}, 'published', ${ts}, ${ts})`,
-		`(${sqlString(SEED_IDS.storyDraft)}, 'tale', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'draft', ${ts}, ${ts})`,
+		`(${sqlString(SEED_IDS.storyTale)}, 'tale', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableString(null)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'published', ${ts}, ${ts})`,
+		`(${sqlString(SEED_IDS.storyBook)}, 'book', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlString("L. Frank Baum")}, ${sqlNullableInt(4)}, ${sqlNullableInt(9)}, 'published', ${ts}, ${ts})`,
+		`(${sqlString(SEED_IDS.storyDraft)}, 'tale', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableString(null)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'draft', ${ts}, ${ts})`,
 		// add-story-pages (task 2.4): the master row is published — only the en
 		// language version sits in beta (visible with label + noindex, never in
 		// listings, unreachable as draft).
-		`(${sqlString(SEED_IDS.storyBeta)}, 'tale', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'published', ${ts}, ${ts})`,
+		`(${sqlString(SEED_IDS.storyBeta)}, 'tale', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableString(null)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'published', ${ts}, ${ts})`,
 	].join(",\n\t");
 
 	// add-audio-player (task 3.2): the bedtime book sets free_chapters = 2
 	// EXPLICITLY (both its chapters free) — the autoplay happy-path fixture.
 	// A separate INSERT with its own column list keeps the four rows above
-	// byte-identical to what earlier seeds wrote (the C06 rule).
-	const bedtimeStoryValues = `(${sqlString(SEED_IDS.storyBedtime)}, 'book', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'published', ${ts}, ${ts}, 2)`;
+	// identical to what earlier seeds wrote apart from the added column (the
+	// C06 rule); add-seo-base adds original_author (the sleepy train is an
+	// original work — no author).
+	const bedtimeStoryValues = `(${sqlString(SEED_IDS.storyBedtime)}, 'book', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableString(null)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'published', ${ts}, ${ts}, 2)`;
 
 	// story_i18n gains seo_title/seo_desc in migration 0002; the published
 	// rows carry them (nullable until the SEO change consumes them), the
@@ -579,8 +610,8 @@ function buildSeedSql(files: Mp3Files): string {
 		`DELETE FROM voices WHERE id IN (${sqlIdList(SEED_VOICE_IDS)});`,
 		"",
 		"-- seed rows, parent tables first",
-		`INSERT INTO stories (id, type, origin_lang, source_collection, pd_source_ref, pd_notes, age_min, age_max, status, created_at, updated_at) VALUES\n\t${storyValues};`,
-		`INSERT INTO stories (id, type, origin_lang, source_collection, pd_source_ref, pd_notes, age_min, age_max, status, created_at, updated_at, free_chapters) VALUES\n\t${bedtimeStoryValues};`,
+		`INSERT INTO stories (id, type, origin_lang, source_collection, pd_source_ref, pd_notes, original_author, age_min, age_max, status, created_at, updated_at) VALUES\n\t${storyValues};`,
+		`INSERT INTO stories (id, type, origin_lang, source_collection, pd_source_ref, pd_notes, original_author, age_min, age_max, status, created_at, updated_at, free_chapters) VALUES\n\t${bedtimeStoryValues};`,
 		`INSERT INTO story_i18n (story_id, lang, slug, title, summary, about_md, seo_title, seo_desc, status, reviewed_by, reviewed_at) VALUES\n\t${storyI18nValues};`,
 		`INSERT INTO chapters (id, story_id, number) VALUES\n\t${chapterValues};`,
 		`INSERT INTO chapter_i18n (id, chapter_id, lang, title, text_md, script_json, est_minutes, text_version, similarity_flag, similarity_note, status) VALUES\n\t${chapterI18nValues};`,
@@ -768,7 +799,7 @@ async function main(): Promise<void> {
 		}
 
 		console.log(
-			`seed: done — ${SEED_STORY_IDS.length} stories (1 beta version, 1 two-free-chapter book), ` +
+			`seed: done — ${SEED_STORY_IDS.length} stories (1 beta version, 1 two-free-chapter book, 1 authored original), ` +
 				`${SEED_CHAPTER_IDS.length} chapters, ` +
 				`${SEED_CHAPTER_I18N_IDS.length} chapter_i18n, ${AUDIO_ROWS.length} audio_assets, ` +
 				`${SEED_COLLECTION_IDS.length} collections (${COLLECTION_I18N_ROWS.length} i18n rows), ` +

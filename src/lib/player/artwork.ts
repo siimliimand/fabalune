@@ -26,6 +26,32 @@ export function coverPath(lang: string, slug: string): string {
 }
 
 /**
+ * The per-story Open Graph cover object (add-seo-base task 1.6, design
+ * decision 6): the pipeline's OG JPEG in the same covers/ tree. Distinct
+ * suffix from the player artwork so one produced cover set can serve both.
+ */
+export function coverOgPath(lang: string, slug: string): string {
+	return `covers/${lang}/${slug}-og.jpg`;
+}
+
+/** Shared composition: validated (lang, slug) segments → absolute URL. */
+function coverAssetUrl(
+	publicAudioBaseUrl: string | null | undefined,
+	lang: string,
+	slug: string,
+	path: string,
+): string | null {
+	const base = publicAudioBaseUrl?.trim().replace(/\/+$/, "");
+	if (!base) {
+		return null;
+	}
+	if (!LANG_SEGMENT.test(lang) || !SLUG_SEGMENT.test(slug)) {
+		return null;
+	}
+	return `${base}/${path}`;
+}
+
+/**
  * The absolute artwork URL for a story, or null when the public audio base
  * is unconfigured or the (lang, slug) segments are not the documented
  * shapes. Validating here keeps a corrupt slug from ever reaching the lock
@@ -36,12 +62,20 @@ export function coverUrl(
 	lang: string,
 	slug: string,
 ): string | null {
-	const base = publicAudioBaseUrl?.trim().replace(/\/+$/, "");
-	if (!base) {
-		return null;
-	}
-	if (!LANG_SEGMENT.test(lang) || !SLUG_SEGMENT.test(slug)) {
-		return null;
-	}
-	return `${base}/${coverPath(lang, slug)}`;
+	return coverAssetUrl(publicAudioBaseUrl, lang, slug, coverPath(lang, slug));
+}
+
+/**
+ * The absolute Open Graph cover URL for a story (add-seo-base task 1.6) —
+ * the same validation shape as {@link coverUrl}, null until the public
+ * audio base is configured AND the pipeline writes the OG covers. Pages
+ * fall back to the site's default card on null (the "No cover produced
+ * yet" scenario holds from day one).
+ */
+export function coverOgUrl(
+	publicAudioBaseUrl: string | null | undefined,
+	lang: string,
+	slug: string,
+): string | null {
+	return coverAssetUrl(publicAudioBaseUrl, lang, slug, coverOgPath(lang, slug));
 }

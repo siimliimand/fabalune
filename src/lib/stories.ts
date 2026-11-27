@@ -27,8 +27,9 @@
  * query Drizzle directly.
  */
 
+import { and, asc, eq } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
-import { getDbAsync } from "@/db/client";
+import { type Db, getDbAsync } from "@/db/client";
 import {
 	type CatalogEntry,
 	type CatalogEntryWithCollections,
@@ -40,6 +41,8 @@ import {
 	listCatalog,
 	listCatalogWithCollections,
 	listCollections,
+	listStoryVersionLangs,
+	type StoryVersionLang,
 } from "@/db/queries/content";
 import type {
 	AudioAsset,
@@ -50,6 +53,7 @@ import type {
 	Story,
 	StoryI18n,
 } from "@/db/schema";
+import { collectionI18n, storyCollections } from "@/db/schema";
 import { catalogTags, collectionTags, storyTags } from "./cache-tags";
 import { daysSinceEpochUtc, pickTonightsStory, secondsUntilNextUtcMidnight } from "./tonight";
 
@@ -73,7 +77,36 @@ export type StoryPage = {
 		/** The free/paid boundary, applied in SQL (drives LockedPanel vs Player). */
 		isFree: boolean;
 	}>;
+	/**
+	 * The story's published language versions — the hreflang cluster of the
+	 * page (self included when this version is published; add-seo-base
+	 * decision 2). Beta versions of OTHER languages never appear here, and a
+	 * beta current version is absent from its own cluster.
+	 */
+	siblings: StoryVersionLang[];
+	/**
+	 * The story's collection memberships in this language (id for the
+	 * related-stories query, slug/name for the hub links).
+	 */
+	collections: Array<{ id: string; slug: string; name: string }>;
+	/**
+	 * Related stories: other published stories sharing a collection in the
+	 * language, self-excluded, deduplicated, capped at three (add-seo-base
+	 * decision 7). Cached with the page — the documented staleness trade-off.
+	 */
+	related: Array<{
+		slug: string;
+		title: string;
+		summary: string;
+		type: string;
+		ageMin: number;
+		ageMax: number;
+		totalMinutes: number | null;
+	}>;
 };
+
+/** The related-stories cap (design decision 7). */
+const RELATED_STORIES_CAP = 3;
 
 /**
  * Cached page data for (lang, slug). Beta language versions are served (with
@@ -94,6 +127,16 @@ export async function getStoryPage(lang: string, slug: string): Promise<StoryPag
 				return null;
 			}
 			const episodes = await getStoryEpisodes(db, fresh.story, lang);
+			// Siblings, memberships and the related block ride on the same
+			// payload under the same `story:<id>` tags (no tag-contract change):
+			// publishing a sibling version purges this entry too, and a story
+			// joining a collection refreshes these lists at the story's next
+			// revalidation (the C05 publish step purges both tags anyway).
+			const [siblings, memberships] = await Promise.all([
+				listStoryVersionLangs(db, fresh.story.id),
+				dbStoryCollections(db, fresh.story.id, lang),
+			]);
+			const related = await relatedStories(db, lang, fresh.story.id, memberships);
 			return {
 				story: fresh.story,
 				i18n: fresh.i18n,
@@ -103,12 +146,72 @@ export async function getStoryPage(lang: string, slug: string): Promise<StoryPag
 					audio,
 					isFree,
 				})),
+				siblings,
+				collections: memberships,
+				related,
 			};
 		},
 		["story-page", lang, slug],
 		{ tags: storyTags(id, lang) },
 	);
 	return getCachedStoryPage();
+}
+
+/**
+ * A story's collection memberships in a language: per-language slug and
+ * display name, plus the collection id the related-stories query needs.
+ */
+async function dbStoryCollections(
+	db: Db,
+	storyId: string,
+	lang: string,
+): Promise<Array<{ id: string; slug: string; name: string }>> {
+	return db
+		.select({
+			id: storyCollections.collectionId,
+			slug: collectionI18n.slug,
+			name: collectionI18n.name,
+		})
+		.from(storyCollections)
+		.innerJoin(collectionI18n, eq(collectionI18n.collectionId, storyCollections.collectionId))
+		.where(and(eq(storyCollections.storyId, storyId), eq(collectionI18n.lang, lang)))
+		.orderBy(asc(collectionI18n.name));
+}
+
+/**
+ * Related stories for a story page: published stories of the same
+ * collections in the language, the current story excluded, deduplicated by
+ * id, capped at {@link RELATED_STORIES_CAP}. Uses the query layer's
+ * collection listing (published-only, restrictions included) — no new SQL.
+ */
+async function relatedStories(
+	db: Db,
+	lang: string,
+	storyId: string,
+	memberships: Array<{ id: string }>,
+): Promise<StoryPage["related"]> {
+	const byId = new Map<string, StoryPage["related"][number]>();
+	for (const membership of memberships) {
+		const entries = await getCollectionStories(db, membership.id, lang);
+		for (const entry of entries) {
+			if (entry.story.id === storyId || byId.has(entry.story.id)) {
+				continue;
+			}
+			byId.set(entry.story.id, {
+				slug: entry.i18n.slug,
+				title: entry.i18n.title,
+				summary: entry.i18n.summary,
+				type: entry.story.type,
+				ageMin: entry.story.ageMin,
+				ageMax: entry.story.ageMax,
+				totalMinutes: entry.totalMinutes,
+			});
+			if (byId.size >= RELATED_STORIES_CAP) {
+				return [...byId.values()];
+			}
+		}
+	}
+	return [...byId.values()];
 }
 
 // ---------------------------------------------------------------------------

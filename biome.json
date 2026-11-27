@@ -27,5 +27,17 @@
 	},
 	"javascript": {
 		"globals": ["CloudflareEnv"]
-	}
+	},
+	"overrides": [
+		{
+			"includes": ["src/components/seo/JsonLd.tsx"],
+			"linter": {
+				"rules": {
+					"security": {
+						"noDangerouslySetInnerHtml": "off"
+					}
+				}
+			}
+		}
+	]
 }
