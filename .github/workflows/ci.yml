@@ -52,6 +52,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The pipeline's offline rig (add-pipeline-cli task 3.5) masters a
+      # fixture with the real ffmpeg chain in `pnpm check`'s unit suite; the
+      # mastering step is the §7.7 loudness gate, so CI runs the real binary
+      # rather than skipping those tests. ubuntu-latest dropped preinstalled
+      # ffmpeg in 2026 — install it explicitly.
+      - name: Install ffmpeg (the mastering tests)
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -1
+
       # The OpenNext build runs BEFORE `pnpm check` on purpose: `pnpm check`
       # ends with check:bundle-size (added by task 10.1), which reads the
       # compressed size from .open-next/ and fails by design when no build is
