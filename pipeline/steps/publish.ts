@@ -408,7 +408,12 @@ export async function runPublish(
 		output: {
 			lang,
 			assetRows,
-			masterKeys: Object.fromEntries(assetRows.map((asset) => [String(asset.chapterNumber), String(getItem(manifest, `master:ch${asset.chapterNumber}`)?.output?.masterKey ?? "")])),
+			masterKeys: Object.fromEntries(
+				assetRows.map((asset) => [
+					String(asset.chapterNumber),
+					String(getItem(manifest, `master:ch${asset.chapterNumber}`)?.output?.masterKey ?? ""),
+				]),
+			),
 		},
 	});
 	updated = setStepState(updated, "publish", { done: true });

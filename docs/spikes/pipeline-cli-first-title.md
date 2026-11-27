@@ -1,24 +1,24 @@
 # Pipeline CLI — first real title (task 6.3, 2026-11-27)
 
 Evidence for `openspec/changes/add-pipeline-cli/` task 6.3: The Three Little Pigs
-(Jacobs, *English Fairy Tales* 1890 — folk tale, so the null-author path is
+(Jacobs, _English Fairy Tales_ 1890 — folk tale, so the null-author path is
 exercised) taken **end to end on staging** by `pnpm pipeline`, producing the
 model × mode comparison, cost per finished minute and QA observations that
 `add-audio-pipeline-spike` (C02) owed the repository. This report absorbs C02.
 
 ## The run
 
-| Step | Command | Result |
-| --- | --- | --- |
-| source | `source the-three-little-pigs --file …` | 970 words of authentic Jacobs (Wikisource transclusions; Gutenberg was in maintenance — `--file` added for pre-downloaded sources), story `01M8F52JZ65BWM62QA9P1ST16G` in draft, provenance recorded |
-| retell | `retell --lang en` (OpenRouter, `openai/gpt-4.1`) | draft **722 words → flagged OUTSIDE 900–1400** (the length gate working); expanded/edited to 922 words; the LLM draft kept Jacobs' 14-word refrain verbatim → **similarity gate flagged it** (≥ 8 consecutive identical words) — reworded to the modern folk form before apply |
-| retell --apply | `--edited-by "The Fabaluna Editors"` | similarity **clean**, editor + about block (141 words) written, `text_version` → 2 |
-| script | `script --chapter 1` → `--apply` | 50 lines — Narrator 32 / Pig 8 / Wolf 10 (George / Laura / Roger from the owner's ElevenLabs library), all calm tones, pauses ≤ 4.2 s; validated by the script schema at generation AND apply; `text_version` → 3, retained at `pipeline/the-three-little-pigs/en/script.ch1.v3.json` |
-| voice (line) | `voice --chapter 1` | **50/50 generated, 0 failed, 0 retries needed**, 53 s wall — segments retained |
-| voice (dialogue) | `voice --mode dialogue` | first run: **all chunks failed — `eleven_multilingual_v2` does not support the dialogue endpoint** (provider-verified; retried 3× each, $0 charged). Fixed with a dedicated `ELEVENLABS_DIALOGUE_MODEL` (`eleven_v3`): 3 chunks ≤ 2,000 chars with `previous_request_ids`, **$0.3976**, 105 s wall — retained for comparison |
-| master | `master --chapter 1` | concat (pauses ≤ 5 s, per-speaker gain) → fade-before-normalize → two-pass loudnorm → **MP3 CBR 96k mono 44.1 kHz: 5 min 29 s, 3.8 MB**, 50 line timings parsed into the manifest |
-| qa | `qa --chapter 1` | first run **FAILED** (see "QA findings"); after two comparison fixes: **WER 0.7%, 0 missing sentences, −16.7 LUFS / −1.56 dBTP — PASSED** |
-| publish | `publish --dry-run` → `publish --edited-by … --approved-by unemati` | dry-run refused with exactly one gate (audio-signoff) — then: D1 written, master placed **public + private** (free chapter), `story:<id>`/`catalog:<lang>`/`lang:<lang>` purged, sitemap rode the dynamic route |
+| Step             | Command                                                             | Result                                                                                                                                                                                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| source           | `source the-three-little-pigs --file …`                             | 970 words of authentic Jacobs (Wikisource transclusions; Gutenberg was in maintenance — `--file` added for pre-downloaded sources), story `01M8F52JZ65BWM62QA9P1ST16G` in draft, provenance recorded                                                                                                                         |
+| retell           | `retell --lang en` (OpenRouter, `openai/gpt-4.1`)                   | draft **722 words → flagged OUTSIDE 900–1400** (the length gate working); expanded/edited to 922 words; the LLM draft kept Jacobs' 14-word refrain verbatim → **similarity gate flagged it** (≥ 8 consecutive identical words) — reworded to the modern folk form before apply                                               |
+| retell --apply   | `--edited-by "The Fabaluna Editors"`                                | similarity **clean**, editor + about block (141 words) written, `text_version` → 2                                                                                                                                                                                                                                           |
+| script           | `script --chapter 1` → `--apply`                                    | 50 lines — Narrator 32 / Pig 8 / Wolf 10 (George / Laura / Roger from the owner's ElevenLabs library), all calm tones, pauses ≤ 4.2 s; validated by the script schema at generation AND apply; `text_version` → 3, retained at `pipeline/the-three-little-pigs/en/script.ch1.v3.json`                                        |
+| voice (line)     | `voice --chapter 1`                                                 | **50/50 generated, 0 failed, 0 retries needed**, 53 s wall — segments retained                                                                                                                                                                                                                                               |
+| voice (dialogue) | `voice --mode dialogue`                                             | first run: **all chunks failed — `eleven_multilingual_v2` does not support the dialogue endpoint** (provider-verified; retried 3× each, $0 charged). Fixed with a dedicated `ELEVENLABS_DIALOGUE_MODEL` (`eleven_v3`): 3 chunks ≤ 2,000 chars with `previous_request_ids`, **$0.3976**, 105 s wall — retained for comparison |
+| master           | `master --chapter 1`                                                | concat (pauses ≤ 5 s, per-speaker gain) → fade-before-normalize → two-pass loudnorm → **MP3 CBR 96k mono 44.1 kHz: 5 min 29 s, 3.8 MB**, 50 line timings parsed into the manifest                                                                                                                                            |
+| qa               | `qa --chapter 1`                                                    | first run **FAILED** (see "QA findings"); after two comparison fixes: **WER 0.7%, 0 missing sentences, −16.7 LUFS / −1.56 dBTP — PASSED**                                                                                                                                                                                    |
+| publish          | `publish --dry-run` → `publish --edited-by … --approved-by unemati` | dry-run refused with exactly one gate (audio-signoff) — then: D1 written, master placed **public + private** (free chapter), `story:<id>`/`catalog:<lang>`/`lang:<lang>` purged, sitemap rode the dynamic route                                                                                                              |
 
 Live verification: `https://staging.fabaluna.com/en/stories/the-three-little-pigs`
 serves 200 with the player, "Edited by The Fabaluna Editors" + "Narrated by AI
@@ -31,15 +31,15 @@ zero publish-side sitemap work. `audio_assets`: version 1, ready,
 
 ## Model × mode comparison (the absorbed C02 evidence)
 
-| | **Line-by-line** (`eleven_multilingual_v2`) | **Text-to-Dialogue** (`eleven_v3`) |
-| --- | --- | --- |
-| Requests | 50 (one per line) | 3 chunks (≤ 2,000 chars) + `previous_request_ids` |
-| Characters | 4,970 | 4,970 |
-| Cost (list $0.08/1k chars) | **$0.3976** | **$0.3976** — identical per character, as the pricing research predicted |
-| Wall time | **53 s** | 105 s |
-| Retries/failures | 0 | 0 (after the model fix) |
-| Continuity | per-line tone settings | `previous_request_ids` prosodic carry-over |
-| Verdict | **published** (mastered + QA'd + approved) | retained as the comparison artifact |
+|                            | **Line-by-line** (`eleven_multilingual_v2`) | **Text-to-Dialogue** (`eleven_v3`)                                       |
+| -------------------------- | ------------------------------------------- | ------------------------------------------------------------------------ |
+| Requests                   | 50 (one per line)                           | 3 chunks (≤ 2,000 chars) + `previous_request_ids`                        |
+| Characters                 | 4,970                                       | 4,970                                                                    |
+| Cost (list $0.08/1k chars) | **$0.3976**                                 | **$0.3976** — identical per character, as the pricing research predicted |
+| Wall time                  | **53 s**                                    | 105 s                                                                    |
+| Retries/failures           | 0                                           | 0 (after the model fix)                                                  |
+| Continuity                 | per-line tone settings                      | `previous_request_ids` prosodic carry-over                               |
+| Verdict                    | **published** (mastered + QA'd + approved)  | retained as the comparison artifact                                      |
 
 **Reading:** dialogue mode costs the same at list rates and carries prosodic
 continuity across lines, at 2× wall time and with a model constraint
@@ -51,15 +51,15 @@ multi-character books where inter-line prosody matters.
 
 ## Cost per finished minute
 
-| Item | USD |
-| --- | --- |
-| TTS, line mode (4,970 chars × $0.08/1k) | $0.398 |
-| Scribe QA (329 s × $0.20/h) | $0.018 |
-| Mastering, D1/R2/revalidate (ffmpeg, laptop) | $0 |
-| **Audio production total / 5.48 finished minutes** | **$0.416 → $0.076 per finished minute** |
-| LLM retell + script (gpt-4.1 via OpenRouter) | ≈ $0.05–0.10 per title (exact on the OpenRouter usage page) |
-| Dialogue-mode comparison experiment (not part of the asset) | $0.398 |
-| Session total recorded by the pipeline (`status`) | **$1.31** (mixed rates: early voice run captured at the pre-corrected $0.18/1k; normalized spend ≈ $0.90) |
+| Item                                                        | USD                                                                                                       |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| TTS, line mode (4,970 chars × $0.08/1k)                     | $0.398                                                                                                    |
+| Scribe QA (329 s × $0.20/h)                                 | $0.018                                                                                                    |
+| Mastering, D1/R2/revalidate (ffmpeg, laptop)                | $0                                                                                                        |
+| **Audio production total / 5.48 finished minutes**          | **$0.416 → $0.076 per finished minute**                                                                   |
+| LLM retell + script (gpt-4.1 via OpenRouter)                | ≈ $0.05–0.10 per title (exact on the OpenRouter usage page)                                               |
+| Dialogue-mode comparison experiment (not part of the asset) | $0.398                                                                                                    |
+| Session total recorded by the pipeline (`status`)           | **$1.31** (mixed rates: early voice run captured at the pre-corrected $0.18/1k; normalized spend ≈ $0.90) |
 
 **A 30-episode first catalog** (≈ 255k chars fresh, +25% redo/QA overhead
 ≈ 319k chars) ≈ **$26 of TTS+QA** on Creator — matching the pricing research in

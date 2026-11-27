@@ -120,9 +120,8 @@ async function d1QueryOnce<Row>(
 		// Surface the raw body: Cloudflare error shapes vary (query errors come
 		// back as { error: … }, auth/rate errors as other envelopes) — the
 		// operator needs the real message, not "unparseable".
-		const raw = typeof body === "object" && body !== null
-			? JSON.stringify(body).slice(0, 600)
-			: String(body);
+		const raw =
+			typeof body === "object" && body !== null ? JSON.stringify(body).slice(0, 600) : String(body);
 		throw new D1RestError(
 			`D1 REST query failed (HTTP ${response.status}): ${raw}`,
 			response.status,
