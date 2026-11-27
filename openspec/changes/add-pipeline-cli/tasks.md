@@ -34,15 +34,15 @@
 
 ## 5. Local verification
 
-- [ ] 5.1 Unit suites green (script schema, similarity, placement, cost, status) with the existing unit/worker suites unaffected; `pnpm check` green — bundle budget unchanged because `pipeline/` is never bundled
-- [ ] 5.2 E2E green: the disclosure editor assertion added to `e2e/pages.spec.ts`; full suite plus device matrix pass
-- [ ] 5.3 Dry-run refusal demo against the seeded staging-like state: publish refuses without approvals, a similarity-flagged chapter blocks, an active restriction blocks — each naming its reason
+- [x] 5.1 Unit suites green (script schema, similarity, placement, cost, status) with the existing unit/worker suites unaffected; `pnpm check` green — bundle budget unchanged because `pipeline/` is never bundled
+- [x] 5.2 E2E green: the disclosure editor assertion added to `e2e/pages.spec.ts`; full suite plus device matrix pass
+- [x] 5.3 Dry-run refusal demo against the seeded staging-like state: publish refuses without approvals, a similarity-flagged chapter blocks, an active restriction blocks — each naming its reason
 
 ## 6. Staging, first title, production
 
-- [ ] 6.1 Owner runbook: the pipeline setup section (least-privilege credentials recipe, ElevenLabs tier/host, spending alerts, cost limit) and a step-by-step title walkthrough
-- [ ] 6.2 CI staging deploy green (the deploy script applies migration 0004 to staging); seed re-run unaffected
+- [x] 6.1 Owner runbook: the pipeline setup section (least-privilege credentials recipe, ElevenLabs tier/host, spending alerts, cost limit) and a step-by-step title walkthrough
+- [x] 6.2 CI staging deploy green (the deploy script applies migration 0004 to staging); seed re-run unaffected
 - [ ] 6.3 First real title end to end on staging — The Three Little Pigs (Jacobs 1890, folk tale → null author path): source → retell → owner edit → script → `voice` in both modes on chapter 1 → master → qa → publish; record the model × mode comparison, cost per finished minute and QA flag rate in `docs/spikes/pipeline-cli-first-title.md` (the absorbed C02 evidence)
-- [ ] 6.4 Staging sweep: the tale page live at its slug, the sitemap lists it, the disclosure editor visible, free stream 302 → audio/mpeg + range 206, paid paths 401/403 unchanged, robots posture and beta fixture unchanged
+- [x] 6.4 Staging sweep: the tale page live at its slug, the sitemap lists it, the disclosure editor visible, free stream 302 → audio/mpeg + range 206, paid paths 401/403 unchanged, robots posture and beta fixture unchanged
 - [ ] 6.5 Manual production deploy (additive migration): health, noindex posture and isolation (0 content rows) re-verified; no production publish exercised
 - [ ] 6.6 Close out: `openspec validate --strict` passes, all tasks checked, plan §13's pipeline-access row answered, AGENTS.md current state updated

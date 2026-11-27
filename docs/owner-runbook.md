@@ -198,3 +198,93 @@ Canonical links, `og:url` and the per-language sitemap addresses are composed fr
 | production  | `https://fabaluna.com`         | `wrangler secret put SITE_URL --env production` |
 
 The staging secret was set during the add-seo-base verification sweep; production's is set before the next manual production deploy (any deploy that runs before that still serves correctly — the fallback constant is production's real origin).
+
+## The content pipeline (add-pipeline-cli, 2026-11-27)
+
+`pnpm pipeline` takes a public-domain source to a published, narrated episode from the command line. Full command reference: `pipeline/README.md`. This section is the owner setup + a title walkthrough.
+
+### One-time setup (15 minutes)
+
+1. Copy `.env.pipeline.example` to `.env.pipeline` (git-ignored) and fill in:
+
+   | Key(s)                                       | Where to get it                                                                                                                                                               |
+   | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `CLOUDFLARE_ACCOUNT_ID`                      | Dashboard → Workers & Pages → right sidebar (or `.env`, already there)                                                                                                        |
+   | `CLOUDFLARE_API_TOKEN`                       | **Create a dedicated token, least privilege:** Permissions `D1 → Edit` on `fabaluna-db-staging` + `fabaluna-db` only. The `.env` token works but is broader than needed       |
+   | `R2_ACCESS_KEY_ID` / `…SECRET…`              | Dashboard → R2 → Manage R2 API Tokens → **create S3 credentials scoped to the four buckets** (`fabaluna-public[-staging]`, `fabaluna-private[-staging]`), Object Read & Write |
+   | `D1_DATABASE_ID_*`                           | Already filled from `wrangler.jsonc`                                                                                                                                          |
+   | `REVALIDATE_TOKEN_*`                         | The per-environment value of the Worker secret `REVALIDATE_TOKEN` (staging + production)                                                                                      |
+   | `ELEVENLABS_API_KEY`                         | elevenlabs.io → Profile → API keys. Creator tier covers `mp3_44100_192` segments; Pro adds WAV/PCM 44.1 kHz                                                                   |
+   | `ELEVENLABS_EU_HOST`                         | Keep `true` — requests go to `https://api.eu.residency.elevenlabs.io` (EU data residency)                                                                                     |
+   | `ELEVENLABS_MODEL`                           | `eleven_multilingual_v2` default; switch between runs to compare models (the comparison report collects this)                                                                 |
+   | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | Any OpenAI-compatible chat endpoint (the retell/localize/script steps)                                                                                                        |
+   | `PIPELINE_COST_LIMIT_USD`                    | The per-batch refusal ceiling (default 25). **Provider spending alerts stay on** (plan §12) — the limit is a seatbelt, not the alarm                                          |
+
+2. Sanity-check: `pnpm pipeline status` (needs no state → "No stories in progress"), then `pnpm pipeline status --env staging` against the live bucket.
+3. Cast a story's voices once voices exist: `pnpm pipeline cast set-voice --provider elevenlabs --provider-voice-id <id> --lang en --display-name "Narrator"`, then `pnpm pipeline cast set <slug> --lang en --character Narrator --voice-id <voices.id>` (the `voices.id` prints on save). Cast consistency is enforced: one voice per character per story+language.
+
+### A title, step by step (the walkthrough)
+
+```bash
+SLUG=the-three-little-pigs   # your slug
+
+# 1. Source: fetch the PD text, create the draft story row(s)
+pnpm pipeline source $SLUG --url https://www.gutenberg.org/files/... \
+  --collection "English Fairy Tales" --ref "Jacobs 1890, pp. 12–16" \
+  --ages 3-7 --kind tale --free-chapters 1
+#    folk tale → omit --author (null author is honest: JSON-LD omits it)
+
+# 2. Retell: LLM draft to the story bible → pipeline/work/$SLUG/retell.en.json
+pnpm pipeline retell $SLUG --lang en
+#    EDIT THAT FILE. Fix lengths (tale 900–1400 words), calm the ending,
+#    write the about block (80–150 words) in your own voice.
+
+# 3. Apply: similarity gate runs against the stored source artifact
+pnpm pipeline retell $SLUG --lang en --apply --edited-by "Your Name"
+
+# 4. Script: speaker script from the final text + cast sheet
+pnpm pipeline script $SLUG --lang en --chapter 1
+pnpm pipeline script $SLUG --lang en --chapter 1 --apply
+
+# 5. Voice: line-by-line TTS (default). --redo is the ONLY regeneration path.
+pnpm pipeline voice $SLUG --lang en --chapter 1
+#    Redo one line: --redo 7 · all: --redo all
+#    Compare modes for the report: --mode dialogue
+
+# 6. Master: pauses + gain → two-pass loudnorm (−16 LUFS) → fade → MP3 96k mono
+pnpm pipeline master $SLUG --lang en --chapter 1
+
+# 7. QA: Scribe transcription vs script (WER ≤ 2%, zero missing sentences),
+#    loudness/duration re-measured on the MASTERED file. Failures name the lines.
+pnpm pipeline qa $SLUG --lang en --chapter 1
+
+# 8. Publish: gates → D1 → R2 placement → cache purge. --dry-run writes nothing.
+pnpm pipeline publish $SLUG --lang en --dry-run
+pnpm pipeline publish $SLUG --lang en --edited-by "Your Name" --approved-by "Your Name"
+
+# Any time:
+pnpm pipeline status            # what waits at which step, and the cost so far
+```
+
+Interruptions are safe: every step is resumable and idempotent against the state manifest (`pipeline/<slug>/<lang>/manifest.json` in the private bucket). Generated audio never regenerates silently — only `--redo` does. A refused publish names every missing approval; fix exactly those and re-run.
+
+Localization (German catalog = C17/C18, the machinery exists now):
+
+```bash
+pnpm pipeline localize $SLUG --lang de     # sheet + translation draft → pipeline/work/$SLUG/
+# edit sheet.de.md AND retell.de.json — the translation follows the sheet
+pnpm pipeline localize $SLUG --lang de --apply   # writes the de draft (awaiting its reviewer)
+```
+
+Pronunciation dictionaries (one per language, applied to every later generation):
+
+```bash
+pnpm pipeline dictionary my-names.pls --lang en
+```
+
+### Notes and guardrails
+
+- **Placement is enforced**: a paid chapter's master goes to the private bucket only; when `free_chapters` shrinks, publish deletes the stale public objects. `covers/…` uploads are refused until a cover approval is recorded — the gate exists before cover production does (§7.10 owns the art later).
+- **Cost**: every request's cost is priced from `src/lib/pipeline/pricing.ts` (owner-updatable rates) and captured per item/asset in micro-dollars. A batch whose estimate exceeds `PIPELINE_COST_LIMIT_USD` is refused BEFORE it starts, naming estimate and limit.
+- **The first real title** (The Three Little Pigs, Jacobs 1890 — folk tale, null author) runs end to end on STAGING in both generation modes; the model × mode comparison, cost per finished minute and QA flag rate land in `docs/spikes/pipeline-cli-first-title.md`. Production stays unseeded by design.
+- The CLI is laptop-local by design (ffmpeg + node). C21 moves the same pure logic into Cloudflare Workflows; nothing under `src/` imports `pipeline/`, so the web app never grows.
