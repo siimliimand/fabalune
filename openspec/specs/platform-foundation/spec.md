@@ -1,8 +1,11 @@
 # platform-foundation Specification
 
 ## Purpose
+
 TBD - created by archiving change add-platform-foundation. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Workers runtime
 
 The application SHALL be deployed as one Cloudflare Worker built from the Next.js application using the Node.js runtime. Correct behaviour MUST NOT depend on the edge runtime or on request middleware.
@@ -152,4 +155,3 @@ Until bot protection and rate limiting are in place, sign-in emails SHALL be sen
 
 - **WHEN** Google sign-in completes for an address that is not on the allowlist
 - **THEN** no session is created
-
