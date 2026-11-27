@@ -93,7 +93,7 @@
 - [x] 10.3 Add a GitHub Actions workflow running `pnpm check` and a build on every push
 - [x] 10.4 Add deployment to staging from `main` after the checks pass, using repository secrets for the Cloudflare token and account id
 - [x] 10.5 Add a manually started production deployment that runs the Playwright tests first
-- [ ] 10.6 Push a commit with a deliberately failing test on a branch and confirm that the checks fail and nothing is deployed
+- [x] Push a commit with a deliberately failing test on a branch and confirm that the checks fail and nothing is deployed
 
 ## 11. Production environment
 
