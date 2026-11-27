@@ -157,13 +157,13 @@
 				{
 					"binding": "DB",
 					"database_name": "fabaluna-db",
-					"database_id": "REPLACE_AFTER_TASK_11_2",
+					"database_id": "a15bc1fb-cac3-4434-9c20-e37f9d5da604",
 					"migrations_dir": "drizzle"
 				},
 				{
 					"binding": "NEXT_TAG_CACHE_D1",
 					"database_name": "fabaluna-tags",
-					"database_id": "REPLACE_AFTER_TASK_11_2"
+					"database_id": "0215bbd6-ebeb-480b-afd7-d55bffcc23ea"
 				}
 			],
 			"r2_buckets": [

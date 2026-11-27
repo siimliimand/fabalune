@@ -97,10 +97,10 @@
 
 ## 11. Production environment
 
-- [ ] 11.1 Create the production databases (application database with `--jurisdiction=eu`) and buckets
-- [ ] 11.2 Add `env.production` to `wrangler.jsonc` and set the production secrets, with its own auth secret, revalidation token and allowlist
-- [ ] 11.3 Apply migrations and deploy production; confirm the health endpoint, the noindex header and the refusal of a non-allowlisted address
-- [ ] 11.4 Confirm isolation: data written in staging is absent from production, and a sandbox webhook sent to production is rejected
+- [x] 11.1 Create the production databases (application database with `--jurisdiction=eu`) and buckets
+- [x] 11.2 Add `env.production` to `wrangler.jsonc` and set the production secrets, with its own auth secret, revalidation token and allowlist
+- [x] 11.3 Apply migrations and deploy production; confirm the health endpoint, the noindex header and the refusal of a non-allowlisted address
+- [x] 11.4 Confirm isolation: data written in staging is absent from production, and a sandbox webhook sent to production is rejected
 
 ## 12. Device tests and spike report
 
