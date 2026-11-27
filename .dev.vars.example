@@ -1,0 +1,28 @@
+# Template for local development, preview and e2e — copy to `.dev.vars`:
+#
+#   cp .dev.vars.example .dev.vars
+#
+# Every value here is a fixed dev-only placeholder, safe to commit (design
+# decision 9 and the revalidate endpoint: staging and production set the real
+# values with `wrangler secret put`). The deploy-production e2e job copies
+# this file so CI's preview server runs with the same bindings as locally.
+# REVALIDATE_TOKEN must stay "dev-revalidate-token": e2e/revalidate.spec.ts
+# falls back to exactly this literal.
+
+# Load .env.development* files when running `wrangler dev`
+NEXTJS_ENV=development
+
+# On-demand revalidation endpoint (POST /api/admin/revalidate).
+# This fixed value is for local dev/preview/e2e only — never a real secret.
+REVALIDATE_TOKEN=dev-revalidate-token
+
+# Better Auth (design decision 9): local dev/preview values only; staging and
+# production set these with `wrangler secret put`. The allowlist includes
+# e2e@example.com, the address the Playwright e2e tests sign in with.
+BETTER_AUTH_SECRET=dev-better-auth-secret-not-real-32bytes-aaaaaaaa
+AUTH_ALLOWED_EMAILS=e2e@example.com,dev@example.com
+
+# Public audio base URL for the free-chapter 302 redirect (design decision 11).
+# Local emulation has no public r2.dev URL, so this is a harmless placeholder;
+# staging/production set the real bucket URL once created (tasks 3.2 / 11.1).
+PUBLIC_AUDIO_BASE_URL=http://localhost:8787

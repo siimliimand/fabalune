@@ -62,6 +62,18 @@ jobs:
       - name: Install Playwright chromium
         run: pnpm exec playwright install --with-deps chromium
 
+      # A fresh runner has no local D1/R2 state: apply the migrations and seed
+      # the same .wrangler/state/v3 the preview server reads (the seed is what
+      # stream.spec discovers its free/paid assets from), and give the preview
+      # server the dev-only bindings from .dev.vars.example (revalidate token,
+      # auth secret, allowlist, audio base) — the same fixed dev values local
+      # .dev.vars carries.
+      - name: Prepare local bindings, migrations and seed
+        run: |
+          cp .dev.vars.example .dev.vars
+          pnpm exec wrangler d1 migrations apply fabaluna-db --local -y
+          pnpm exec tsx scripts/seed.ts --local
+
       # Build before the tests so a build failure fails here with a clear
       # error. playwright.config.ts starts its own preview server anyway
       # (webServer command `pnpm preview` on localhost:8787, 180s startup
