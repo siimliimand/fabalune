@@ -181,7 +181,7 @@ Changed alongside:
 
 **Owner follow-ups:**
 
-1. **Extend the CI token before the next push to `main`** — the deploy workflows' `CLOUDFLARE_API_TOKEN` (Phase 1.2: Workers + D1 + R2) cannot attach custom domains, and `wrangler.jsonc` now carries `routes`. My Profile → API Tokens → edit it and add **Zone → DNS → Edit** scoped to zone `fabaluna.com` (recreating the token works too — then update the repo secret). Local deploys use the `.env` token, which already has it.
+1. ~~**Extend the CI token before the next push to `main`**~~ **Done (2026-11-27)** — the token has **Zone → DNS → Edit** scoped to zone `fabaluna.com`; the staging deploy attached the custom-domain routes green. Kept for reference: the deploy workflows' `CLOUDFLARE_API_TOKEN` needs that permission because `wrangler.jsonc` carries `routes`. Local deploys use the `.env` token, which already has it.
 2. **Google OAuth client** (Phase 1.4): add authorized redirect URIs `https://staging.fabaluna.com/api/auth/callback/google` and `https://fabaluna.com/api/auth/callback/google` (keep the existing localhost and workers.dev ones). Until they are added, **Google sign-in is unavailable everywhere** (the authorize request now carries the custom-domain `redirect_uri`, and workers.dev origins are rejected); magic-link sign-in works on both custom-domain hosts already.
 3. Quick re-check (device checklist steps 1–4 above) against `https://staging.fabaluna.com`.
 
