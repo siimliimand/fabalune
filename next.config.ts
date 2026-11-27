@@ -53,12 +53,20 @@ const nextConfig: NextConfig = {
 			// form-action 'self' (no off-site form posts) and the restricted
 			// img/media/connect sources: img-src data: only for framework
 			// inline images (e.g. blur placeholders, inline SVG favicons);
-			// media-src 'self' because audio streams are same-origin
-			// /api/stream; connect-src 'self' for same-origin fetches only.
+			// media-src: 'self' for PAID audio (same-origin /api/stream from the
+			// private bucket) plus https://*.r2.dev for FREE chapters — those
+			// 302-redirect to the R2 public bucket (design decision 11,
+			// PUBLIC_AUDIO_BASE_URL) and CSP re-evaluates every redirect URL
+			// against media-src, so without the r2.dev entry the browser
+			// blocks free playback entirely (found live on staging 2026-11-26:
+			// paid played, free was silent). r2.dev is R2's official public
+			// access domain; the bucket id differs per environment, hence the
+			// single-label wildcard.
+			// connect-src 'self' for same-origin fetches only.
 			{
 				key: "Content-Security-Policy",
 				value:
-					"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+					"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://*.r2.dev; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
 			},
 		];
 

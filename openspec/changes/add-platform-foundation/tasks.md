@@ -3,7 +3,7 @@
 - [ ] 1.1 Create or choose the Cloudflare account, enable the Workers Paid plan, and run `wrangler login` on the development machine
 - [x] 1.2 Create a private GitHub repository, add it as `origin`, and push `main` (decision F in `docs/implementation-plan.md`)
 - [x] 1.3 Create a Resend account and an API key
-- [ ] 1.4 Create a Google Cloud OAuth client with redirect URIs for `http://localhost:3000` and the staging address (`/api/auth/callback/google`)
+- [x] 1.4 Create a Google Cloud OAuth client with redirect URIs for `http://localhost:3000` and the staging address (`/api/auth/callback/google`)
 - [x] 1.5 Create a Paddle sandbox account and an API key
 - [x] 1.6 Decide the allowlisted sign-in addresses for staging and production
 
@@ -64,7 +64,7 @@
 - [x] 7.4 Enforce `AUTH_ALLOWED_EMAILS` in the magic-link sender and in the user-creation and session-creation hooks, with unit tests for allowed, refused and case-insensitive matching
 - [x] 7.5 Add a minimal sign-in page and a private `/dev` page showing the session with a sign-out button
 - [x] 7.6 Add a Playwright test: request a link, open it, see the session; reuse the link and get refused; sign out and lose access to `/dev`
-- [ ] 7.7 Set the staging auth secrets and verify both sign-in methods on staging, including refusal of an address that is not allowlisted
+- [x] 7.7 Set the staging auth secrets and verify both sign-in methods on staging, including refusal of an address that is not allowlisted
 
 ## 8. Payment webhook
 
