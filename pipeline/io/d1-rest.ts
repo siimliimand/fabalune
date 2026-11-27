@@ -77,10 +77,13 @@ export function d1QueryUrl(config: D1ClientConfig): string {
 }
 
 /**
- * Execute one or more parameterized statements. An array batch runs in order
- * but NOT transactionally — callers keep publish idempotent with
- * manifest-predetermined row ids (design decision 1) so a partial failure
- * converges on re-run instead of duplicating rows.
+ * Execute one or more parameterized statements. The REST endpoint accepts a
+ * single query object per call ("Expected object, received array" on a
+ * top-level array — verified live 2026-11-27), so an array batch runs as
+ * sequential parameterized statements, in order. Batches are NOT
+ * transactional — callers keep publish idempotent with manifest-predetermined
+ * row ids (design decision 1) so a partial failure converges on re-run
+ * instead of duplicating rows.
  *
  * `rowSchema` validates every row of the FIRST statement's results; pass a
  * passthrough schema for write batches you don't read back.
@@ -91,22 +94,37 @@ export async function d1Query<Row>(
 	rowSchema: z.ZodType<Row>,
 ): Promise<Array<D1QueryResult<Row>>> {
 	const list = Array.isArray(statements) ? statements : [statements];
+	const results: Array<D1QueryResult<Row>> = [];
+	for (const statement of list) {
+		results.push(...(await d1QueryOnce(config, statement, rowSchema)));
+	}
+	return results;
+}
+
+async function d1QueryOnce<Row>(
+	config: D1ClientConfig,
+	statement: D1Statement,
+	rowSchema: z.ZodType<Row>,
+): Promise<Array<D1QueryResult<Row>>> {
 	const response = await fetch(d1QueryUrl(config), {
 		method: "POST",
 		headers: {
 			authorization: `Bearer ${config.apiToken}`,
 			"content-type": "application/json",
 		},
-		body: JSON.stringify(list.length === 1 ? list[0] : list),
+		body: JSON.stringify(statement),
 	});
 	const body: unknown = await response.json().catch(() => null);
 	const envelope = apiEnvelopeSchema.safeParse(body);
 	if (!response.ok || !envelope.success || !envelope.data.success) {
-		const apiError = envelope.success
-			? envelope.data.errors.map((e) => e.message ?? `code ${e.code}`).join("; ")
-			: "unparseable response";
+		// Surface the raw body: Cloudflare error shapes vary (query errors come
+		// back as { error: … }, auth/rate errors as other envelopes) — the
+		// operator needs the real message, not "unparseable".
+		const raw = typeof body === "object" && body !== null
+			? JSON.stringify(body).slice(0, 600)
+			: String(body);
 		throw new D1RestError(
-			`D1 REST query failed (HTTP ${response.status}): ${apiError || response.statusText}`,
+			`D1 REST query failed (HTTP ${response.status}): ${raw}`,
 			response.status,
 		);
 	}
