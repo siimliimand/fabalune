@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	alignSentences,
 	checkLoudness,
-	findMissingSentences,
 	MAX_WORD_ERROR_RATE,
 	sentences,
 	wordErrorRate,
@@ -38,24 +38,56 @@ describe("wordErrorRate (≤ 2%)", () => {
 	});
 });
 
-describe("findMissingSentences (zero missing)", () => {
+describe("alignSentences (zero missing, via word alignment)", () => {
+	const scriptLines = [
+		{ line: 1, text: "The first pig built a house of straw." },
+		{ line: 2, text: "The wolf knocked on the door. Then he huffed and puffed." },
+	];
+
 	it("finds a skipped sentence and names its script line", () => {
-		const missing = findMissingSentences(
-			[
-				{ line: 1, text: "The first pig built a house of straw." },
-				{ line: 2, text: "The wolf knocked on the door. Then he huffed and puffed." },
-			],
-			"the first pig built a house of straw then he huffed and puffed",
+		// Sentence 1 fully deleted from the transcript.
+		const result = alignSentences(
+			scriptLines,
+			"the wolf knocked on the door then he huffed and puffed",
 		);
-		expect(missing).toEqual([{ line: 2, sentence: "The wolf knocked on the door." }]);
+		expect(result.missing).toEqual([
+			{ line: 1, sentence: "The first pig built a house of straw." },
+		]);
+	});
+
+	it("passes when every word is spoken, even with substitutions", () => {
+		// YEOWCH→Yowch and six→6 are SUBSTITUTIONS — WER, not missing.
+		const result = alignSentences(
+			[{ line: 1, text: "YEOWCH! I will meet you at six o'clock." }],
+			"Yowch I will meet you at 6 o'clock",
+		);
+		expect(result.missing).toEqual([]);
+		expect(result.edits).toBeGreaterThan(0);
+	});
+
+	it("passes compound-word spelling variants (goodnight vs good night)", () => {
+		const result = alignSentences(
+			[{ line: 1, text: "Goodnight, little pigs. Goodnight, wolf." }],
+			"good night little pigs good night wolf",
+		);
+		expect(result.missing).toEqual([]);
+	});
+
+	it("flags a sentence when its words are dropped (deletions, not substitutions)", () => {
+		// Five of eight words simply absent from the audio.
+		const result = alignSentences(
+			[{ line: 1, text: "one two three four five six seven eight" }],
+			"one two three",
+		);
+		expect(result.missing).toHaveLength(1);
 	});
 
 	it("passes a complete transcript regardless of punctuation noise", () => {
-		const missing = findMissingSentences(
+		const result = alignSentences(
 			[{ line: 1, text: "The wolf climbed down the chimney!" }],
 			"the wolf climbed down... the chimney",
 		);
-		expect(missing).toEqual([]);
+		expect(result.missing).toEqual([]);
 	});
 });
 

@@ -20,8 +20,8 @@ import { join } from "node:path";
 import { z } from "zod";
 import { priceRequest } from "../../src/lib/pipeline/pricing";
 import {
+	alignSentences,
 	checkLoudness,
-	findMissingSentences,
 	LUFS_TOLERANCE_LU,
 	MAX_TRUE_PEAK_DBTP,
 	TARGET_LUFS,
@@ -186,13 +186,14 @@ export async function runQa(
 			});
 		}
 
-		// 2b. Zero missing sentences, with the offending lines named.
-		const missing = findMissingSentences(scriptLines, transcript);
+		// 2b. Zero missing sentences via word-level alignment: substitutions
+		//     count in the WER gate above; only SKIPPED words flag a line.
+		const { missing, edits } = alignSentences(scriptLines, transcript);
 		if (missing.length > 0) {
 			const lines = [...new Set(missing.map((entry) => entry.line))];
 			failures.push({
 				kind: "missing-sentences",
-				detail: `${missing.length} script sentence(s) missing from the transcript, first: "${missing[0].sentence.slice(0, 80)}…"`,
+				detail: `${missing.length} script sentence(s) largely skipped in the audio, first: "${missing[0].sentence.slice(0, 80)}…"`,
 				lines,
 			});
 		}
@@ -227,6 +228,7 @@ export async function runQa(
 				failures,
 				werRate: wer.rate,
 				missingSentenceCount: missing.length,
+				alignmentEdits: edits,
 				// The FINAL measurement — publish writes this to audio_assets.
 				finalLufs: loudness.inputI,
 				finalTruePeakDbtp: loudness.inputTp,

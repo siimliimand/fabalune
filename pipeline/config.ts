@@ -83,6 +83,13 @@ export const pipelineFileSchema = z.object({
 		.default("false"),
 	/** The narration model id (the first-title run compares models — task 6.3). */
 	ELEVENLABS_MODEL: z.string().default("eleven_multilingual_v2"),
+	/**
+	 * The Text-to-Dialogue model — SEPARATE from ELEVENLABS_MODEL because
+	 * multilingual_v2 does not support the dialogue endpoint (verified live
+	 * 2026-11-27: "Model 'eleven_multilingual_v2' does not support
+	 * dialogue"). eleven_v3 is the dialogue endpoint's documented model.
+	 */
+	ELEVENLABS_DIALOGUE_MODEL: z.string().default("eleven_v3"),
 	LLM_API_KEY: z.string().default(""),
 	LLM_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
 	LLM_MODEL: z.string().default(""),

@@ -178,6 +178,9 @@ export class ElevenLabsProvider {
 			modelId: STT_MODEL,
 			languageCode: params.languageCode,
 			timestampsGranularity: "word",
+			// The script spells numbers out — the transcript must too, or
+			// "six o'clock" arrives as "6 o'clock" (verified live 2026-11-27).
+			numbersFormat: "words",
 		});
 		return scribeResponseSchema.parse({
 			languageCode: response.languageCode,

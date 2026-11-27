@@ -71,28 +71,105 @@ export type MissingSentence = {
 	sentence: string;
 };
 
+export type AlignmentVerdict = {
+	/** Sentences whose words were mostly DELETED in the transcript. */
+	missing: MissingSentence[];
+	/** Total word-level edits (substitutions + deletions + insertions). */
+	edits: number;
+	scriptWords: number;
+};
+
 /**
- * Zero missing sentences: every script sentence must appear in the
- * transcript after normalization. Offenders carry their script line so the
- * failure lists the lines to regenerate (the spec's scenario).
+ * Word-level alignment between script and transcript (Levenshtein with
+ * backtrace). The two failure modes the spec separates are judged where
+ * they belong:
+ * - SUBSTITUTIONS (the model transcribed "YEOWCH" as "Yowch", or rendered
+ *   numbers differently) are word errors — they count in the episode WER
+ *   gate, not here;
+ * - DELETIONS (words the narrator actually skipped) are what makes a
+ *   sentence missing: a sentence whose words are at least half deletions
+ *   in the alignment is flagged, with its script line, for regeneration.
  */
-export function findMissingSentences(
+export function alignSentences(
 	scriptLines: ReadonlyArray<{ line: number; text: string }>,
 	transcript: string,
-): MissingSentence[] {
-	// Normalized transcript as a word list, and a joined string for substring checks.
-	const normalizedWords = normalizeWords(transcript);
-	const haystack = normalizedWords.join(" ");
-	const missing: MissingSentence[] = [];
+): AlignmentVerdict {
+	// Tokenize with sentence ownership.
+	const scriptTokens: Array<{ word: string; line: number }> = [];
 	for (const { line, text } of scriptLines) {
-		for (const sentence of sentences(text)) {
-			const needle = normalizeWords(sentence).join(" ");
-			if (needle.length > 0 && !haystack.includes(needle)) {
-				missing.push({ line, sentence });
-			}
+		for (const word of normalizeWords(text)) {
+			scriptTokens.push({ word, line });
 		}
 	}
-	return missing;
+	const transcriptWords = normalizeWords(transcript);
+
+	const n = scriptTokens.length;
+	const m = transcriptWords.length;
+	// DP[i][j] = edit cost aligning script[i..] with transcript[j..].
+	const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+	for (let i = n - 1; i >= 0; i--) {
+		dp[i][m] = n - i; // all remaining script words deleted
+	}
+	for (let j = m - 1; j >= 0; j--) {
+		dp[n][j] = m - j; // all remaining transcript words inserted
+	}
+	for (let i = n - 1; i >= 0; i--) {
+		for (let j = m - 1; j >= 0; j--) {
+			const sub = dp[i + 1][j + 1] + (scriptTokens[i].word === transcriptWords[j] ? 0 : 1);
+			const del = dp[i + 1][j] + 1;
+			const ins = dp[i][j + 1] + 1;
+			dp[i][j] = Math.min(sub, del, ins);
+		}
+	}
+
+	// Backtrace, counting deletions per script sentence.
+	const deletions = new Map<number, number>();
+	const sentenceWords = new Map<number, number>();
+	let i = 0;
+	let j = 0;
+	let edits = 0;
+	while (i < n && j < m) {
+		const sub = dp[i + 1][j + 1] + (scriptTokens[i].word === transcriptWords[j] ? 0 : 1);
+		const del = dp[i + 1][j] + 1;
+		if (dp[i][j] === sub) {
+			if (scriptTokens[i].word !== transcriptWords[j]) {
+				edits += 1;
+			}
+			i += 1;
+			j += 1;
+		} else if (dp[i][j] === del) {
+			edits += 1;
+			const line = scriptTokens[i].line;
+			deletions.set(line, (deletions.get(line) ?? 0) + 1);
+			i += 1;
+		} else {
+			// Insertion: a transcript word with no script counterpart.
+			edits += 1;
+			j += 1;
+		}
+	}
+	for (let k = i; k < n; k++) {
+		// Trailing unmatched script words.
+		edits += 1;
+		const line = scriptTokens[k].line;
+		deletions.set(line, (deletions.get(line) ?? 0) + 1);
+	}
+	for (const { line, text } of scriptLines) {
+		sentenceWords.set(line, normalizeWords(text).length);
+	}
+
+	// A sentence is missing when at least half its words were deleted
+	// (the explicit tolerance: garbled-but-spoken words are WER, skipped
+	// words are the failure the spec names).
+	const missing: MissingSentence[] = [];
+	for (const { line, text } of scriptLines) {
+		const len = sentenceWords.get(line) ?? 0;
+		const deleted = deletions.get(line) ?? 0;
+		if (len > 0 && deleted >= Math.ceil(len / 2)) {
+			missing.push({ line, sentence: sentences(text)[0] ?? text });
+		}
+	}
+	return { missing, edits, scriptWords: n };
 }
 
 export type LoudnessVerdict = {
