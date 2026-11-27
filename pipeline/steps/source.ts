@@ -5,6 +5,7 @@
 // original_author, chapters, the English story_i18n. Idempotent by slug: a
 // re-run reuses the manifest's predetermined story id and updates in place.
 
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { StoryKind } from "../../src/lib/pipeline/editorial";
 import type { PipelineIo } from "../context";
@@ -21,7 +22,10 @@ import {
 
 export type SourceOptions = {
 	slug: string;
-	url: string;
+	/** The PD source URL (default path). */
+	url?: string;
+	/** A pre-downloaded source file (offline path; provenance still records the URL). */
+	file?: string;
 	collection: string;
 	ref: string;
 	author: string | null;
@@ -78,7 +82,10 @@ const SOURCE_STEP = "source" as const;
 export async function runSource(io: PipelineIo, options: SourceOptions): Promise<Manifest> {
 	// 1. The source artifact first (the retell gate needs it; nothing else
 	//    writes until the text is safely stored).
-	const text = await fetchSourceText(options.url);
+	const text =
+		options.file !== undefined
+			? normalizeSourceText(await readFile(options.file, "utf8"))
+			: await fetchSourceText(options.url ?? "");
 	const artifactKey = `pipeline/${options.slug}/source.txt`;
 	await io.privateStore.put(artifactKey, text, "text/plain; charset=utf-8");
 
@@ -103,31 +110,40 @@ export async function runSource(io: PipelineIo, options: SourceOptions): Promise
 		{ sql: "SELECT id FROM stories WHERE id = ?", params: [storyId] },
 		storyRowSchema,
 	);
-	const storyValues = [
-		storyId,
-		options.kind,
-		options.originLang,
-		options.collection,
-		options.ref,
-		options.notes,
-		options.author,
-		options.ageMin,
-		options.ageMax,
-		options.freeChapters,
-		// A re-source never publishes: the master row stays/becomes draft.
-		"draft",
-		now,
-		now,
-	];
 	if (existing.length > 0) {
 		await io.d1.execute({
 			sql: "UPDATE stories SET type = ?, origin_lang = ?, source_collection = ?, pd_source_ref = ?, pd_notes = ?, original_author = ?, age_min = ?, age_max = ?, free_chapters = ?, status = 'draft', updated_at = ? WHERE id = ?",
-			params: storyValues.slice(1, -1).concat([storyId]),
+			params: [
+				options.kind,
+				options.originLang,
+				options.collection,
+				options.ref,
+				options.notes,
+				options.author,
+				options.ageMin,
+				options.ageMax,
+				options.freeChapters,
+				now,
+				storyId,
+			],
 		});
 	} else {
 		await io.d1.execute({
 			sql: "INSERT INTO stories (id, type, origin_lang, source_collection, pd_source_ref, pd_notes, original_author, age_min, age_max, free_chapters, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)",
-			params: storyValues,
+			params: [
+				storyId,
+				options.kind,
+				options.originLang,
+				options.collection,
+				options.ref,
+				options.notes,
+				options.author,
+				options.ageMin,
+				options.ageMax,
+				options.freeChapters,
+				now,
+				now,
+			],
 		});
 	}
 

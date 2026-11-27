@@ -89,7 +89,11 @@ program
 	.command("source")
 	.description("fetch the PD source text, record the reference, create the story draft")
 	.argument("<slug>", "the story's URL slug")
-	.requiredOption("--url <url>", "the public-domain source URL")
+	.option("--url <url>", "the public-domain source URL to fetch")
+	.option(
+		"--file <path>",
+		"a pre-downloaded source file (offline path; provenance still records --ref)",
+	)
 	.requiredOption("--collection <name>", "the source anthology (source_collection)")
 	.requiredOption("--ref <ref>", "the specific source reference (pd_source_ref)")
 	.option("--author <name>", "the original author (omit for folk/anonymous tales)")
@@ -111,11 +115,15 @@ program
 	)
 	.action(async (slug: string, options: Record<string, string | string[]>) => {
 		try {
+			if (!options.url && !options.file) {
+				throw new Error("source needs --url <pd-url> or --file <path> (one of them)");
+			}
 			const io = context();
 			const [ageMin, ageMax] = String(options.ages).split("-").map(Number);
 			const manifest = await runSource(io, {
 				slug,
-				url: String(options.url),
+				url: options.url ? String(options.url) : undefined,
+				file: options.file ? String(options.file) : undefined,
 				collection: String(options.collection),
 				ref: String(options.ref),
 				author: options.author ? String(options.author) : null,
