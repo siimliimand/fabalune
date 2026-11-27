@@ -21,11 +21,23 @@
  *      request, then a fresh RANGE request answered 206 + Content-Range after
  *      the seek, with Accept-Ranges: bytes and Cache-Control: private on
  *      every streaming response;
- *   3. test B deletes the subscription row and replays the request with the
+ *   3. test B replays a FREE chapter through the REAL <audio> element in the
+ *      signed-in browser (entitlement is irrelevant: free precedes auth): the
+ *      endpoint answers 302 to `${PUBLIC_AUDIO_BASE_URL}/<r2Key>`, the browser
+ *      follows the redirect on the media fetch, and the page's console must
+ *      stay free of CSP refusals — the regression guard for the staging
+ *      incident found 2026-11-26 (media-src 'self' silently blocked the
+ *      cross-origin redirect target; next.config.ts now allows
+ *      https://*.r2.dev). Wherever the redirect target actually serves audio
+ *      (staging/production; locally .dev.vars keeps a same-origin placeholder
+ *      that serves nothing), the test additionally pins the 200 from the
+ *      target and REAL playback progress: currentTime advancing, !paused, a
+ *      decoded duration;
+ *   4. test C deletes the subscription row and replays the request with the
  *      SAME session cookies (a request context built from the page's
  *      storageState) — 403 {"error":"not entitled"};
- *   4. test C sends a cookie-less request — 401 {"error":"sign in required"};
- *   5. test D requests a FREE asset with redirects disabled — 302 to
+ *   5. test D sends a cookie-less request — 401 {"error":"sign in required"};
+ *   6. test E requests a FREE asset with redirects disabled — 302 to
  *      `${PUBLIC_AUDIO_BASE_URL}/<r2Key>` BEFORE auth is consulted.
  *
  * Content is NEVER re-inserted: the paid/free asset ids come from the seed
@@ -513,7 +525,163 @@ test("an entitled user plays and seeks the paid chapter", async ({ browser, play
 });
 
 // ---------------------------------------------------------------------------
-// Test B: same session, no subscription → 403
+// Test B: free-chapter playback through the CSP redirect — the regression guard
+// ---------------------------------------------------------------------------
+
+test("a free chapter plays through the CSP redirect to the public bucket", async ({ browser }) => {
+	test.slow(); // real media fetch + polls; stay off the 30s default
+	const free = freeAsset;
+	expect(signedInState).not.toBeNull();
+	expect(free).not.toBeNull();
+
+	// Entitlement is irrelevant here (free precedes auth per decision 11), so
+	// this test writes NO rows: it reuses the signed-in cookie jar from
+	// beforeAll as-is and leaves nothing to clean up.
+	const context = await browser.newContext({ storageState: signedInState ?? undefined });
+	const page = await context.newPage();
+
+	// The staging regression (found 2026-11-26) had exactly one symptom: a CSP
+	// refusal in the console ("Refused to load media from https://…r2.dev/…
+	// because it violates the following Content Security Policy directive:
+	// media-src 'self'") while the 302 itself looked perfectly fine — so the
+	// console journal around the whole playback attempt is the primary guard.
+	const consoleViolations: string[] = [];
+	page.on("console", (message) => {
+		if (/Refused to load|Content Security Policy/.test(message.text())) {
+			consoleViolations.push(message.text());
+		}
+	});
+
+	// Journal of the two network hops a free chapter's media fetch makes: the
+	// same-origin /api/stream request the <audio> element issues, and the
+	// redirect target it must then be allowed to follow.
+	type FreeMediaResponse = {
+		status: number;
+		url: string;
+		contentType: string | null;
+		location: string | null;
+	};
+	const freeMedia: FreeMediaResponse[] = [];
+	page.on("response", (response) => {
+		const url = response.url();
+		const isStreamHop = url.includes(`/api/stream/${free?.assetId}`);
+		const isRedirectTarget = url === `${PUBLIC_AUDIO_BASE}/${free?.r2Key}`;
+		if (!isStreamHop && !isRedirectTarget) {
+			return;
+		}
+		freeMedia.push({
+			status: response.status(),
+			url,
+			contentType: response.headers()["content-type"] ?? null,
+			location: response.headers().location ?? null,
+		});
+	});
+
+	await page.goto("/dev/stream-test");
+	const audio = page.locator("section").filter({ hasText: "Free chapter" }).locator("audio");
+	await expect(audio).toHaveCount(1); // the seed rows for this case exist
+
+	// press play. play()'s rejection (if any) is captured instead of thrown so
+	// the network/console evidence below is always collected and asserted.
+	let playRejection = "";
+	await audio
+		.evaluate((element) => (element as HTMLAudioElement).play())
+		.catch((error: unknown) => {
+			playRejection = error instanceof Error ? error.message : String(error);
+		});
+
+	// Both hops seen: the endpoint's 302 AND a response at its Location. A
+	// CSP-blocked redirect never reaches the target, so the console violation
+	// (and play()'s rejection) are settle signals too — without them a
+	// regression would surface as an assertion against an empty journal
+	// instead of the exact violation text.
+	const bothHopsSeen = (): boolean => {
+		const redirect = freeMedia.find((entry) => entry.status === 302);
+		return redirect !== undefined && freeMedia.some((entry) => entry.url === redirect.location);
+	};
+	await expect
+		.poll(
+			() =>
+				bothHopsSeen() || consoleViolations.length > 0 || playRejection !== ""
+					? "settled"
+					: "waiting",
+			{ timeout: 15_000, intervals: [250] },
+		)
+		.toBe("settled");
+
+	// Spike evidence for the report: what the browser actually saw.
+	console.log(`[stream] free media responses: ${JSON.stringify(freeMedia)}`);
+
+	// THE REGRESSION GUARD: not a single CSP refusal of any kind.
+	expect(consoleViolations).toEqual([]);
+
+	// The endpoint's 302 through the real browser, byte-exact (the same
+	// Location test E pins out-of-band, now on the media path).
+	const redirect = freeMedia.find((entry) => entry.status === 302);
+	expect(redirect).toBeDefined();
+	const location = redirect?.location ?? "";
+	expect(location).toBe(`${PUBLIC_AUDIO_BASE}/${free?.r2Key}`);
+
+	// And the target must be an origin the page's media-src permits — CSP
+	// re-evaluates every redirect URL (that is exactly how staging went
+	// wrong): same-origin ('self', the local placeholder) or the public
+	// bucket's https://*.r2.dev. Any other host fails HERE, before it can
+	// ship another silent free chapter.
+	expect(location.startsWith(`${BASE_URL}/`) || /^https:\/\/[^/]+\.r2\.dev\//.test(location)).toBe(
+		true,
+	);
+
+	// Chromium followed the redirect on the media fetch: the target answered.
+	const target = freeMedia.find((entry) => entry.url === location);
+	expect(target).toBeDefined();
+
+	if (target !== undefined && target.status === 200 && target.contentType?.startsWith("audio/")) {
+		// The public bucket actually served the redirect (staging/production,
+		// or a local .dev.vars with the real bucket URL): the permitted-origin
+		// pin above already forces a cross-origin target to be https://*.r2.dev,
+		// exactly what next.config.ts allows. Now prove the redirect PLAYS:
+		// currentTime may only advance if the browser fetched and decoded the
+		// media THROUGH the 302 under the CSP in force.
+		const currentTime = (): Promise<number> =>
+			audio.evaluate((element) => (element as HTMLAudioElement).currentTime);
+		await expect
+			.poll(
+				async () => {
+					const first = await currentTime();
+					await page.waitForTimeout(200); // two samples > 100 ms apart
+					const second = await currentTime();
+					return second > first && second > 0 ? "progressing" : "waiting";
+				},
+				{ timeout: 20_000, intervals: [250] },
+			)
+			.toBe("progressing");
+
+		// The element agrees: actively playing, with metadata decoded (duration
+		// is NaN until the header parses — the assertion fails loudly then).
+		const elementState = await audio.evaluate((element) => {
+			const media = element as HTMLAudioElement;
+			return { paused: media.paused, duration: media.duration };
+		});
+		expect(elementState.paused).toBe(false);
+		expect(elementState.duration).toBeGreaterThan(0);
+		expect(playRejection).toBe("");
+	} else {
+		// The local emulation placeholder (documented in .dev.vars): the 302
+		// points back at this same origin, where no route serves <r2Key>, so
+		// the redirect is followed but cannot play. Pin the whole observable
+		// chain anyway — the browser followed the 302 to the target and
+		// Chromium reported the fetch outcome (404) instead of any CSP
+		// refusal, and play() surfaced the failure rather than a silent
+		// element: precisely the parts of this flow staging got wrong.
+		expect(target?.status).toBe(404); // no route serves <r2Key> on the placeholder
+		await expect.poll(() => playRejection, { timeout: 10_000, intervals: [250] }).not.toBe(""); // play() rejects — no silent ghost playback
+	}
+
+	await context.close();
+});
+
+// ---------------------------------------------------------------------------
+// Test C: same session, no subscription → 403
 // ---------------------------------------------------------------------------
 
 test("a signed-in user without a subscription gets 403", async ({ playwright }) => {
@@ -550,7 +718,7 @@ test("a signed-in user without a subscription gets 403", async ({ playwright }) 
 });
 
 // ---------------------------------------------------------------------------
-// Test C: signed out → 401
+// Test D: signed out → 401
 // ---------------------------------------------------------------------------
 
 test("a signed-out request gets 401", async ({ request }) => {
@@ -564,7 +732,7 @@ test("a signed-out request gets 401", async ({ request }) => {
 });
 
 // ---------------------------------------------------------------------------
-// Test D: free asset redirects BEFORE auth (302, not followed)
+// Test E: free asset redirects BEFORE auth (302, not followed)
 // ---------------------------------------------------------------------------
 
 test("a free chapter redirects to the public URL before auth", async ({ request }) => {
