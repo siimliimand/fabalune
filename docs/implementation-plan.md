@@ -127,8 +127,8 @@ Rule: nothing under `src/` may import from `pipeline/`. The pipeline may import 
 | Environment    | URL                                                                        | Data                      | Payments | Indexing                        |
 | -------------- | -------------------------------------------------------------------------- | ------------------------- | -------- | ------------------------------- |
 | **local**      | `localhost:3000` (`next dev`) and `pnpm preview` (workerd)                 | Local D1 and R2 emulation | Sandbox  | —                               |
-| **staging**    | `fabaluna-web-staging.<account>.workers.dev`, later `staging.fabaluna.com` | Own D1 and R2             | Sandbox  | Blocked                         |
-| **production** | `fabaluna.com`                                                             | Own D1 and R2             | Live     | Blocked until `launch-free-mvp` |
+| **staging**    | `staging.fabaluna.com` (live since 2026-11-27; `fabaluna-web-staging.siim-531.workers.dev` kept for the webhook/callback URLs) | Own D1 and R2             | Sandbox  | Blocked                         |
+| **production** | `fabaluna.com` (live since 2026-11-27; `www` serves the same Worker)       | Own D1 and R2             | Live     | Blocked until `launch-free-mvp` |
 
 Staging and production share nothing: separate databases, buckets and secrets, selected with `--env`.
 

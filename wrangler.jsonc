@@ -102,6 +102,23 @@
 	"env": {
 		"staging": {
 			"name": "fabaluna-web-staging",
+			// Custom domain (plan §5: "later staging.fabaluna.com"), attached on
+			// deploy — wrangler creates the DNS record in the fabaluna.com zone
+			// automatically. Deploying with these routes requires an API token
+			// with Zone → DNS → Edit on the fabaluna.com zone (local .env token
+			// and the GitHub repository secret both need it).
+			"routes": [
+				{
+					"pattern": "staging.fabaluna.com",
+					"custom_domain": true
+				}
+			],
+			// Keep the workers.dev host alongside the custom domain: the Paddle
+			// sandbox webhook destination and the registered Google callback URI
+			// point at it (owner-runbook Phase 1/4), and the spike evidence URLs
+			// are workers.dev. Turning it off belongs to launch cleanup, when
+			// the webhook/callback URLs move to fabaluna.com hosts.
+			"workers_dev": true,
 			// database_id placeholders replaced with real ids after task 3.1
 			// (`wrangler d1 create fabaluna-db-staging --jurisdiction=eu`).
 			"d1_databases": [
@@ -151,6 +168,27 @@
 		},
 		"production": {
 			"name": "fabaluna-web",
+			// Custom domains (plan §5: production is fabaluna.com), attached on
+			// deploy — wrangler creates the DNS records in the fabaluna.com zone
+			// automatically. www serves the same Worker so the hostname never
+			// errors; a www → apex 301 redirect can be added at/next to
+			// launch-free-mvp. Deploying with these routes requires an API token
+			// with Zone → DNS → Edit on the fabaluna.com zone (local .env token
+			// and the GitHub repository secret both need it).
+			"routes": [
+				{
+					"pattern": "fabaluna.com",
+					"custom_domain": true
+				},
+				{
+					"pattern": "www.fabaluna.com",
+					"custom_domain": true
+				}
+			],
+			// Same reasoning as staging: the production workers.dev host carries
+			// the Paddle webhook destination used by runbook checks (docs §8.2
+			// evidence, owner-runbook §10). It stays on until launch cleanup.
+			"workers_dev": true,
 			// Defined here even though production is first deployed in task 11.2
 			// (design decision 7). database_id placeholders replaced in task 11.2.
 			"d1_databases": [

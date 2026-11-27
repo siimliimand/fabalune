@@ -160,3 +160,29 @@ Against the staging URL — iPhone **Safari**, Android **Chrome**, per device:
 8. Background the browser / switch apps → playback continues.
 
 Report anything odd; I fold the results into the spike report, then we archive the change — that is gate **G0**.
+
+---
+
+## Addendum — fabaluna.com attached (2026-11-27)
+
+The zone `fabaluna.com` is active on the Cloudflare account and the Workers serve it. Routes live in `wrangler.jsonc` (`routes` + `custom_domain`), so every deploy keeps them attached:
+
+| Host                     | Environment            | Notes                                                                                                       |
+| ------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `fabaluna.com`           | production             | Canonical host                                                                                              |
+| `www.fabaluna.com`       | production             | Same Worker; a www → apex 301 is deferred to launch (site is `noindex` until `launch-free-mvp`)             |
+| `staging.fabaluna.com`   | staging                |                                                                                                             |
+| `*.siim-531.workers.dev` | both                   | Kept (`workers_dev: true`): the Paddle sandbox webhook destination and the registered Google callback URI still point here |
+
+Changed alongside:
+
+- `BETTER_AUTH_URL` secrets: staging → `https://staging.fabaluna.com`, production → `https://fabaluna.com`. Magic links and better-auth origin checks now target the custom domains; **sign-in POSTs from the workers.dev hosts are origin-rejected (expected)** — sign in on the custom-domain hosts from now on.
+- Zone settings: **Always Use HTTPS → on** (http 301s to https), **Min TLS → 1.2**. The app already sends `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+
+**Owner follow-ups:**
+
+1. **Extend the CI token before the next push to `main`** — the deploy workflows' `CLOUDFLARE_API_TOKEN` (Phase 1.2: Workers + D1 + R2) cannot attach custom domains, and `wrangler.jsonc` now carries `routes`. My Profile → API Tokens → edit it and add **Zone → DNS → Edit** scoped to zone `fabaluna.com` (recreating the token works too — then update the repo secret). Local deploys use the `.env` token, which already has it.
+2. **Google OAuth client** (Phase 1.4): add authorized redirect URIs `https://staging.fabaluna.com/api/auth/callback/google` and `https://fabaluna.com/api/auth/callback/google` (keep the existing localhost and workers.dev ones). Until they are added, **Google sign-in is unavailable everywhere** (the authorize request now carries the custom-domain `redirect_uri`, and workers.dev origins are rejected); magic-link sign-in works on both custom-domain hosts already.
+3. Quick re-check (device checklist steps 1–4 above) against `https://staging.fabaluna.com`.
+
+Deferred to launch cleanup (not now): retire the workers.dev hosts (update the Paddle webhook destination + Google URIs first), www → apex 301 redirect, `audio.fabaluna.com` custom domain on the public R2 bucket (comes with real free audio), Resend domain verification for a branded `EMAIL_FROM`.
