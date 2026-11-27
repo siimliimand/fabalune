@@ -292,7 +292,7 @@ export async function runVoice(
 			const chunkHash = inputHash(
 				chunk.map((entry) => `${entry.index}:${entry.speaker}:${entry.text}`).join("|"),
 				"dialogue",
-				io.config.ELEVENLABS_MODEL,
+				io.config.ELEVENLABS_DIALOGUE_MODEL,
 			);
 			const mustRedo = options.redo === "all";
 			if (!mustRedo && item?.status === "done" && item.inputHash === chunkHash) {
@@ -309,7 +309,7 @@ export async function runVoice(
 					() =>
 						provider.dialogueChunk({
 							inputs,
-							modelId: io.config.ELEVENLABS_MODEL || undefined,
+							modelId: io.config.ELEVENLABS_DIALOGUE_MODEL || undefined,
 							previousRequestIds: [...previous].slice(-DIALOGUE_MAX_PREVIOUS_REQUEST_IDS),
 							pronunciationDictionaryLocators: dictionaries,
 						}),

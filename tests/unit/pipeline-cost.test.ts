@@ -35,8 +35,8 @@ describe("estimateBatch", () => {
 
 	it("prices a TTS request through the rate table", () => {
 		const priced = priceRequest("elevenlabs:tts", "chapter 1 line 3", 1000);
-		// 1000 chars × $0.00018 = $0.18 = 180,000 micro-dollars.
-		expect(priced.costMicros).toBe(180_000);
+		// 1000 chars × $0.00008 (the verified ElevenLabs list rate) = $0.08 = 80,000 micro-dollars.
+		expect(priced.costMicros).toBe(80_000);
 	});
 
 	it("fails loudly on an unregistered rate key", () => {

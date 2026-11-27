@@ -18,22 +18,25 @@ export type Rate = {
 };
 
 /**
- * The rate table. Values are reasonable defaults as of 2026-11; the owner
- * corrects them to the subscribed tier's prices in one place — here.
+ * The rate table. Values are the VERIFIED ElevenLabs list prices (API line,
+ * 2026-11-27 — see docs/owner-runbook.md, "Picking the ElevenLabs plan"):
+ * TTS/Dialogue $0.08 per 1,000 chars for v2/v3/v4; Scribe $0.20 per audio-
+ * hour (per-second metering); the LLM defaults track OpenAI gpt-4.1 via
+ * OpenRouter. The owner reconciles against the provider dashboards and
+ * updates the rates here in one place.
  */
 export const RATES: Readonly<Record<string, Rate>> = {
-	// ElevenLabs TTS, per character of text sent. Creators ~$0.22/1k chars;
-	// the Pro tier's per-character rate is lower — tune to the subscription.
-	"elevenlabs:tts": { unit: "character", usdPerUnit: 0.00018 },
+	// ElevenLabs TTS, per character of text sent ($0.08/1k chars, v2/v3/v4).
+	"elevenlabs:tts": { unit: "character", usdPerUnit: 0.00008 },
 	// ElevenLabs Text to Dialogue, per character (billed like TTS).
-	"elevenlabs:dialogue": { unit: "character", usdPerUnit: 0.00018 },
+	"elevenlabs:dialogue": { unit: "character", usdPerUnit: 0.00008 },
 	// ElevenLabs Scribe speech-to-text, per second of transcribed audio
-	// (~$0.04/minute on the documented per-minute pricing).
-	"elevenlabs:scribe": { unit: "second", usdPerUnit: 0.0007 },
+	// ($0.20 per audio-hour, per-second metering).
+	"elevenlabs:scribe": { unit: "second", usdPerUnit: 0.0000556 },
 	// The OpenAI-compatible chat client: input vs output token rates
-	// (defaults roughly track a mid-tier frontier model; LLM_MODEL decides).
-	"llm:input": { unit: "token", usdPerUnit: 0.0000025 },
-	"llm:output": { unit: "token", usdPerUnit: 0.00001 },
+	// (OpenAI gpt-4.1 via OpenRouter: $2/M input, $8/M output).
+	"llm:input": { unit: "token", usdPerUnit: 0.000002 },
+	"llm:output": { unit: "token", usdPerUnit: 0.000008 },
 };
 
 /**
