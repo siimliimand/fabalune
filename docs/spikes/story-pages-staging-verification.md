@@ -60,9 +60,18 @@ stays in the runbook if ever needed.
   playback + lock-screen controls + real backgrounding on the physical
   iPhone Safari and Android Chrome against `https://staging.fabaluna.com`.
 
-## Production (task 6.3)
+## Production (task 6.3) — deployed 2026-11-27, run 45996912828
 
-Pending the manual `deploy-production` workflow (owner-approved). Expected
-with an empty catalog: chooser 200, `/en` renders the "Stories are being
-prepared" empty state, story addresses 404, health ok, isolation unchanged
-(0 subscription/webhook/content rows), noindex posture unchanged.
+Manual `Deploy production` workflow green (e2e suite ran first), then verified
+on `https://fabaluna.com`:
+
+- health ok, new build id `IFYRqj1…`, db reachable
+- chooser 200; `/en` renders the empty state ("Stories are being prepared");
+  catalog 200 with "No stories yet"; story/episode/collection/beta addresses
+  all 404 (no content by design — production carries no seed)
+- `/en/about` 200; wrong section word 404
+- noindex posture unchanged: `X-Robots-Tag: noindex, nofollow` + disallow-all
+  robots.txt (ALLOW_INDEXING still unset — fail-safe held)
+- isolation unchanged: 0 subscriptions, 0 webhook_events, 0 stories,
+  0 story_i18n, 0 collections. (The webhook-path isolation drill was not
+  repeated: this deploy touches page code only — runbook Phase 4 rule.)

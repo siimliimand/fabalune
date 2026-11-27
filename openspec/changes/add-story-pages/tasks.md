@@ -36,5 +36,5 @@
 
 - [x] 6.1 Push and let CI deploy staging; re-seed staging; verify pages, the on-demand revalidation cycle and free + paid playback on staging
 - [x] 6.2 Run the device checklist on iPhone Safari and Android Chrome (playback pages changed): tale playback, book overview, episode page, locked panel, seeking; record results in `docs/spikes/`
-- [ ] 6.3 Run the manual production deploy workflow; verify health, noindex posture and isolation unchanged (no subscription rows), and that production pages respond sanely with an empty catalog (chooser, home, 404s)
-- [ ] 6.4 `openspec validate --strict` passes and all tasks are checked off
+- [x] 6.3 Run the manual production deploy workflow; verify health, noindex posture and isolation unchanged (no subscription rows), and that production pages respond sanely with an empty catalog (chooser, home, 404s)
+- [x] 6.4 `openspec validate --strict` passes and all tasks are checked off
