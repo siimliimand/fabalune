@@ -28,6 +28,6 @@
 ## 5. Deploy and verify
 
 - [x] 5.1 Push and let CI deploy staging (migration 0003 applied by the deploy script); sweep `https://staging.fabaluna.com`: sitemap contents, canonical/OG/JSON-LD in served HTML, og-default.png resolves, robots posture, seeded pages sane
-- [ ] 5.2 Run the manual production deploy workflow (migration applied); verify health, noindex posture, isolation, and the empty-catalog sitemap (static pages only); record evidence in `docs/spikes/`
-- [ ] 5.3 Record that Search Console/Bing submission and the indexing build stay with `launch-free-mvp` (C13), including the robots/sitemap handoff
-- [ ] 5.4 `openspec validate --strict` passes and all tasks are checked off
+- [x] 5.2 Run the manual production deploy workflow (migration applied); verify health, noindex posture, isolation, and the empty-catalog sitemap (static pages only); record evidence in `docs/spikes/`
+- [x] 5.3 Record that Search Console/Bing submission and the indexing build stay with `launch-free-mvp` (C13), including the robots/sitemap handoff
+- [x] 5.4 `openspec validate --strict` passes and all tasks are checked off
