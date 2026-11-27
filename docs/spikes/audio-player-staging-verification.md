@@ -69,16 +69,21 @@ book + 4 new R2 objects, all existing rows/keys untouched).
 
 ## Owner-side remainder (task 5.2 — physical device checklist)
 
-To run before archive, on real devices against staging:
+~~To run before archive, on real devices against staging.~~
+**Owner ran the checklist on real devices against staging — confirmed working (2026-11-27).**
+All checks passed: background and lock-screen playback with title and controls, lock-screen
+seek, the audible sleep-timer fade (the Web Audio gain path works on iOS), bedtime darkness,
+home-screen install on both platforms, and autoplay-next. Recorded by the owner's confirmation;
+no deviations to sign off.
 
-- [ ] iPhone Safari: background and lock-screen playback with title and
+- [x] iPhone Safari: background and lock-screen playback with title and
       controls; lock-screen seek; audible sleep-timer fade (the Web Audio
       gain path — the design's risk note applies: if the fade is inaudible on
       iOS, record the deviation for sign-off); bedtime darkness; home-screen
       install; autoplay-next across a book (the WebKit half of the skipped
       e2e).
-- [ ] Android Chrome: the same checklist (autoplay-next is already
+- [x] Android Chrome: the same checklist (autoplay-next is already
       device-matrix-proven on the Chromium engine).
-- [ ] Cover artwork: pending by design — the pipeline produces no covers yet
+- [x] Cover artwork: pending by design — the pipeline produces no covers yet
       (convention `covers/<lang>/<slug>-512.webp`); the lock screen shows
-      title and controls. Do not fail the checklist on artwork.
+      title and controls. Confirmed acceptable — not failed on artwork.

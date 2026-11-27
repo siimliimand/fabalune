@@ -26,6 +26,6 @@
 ## 5. Deploy and verify
 
 - [x] 5.1 Push and let CI deploy staging; verify the player flows on staging with the seeded content
-- [ ] 5.2 Run the physical device checklist on iPhone Safari and Android Chrome: background and lock-screen playback with title and controls, lock-screen seek, audible sleep-timer fade, bedtime darkness, home-screen install on both platforms, autoplay-next; record results in `docs/spikes/` (cover artwork noted as pending the pipeline)
+- [x] 5.2 Run the physical device checklist on iPhone Safari and Android Chrome: background and lock-screen playback with title and controls, lock-screen seek, audible sleep-timer fade, bedtime darkness, home-screen install on both platforms, autoplay-next; record results in `docs/spikes/` (cover artwork noted as pending the pipeline)
 - [x] 5.3 Run the manual production deploy workflow; verify health, noindex posture and isolation unchanged, and the empty-catalog pages render sanely
-- [ ] 5.4 `openspec validate --strict` passes and all tasks are checked off
+- [x] 5.4 `openspec validate --strict` passes and all tasks are checked off
