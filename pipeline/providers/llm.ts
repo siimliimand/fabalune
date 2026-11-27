@@ -55,6 +55,12 @@ const jsonFence = /^```(?:json)?\s*([\s\S]*?)\s*```$/;
  * One chat completion returning structured JSON. `schema` validates the
  * parsed object — a model that returns prose or a wrong shape throws here,
  * at the seam. Code fences are tolerated (models add them unprompted).
+ *
+ * Hardening (verified via OpenRouter 2026-11-27): OpenAI-class providers
+ * reject `response_format: json_object` unless the word "json" appears in
+ * the messages — some routes enforce it strictly even when the prompt
+ * clearly asks for JSON. The seam therefore always appends an explicit
+ * json instruction, so no prompt wording can trip it.
  */
 export async function chatJson<T>(
 	config: LlmConfig,
@@ -66,6 +72,17 @@ export async function chatJson<T>(
 		temperature?: number;
 	},
 ): Promise<{ data: T; usage: LlmUsage }> {
+	const jsonMode = params.jsonMode !== false;
+	const last = params.messages[params.messages.length - 1];
+	const messages = jsonMode
+		? [
+				...params.messages.slice(0, -1),
+				{
+					role: last?.role ?? "user",
+					content: `${last?.content ?? ""}\n\nRespond with valid json only.`,
+				},
+			]
+		: params.messages;
 	const response = await fetch(`${config.baseUrl.replace(/\/$/, "")}/chat/completions`, {
 		method: "POST",
 		headers: {
@@ -74,9 +91,9 @@ export async function chatJson<T>(
 		},
 		body: JSON.stringify({
 			model: config.model,
-			messages: params.messages,
+			messages,
 			temperature: params.temperature,
-			...(params.jsonMode === false ? {} : { response_format: { type: "json_object" } }),
+			...(jsonMode ? { response_format: { type: "json_object" } } : {}),
 		}),
 	});
 	const body: unknown = await response.json().catch(() => null);
