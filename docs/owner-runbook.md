@@ -120,7 +120,33 @@ Runs automatically, in dependency order, with the tasks they discharge:
 
 Same flow with production names; you approve the manual `deploy-production` workflow (it runs the Playwright suite first). Sandbox-signed deliveries being rejected by production becomes the isolation evidence for 11.4.
 
+### Isolation drill — staging-secret webhook vs production (repeat after any deploy that touches the webhook path)
+
+The two environments carry **different** `PADDLE_WEBHOOK_SECRET` values; production must refuse anything signed with the staging one. Ready-to-paste drill (the secret is only ever in your shell, never on disk):
+
+```bash
+read -s STAGING_SECRET   # paste the staging value (Paddle Sandbox → Notifications → destination signing secret)
+BODY='{"event_type":"subscription.created","event_id":"drill-prod-isolation","occurred_at":"2026-11-27T10:00:00Z","data":{}}'
+TS=$(date +%s)
+SIG=$(node -e '
+	const c = require("crypto"), [ts, body, secret] = process.argv.slice(2);
+	console.log(ts + ";h=paddle_sig;content=" + c.createHmac("sha256", secret).update(ts + ":" + body).digest("base64"));
+' "$TS" "$BODY" "$STAGING_SECRET")
+curl -s -w "\nHTTP %{http_code}\n" -X POST https://fabaluna-web.siim-531.workers.dev/api/webhooks/paddle \
+	-H "Paddle-Signature: $SIG" -H "Content-Type: application/json" -d "$BODY"
+# expected: {"error":"invalid signature"} + HTTP 401
+```
+
+Then confirm production recorded nothing (`webhook_events` stays 0):
+
+```bash
+pnpm exec wrangler d1 execute fabaluna-db --env production --remote -y --json \
+	--command "SELECT COUNT(*) AS webhook_events FROM webhook_events;"
+```
+
 ## Phase 5 — Device checklists (12.1–12.2, ~15 min, needs iPhone + Android)
+
+**Automated part first (~3 min, no phone needed):** `pnpm test:e2e:devices` drives the same e2e suites through an iPhone profile (WebKit — Safari's engine) and a Pixel profile (Android Chromium) against the local preview server: magic-link sign-in, free playback through the CSP redirect, entitled paid playback **with seek** (WebKit even shows the §6.5 iPhone shape — bare `200` first, `206` on seek), and the 401/403 gates. What still needs the real phones: steps 7–8 below — locked-screen playback, lock-screen controls, real app backgrounding.
 
 Against the staging URL — iPhone **Safari**, Android **Chrome**, per device:
 

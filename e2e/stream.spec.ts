@@ -49,8 +49,9 @@
  * are polled, not asserted cold.
  *
  * Autoplay: Chromium refuses play() without a user gesture, so this file's
- * browser is launched with --autoplay-policy=no-user-gesture-required
- * (scoped to this spec via test.use; the other suites keep stock Chromium).
+ * Chromium launches with --autoplay-policy=no-user-gesture-required (scoped
+ * to this spec via test.use, Chromium only — the other suites and engines
+ * keep stock launches).
  *
  * Contract under test (src/lib/stream.ts, decision 11): 302 free BEFORE
  * auth → 401 signed-out → 403 not entitled → 200 no Range / 206 with Range,
@@ -242,9 +243,18 @@ function contentRangeStart(value: string | null): number {
 }
 
 // Chromium blocks media play() without a user gesture; this suite drives the
-// element programmatically, so its browser launches with the policy relaxed.
-// Scoped to this file — the other suites keep stock Chromium.
-test.use({ launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] } });
+// element programmatically, so Chromium launches with the policy relaxed.
+// Scoped to this file — the other suites keep stock Chromium — and to
+// Chromium only: WebKit's MiniBrowser rejects Chromium flags outright (the
+// launch itself crashes), and WebKit plays gesture-initiated media without
+// any flag (the suite clicks the play button).
+test.use({
+	launchOptions: async ({ browserName }, use) => {
+		await use(
+			browserName === "chromium" ? { args: ["--autoplay-policy=no-user-gesture-required"] } : {},
+		);
+	},
+});
 
 test.describe.configure({ mode: "serial" });
 
@@ -507,18 +517,25 @@ test("an entitled user plays and seeks the paid chapter", async ({ browser, play
 
 	// Every paid-asset exchange must be a streaming response carrying the
 	// "always" headers, and at least one post-seek exchange must be a real 206
-	// range. Reality note for the report: Chromium's FIRST media request
-	// already carries `Range: bytes=0-`, so even the initial fetch is answered
-	// 206 — the contract's bare 200 lives at the probe above (an API request
-	// with no Range header).
-	expect(media.length).toBeGreaterThanOrEqual(2);
-	for (const entry of media) {
+	// range. Reality notes for the report:
+	//   - Chromium's FIRST media request already carries `Range: bytes=0-`, so
+	//     even the initial fetch is answered 206 — the contract's bare 200
+	//     lives at the probe above (an API request with no Range header).
+	//   - WebKit (Safari's engine) does the §6.5 iPhone shape instead: its
+	//     first real load carries NO Range header and is answered a bare 200,
+	//     then 206s on seek. It also aborts an initial probe request, which
+	//     the page reports as a status-0 response with no headers — transport
+	//     noise, not an HTTP exchange with the Worker, so the assertions
+	//     below apply to real (status > 0) responses only.
+	const served = media.filter((entry) => entry.status > 0);
+	expect(served.length).toBeGreaterThanOrEqual(2);
+	for (const entry of served) {
 		expect([200, 206]).toContain(entry.status);
 		expect(entry.acceptRanges).toBe("bytes");
 		expect(entry.cacheControl).toContain("private");
 	}
 	expect(
-		media.some((entry) => entry.status === 206 && contentRangeStart(entry.contentRange) > 0),
+		served.some((entry) => entry.status === 206 && contentRangeStart(entry.contentRange) > 0),
 	).toBe(true);
 
 	await context.close();
@@ -616,9 +633,19 @@ test("a free chapter plays through the CSP redirect to the public bucket", async
 	expect(consoleViolations).toEqual([]);
 
 	// The endpoint's 302 through the real browser, byte-exact (the same
-	// Location test E pins out-of-band, now on the media path).
-	const redirect = freeMedia.find((entry) => entry.status === 302);
-	expect(redirect).toBeDefined();
+	// Location test E pins out-of-band, now on the media path). Polled, not
+	// asserted cold: WebKit can settle the guard above via play()'s rejection
+	// a beat before the 302 response event is journaled.
+	let redirect: FreeMediaResponse | undefined;
+	await expect
+		.poll(
+			() => {
+				redirect = freeMedia.find((entry) => entry.status === 302);
+				return redirect !== undefined ? "seen" : "waiting";
+			},
+			{ timeout: 10_000, intervals: [250] },
+		)
+		.toBe("seen");
 	const location = redirect?.location ?? "";
 	expect(location).toBe(`${PUBLIC_AUDIO_BASE}/${free?.r2Key}`);
 
@@ -631,9 +658,14 @@ test("a free chapter plays through the CSP redirect to the public bucket", async
 		true,
 	);
 
-	// Chromium followed the redirect on the media fetch: the target answered.
-	const target = freeMedia.find((entry) => entry.url === location);
-	expect(target).toBeDefined();
+	// The media fetch followed the redirect: the target answered — journaled
+	// by Chromium. WebKit's media engine aborts a failing target load WITHOUT
+	// surfacing a page response event, so there the absence of a target entry
+	// alone proves nothing; any CSP refusal would already have failed the
+	// violations guard above, and play()'s rejection is the fetch outcome.
+	// The branches below handle both shapes (target.status > 0 filters
+	// WebKit's aborted status-0 probe entries).
+	const target = freeMedia.find((entry) => entry.url === location && entry.status > 0);
 
 	if (target !== undefined && target.status === 200 && target.contentType?.startsWith("audio/")) {
 		// The public bucket actually served the redirect (staging/production,
@@ -669,11 +701,15 @@ test("a free chapter plays through the CSP redirect to the public bucket", async
 		// The local emulation placeholder (documented in .dev.vars): the 302
 		// points back at this same origin, where no route serves <r2Key>, so
 		// the redirect is followed but cannot play. Pin the whole observable
-		// chain anyway — the browser followed the 302 to the target and
-		// Chromium reported the fetch outcome (404) instead of any CSP
-		// refusal, and play() surfaced the failure rather than a silent
-		// element: precisely the parts of this flow staging got wrong.
-		expect(target?.status).toBe(404); // no route serves <r2Key> on the placeholder
+		// chain anyway — the browser followed the 302 to the target and the
+		// browser reported the fetch outcome (Chromium: the journaled 404;
+		// WebKit: play()'s rejection, its engine surfaces no response event
+		// for the aborted load) instead of any CSP refusal, and play()
+		// surfaced the failure rather than a silent element: precisely the
+		// parts of this flow staging got wrong.
+		if (target !== undefined) {
+			expect(target.status).toBe(404); // no route serves <r2Key> on the placeholder
+		}
 		await expect.poll(() => playRejection, { timeout: 10_000, intervals: [250] }).not.toBe(""); // play() rejects — no silent ghost playback
 	}
 

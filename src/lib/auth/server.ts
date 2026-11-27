@@ -62,6 +62,17 @@ export function getAuth(env: CloudflareEnv) {
 		// Drizzle adapter over the real per-request database. The `{}` stub in
 		// src/lib/auth/config.ts is CLI-only and never used at runtime.
 		database: drizzleAdapter(db, { provider: "sqlite" }),
+		advanced: {
+			// Secure cookies everywhere EXCEPT local dev/preview. Without this,
+			// better-auth falls back to `isProduction` (cookies/index.mjs line 23)
+			// — and the OpenNext preview build runs NODE_ENV=production, so even
+			// local http://localhost got `__Secure-…; Secure` cookies. Chrome
+			// exempts localhost from the Secure rules; WebKit (Safari's engine)
+			// does not and silently drops the cookie — local sign-in never stuck
+			// in WebKit. staging/production (https, NEXTJS_ENV unset) stay
+			// `__Secure-…; Secure` exactly as before.
+			useSecureCookies: env.NEXTJS_ENV !== "development",
+		},
 		// Fixed origin when the deployment provides one; undefined otherwise.
 		// Verified in better-auth 1.7.28 (dist/utils/url.mjs `getBaseURL`):
 		// without a configured URL better-auth checks process.env

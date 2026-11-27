@@ -18,6 +18,7 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:e2e": "playwright test",
+		"test:e2e:devices": "playwright test --config playwright.devices.config.ts",
 		"check:edge-runtime": "tsx scripts/check-edge-runtime.ts",
 		"check:bundle-size": "tsx scripts/check-bundle-size.ts",
 		"check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:edge-runtime && pnpm check:bundle-size"
