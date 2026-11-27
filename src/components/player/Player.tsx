@@ -30,9 +30,16 @@ import {
  * The bedtime player (add-audio-player tasks 2.1–2.3, design decisions
  * 1–5). Replaces `src/components/story/Player.tsx`'s native element:
  *
- * - a real `<audio preload="none">` stays in the document (Media Session and
- *   background playback drive off it; "text first" is preserved — no bytes
- *   flow until play) with CUSTOM controls replacing the browser chrome;
+ * - a real `<audio preload="none" crossOrigin="anonymous">` stays in the
+ *   document (Media Session and background playback drive off it; "text
+ *   first" is preserved — no bytes flow until play) with CUSTOM controls
+ *   replacing the browser chrome. `crossOrigin="anonymous"` is load-bearing:
+ *   the free-chapter stream redirects to the cross-origin public bucket, and
+ *   media fetched without a CORS approval outputs SILENCE through the Web
+ *   Audio graph below (spec-mandated) — the element plays, time advances,
+ *   nothing is audible. It needs the public buckets' CORS policy (runbook
+ *   §audio-cors) to allow the site origins; without it the load would fail
+ *   outright instead of playing silent;
  * - Media Session metadata and play/pause/seek handlers (decision 5) so the
  *   lock screen shows title, artwork and working controls;
  * - the sleep timer (off / 10 / 15 / 20 / 30 min / end of this episode)
@@ -502,8 +509,15 @@ export function Player({
 
 	return (
 		<section aria-label={label} className="my-3">
+			{/* crossOrigin="anonymous": without a CORS-approved fetch the Web Audio gain graph (created on first play) MUST output silence for cross-origin media — see the component docblock. */}
 			{/* biome-ignore lint/a11y/useMediaCaption: narration audio has no caption track yet — the editorial-format change owns transcripts/captions; the AI-narration note stays visible below. */}
-			<audio preload="none" src={`/api/stream/${assetId}`} ref={audioRef} className="hidden">
+			<audio
+				preload="none"
+				crossOrigin="anonymous"
+				src={`/api/stream/${assetId}`}
+				ref={audioRef}
+				className="hidden"
+			>
 				{strings.fallback}
 			</audio>
 			<div className="flex flex-wrap items-center gap-x-3 gap-y-2">

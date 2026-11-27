@@ -120,6 +120,16 @@ test.beforeEach(async ({ page }) => {
 // Custom controls, resume, sleep timer
 // ---------------------------------------------------------------------------
 
+test("the audio element fetches media in CORS mode", async ({ page }) => {
+	await page.goto(TALE_PATH);
+	// Without crossOrigin="anonymous" the Web Audio gain graph outputs
+	// spec-mandated SILENCE for cross-origin media: on staging/production the
+	// free stream redirects to the public bucket origin, so playback looked
+	// alive (element playing, time advancing) but nothing was audible. Found
+	// on the first real title (2026-11-27); the attribute is load-bearing.
+	await expect(page.locator("audio")).toHaveAttribute("crossorigin", "anonymous");
+});
+
 test("playback runs through the custom controls", async ({ page }) => {
 	await page.goto(TALE_PATH);
 	await pressPlay(page);

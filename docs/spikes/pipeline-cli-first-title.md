@@ -117,3 +117,22 @@ the owner runbook.
 
 Run date: 2026-11-27 · Commits `6a9c513`…`eea98ad` · Pipeline state: staging
 private bucket `pipeline/the-three-little-pigs/en/manifest.json`
+
+## Postscript — the published audio was SILENT through the player (fixed 2026-11-27)
+
+The "Live verification" above was HTTP-level only (302 → 200 audio/mpeg →
+range 206): it proved the bytes were served, not that anyone could hear them.
+Played through the site, chapter 1 was silent — the master itself was healthy
+(mean −17.2 dB measured on the served file), but the player routes the
+`<audio>` element through a Web Audio gain node and the stream redirects to
+the cross-origin r2.dev bucket, which sent no CORS headers. Non-CORS-approved
+cross-origin media outputs **spec-mandated silence** through a media source
+node. The local e2e never caught it: its fixture is served same-origin, the
+one configuration where the graph passes audio. Owner-confirmed 2026-11-27:
+same bytes audible on the same-origin local preview, silent on staging.
+
+Fix (same day): `crossOrigin="anonymous"` on the player's `<audio>` element +
+a CORS policy on both public buckets (origins, GET/HEAD, `range`) — see
+`docs/owner-runbook.md` §Public-bucket CORS policy and the e2e guard
+`the audio element fetches media in CORS mode`. Any future audibility claim
+must come from a real play through the staging page, not HTTP status codes.

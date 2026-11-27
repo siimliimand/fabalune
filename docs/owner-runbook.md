@@ -303,3 +303,23 @@ pnpm pipeline dictionary my-names.pls --lang en
 - **Cost**: every request's cost is priced from `src/lib/pipeline/pricing.ts` (owner-updatable rates) and captured per item/asset in micro-dollars. A batch whose estimate exceeds `PIPELINE_COST_LIMIT_USD` is refused BEFORE it starts, naming estimate and limit.
 - **The first real title** (The Three Little Pigs, Jacobs 1890 — folk tale, null author) runs end to end on STAGING in both generation modes; the model × mode comparison, cost per finished minute and QA flag rate land in `docs/spikes/pipeline-cli-first-title.md`. Production stays unseeded by design.
 - The CLI is laptop-local by design (ffmpeg + node). C21 moves the same pure logic into Cloudflare Workflows; nothing under `src/` imports `pipeline/`, so the web app never grows.
+
+## Public-bucket CORS policy (`audio-cors`, 2026-11-27)
+
+**Why it exists:** the free-chapter stream redirects to the cross-origin public bucket (`/api/stream/…` → `pub-….r2.dev`), and the player routes the `<audio>` element through a Web Audio gain node (the iOS sleep-timer fade). Per the Web Audio spec, cross-origin media fetched **without a CORS approval outputs silence** through a media source node — the element plays, time advances, nothing is audible. Found on the first real title (2026-11-27): the master was healthy (−16.7 LUFS), the HTTP chain was green, playback was silent. The fix is two halves that belong together:
+
+1. `crossOrigin="anonymous"` on the player's `<audio>` element (`src/components/player/Player.tsx`) — requests the media in CORS mode. Guarded by the e2e test `the audio element fetches media in CORS mode`.
+2. A CORS policy on **both** public buckets answering those requests (`fabaluna-public-staging`, `fabaluna-public`). Set 2026-11-27 with:
+
+```bash
+npx wrangler r2 bucket cors set fabaluna-public-staging --file cors-public.json --force
+npx wrangler r2 bucket cors set fabaluna-public        --file cors-public.json --force
+```
+
+where `cors-public.json` is `{ "rules": [{ "allowed": { "origins": [the site origins], "methods": ["GET", "HEAD"], "headers": ["range"] } }] }`. Allowed origins: `https://staging.fabaluna.com`, `https://fabaluna.com`, `https://www.fabaluna.com`, both `*.siim-531.workers.dev` hosts, `http://localhost:8787`. **If a public bucket is re-created or a new environment appears, re-apply the policy** — without it the CORS-mode media load fails outright (no playback at all), which is the failure mode you want in dev, not in prod. Verify with:
+
+```bash
+curl -sSI -H "Origin: https://staging.fabaluna.com" -H "Range: bytes=0-1023" \
+  "https://<pub-hash>.r2.dev/<lang>/<slug>/ch1-v1.mp3" | grep -i access-control
+# expect: Access-Control-Allow-Origin: https://staging.fabaluna.com
+```
