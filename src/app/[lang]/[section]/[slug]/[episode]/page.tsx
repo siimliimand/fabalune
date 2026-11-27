@@ -2,13 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { BedtimeToggle } from "@/components/player/BedtimeToggle";
+import { Player } from "@/components/player/Player";
 import { AboutBlock } from "@/components/story/AboutBlock";
 import { BetaLabel } from "@/components/story/BetaLabel";
 import { Breadcrumbs } from "@/components/story/Breadcrumbs";
 import { LockedPanel } from "@/components/story/LockedPanel";
 import { Paragraphs } from "@/components/story/Paragraphs";
-import { Player } from "@/components/story/Player";
 import { isLang } from "@/lib/languages";
+import { coverUrl } from "@/lib/player/artwork";
+import { getPublicAudioBaseUrl } from "@/lib/player/artwork-server";
+import { getBedtimeStrings, getPlayerStrings } from "@/lib/player/page-strings";
 import { resolveSection, sectionPath } from "@/lib/sections";
 import { getStoryPage } from "@/lib/stories";
 
@@ -115,7 +119,23 @@ export default async function EpisodePage({
 
 			{isFree ? (
 				audio && (
-					<Player assetId={audio.id} label={`${t("listenEpisode", { number })}: ${i18n.title}`} />
+					<>
+						<Player
+							assetId={audio.id}
+							chapterId={current.chapter.id}
+							title={i18n.title}
+							storyTitle={page.i18n.title}
+							label={`${t("listenEpisode", { number })}: ${i18n.title}`}
+							// Autoplay hands off ONLY to a free next episode with
+							// ready audio; a locked or absent one stops quietly.
+							nextHref={next?.isFree && next.audio ? episodeHref(next.chapter.number) : null}
+							artworkUrl={coverUrl(await getPublicAudioBaseUrl(), lang, slug)}
+							strings={await getPlayerStrings()}
+						/>
+						<div className="mb-4">
+							<BedtimeToggle strings={await getBedtimeStrings()} />
+						</div>
+					</>
 				)
 			) : (
 				<LockedPanel />

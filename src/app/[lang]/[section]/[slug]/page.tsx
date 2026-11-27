@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { BedtimeToggle } from "@/components/player/BedtimeToggle";
+import { Player } from "@/components/player/Player";
 import { AboutBlock } from "@/components/story/AboutBlock";
 import { BetaLabel } from "@/components/story/BetaLabel";
 import { Breadcrumbs } from "@/components/story/Breadcrumbs";
 import { EpisodeListItem } from "@/components/story/EpisodeListItem";
 import { Paragraphs } from "@/components/story/Paragraphs";
-import { Player } from "@/components/story/Player";
 import { StoryCard } from "@/components/story/StoryCard";
 import type { Lang } from "@/lib/languages";
 import { isLang } from "@/lib/languages";
+import { coverUrl } from "@/lib/player/artwork";
+import { getPublicAudioBaseUrl } from "@/lib/player/artwork-server";
+import { getBedtimeStrings, getPlayerStrings } from "@/lib/player/page-strings";
 import { resolveSection, sectionPath } from "@/lib/sections";
 import { getCollectionPage, getStoryPage } from "@/lib/stories";
 
@@ -151,10 +155,22 @@ async function StoryOrBook({
 			) : (
 				<section className="mt-6" aria-label={t("readAloud")}>
 					{page.chapters[0]?.audio ? (
-						<Player
-							assetId={page.chapters[0].audio.id}
-							label={`${t("listen")}: ${page.i18n.title}`}
-						/>
+						<>
+							<Player
+								assetId={page.chapters[0].audio.id}
+								chapterId={page.chapters[0].chapter.id}
+								title={page.i18n.title}
+								storyTitle={page.i18n.title}
+								label={`${t("listen")}: ${page.i18n.title}`}
+								// A tale has no next episode: a natural end stops.
+								nextHref={null}
+								artworkUrl={coverUrl(await getPublicAudioBaseUrl(), lang, slug)}
+								strings={await getPlayerStrings()}
+							/>
+							<div className="mb-4">
+								<BedtimeToggle strings={await getBedtimeStrings()} />
+							</div>
+						</>
 					) : (
 						<p className="mt-4 text-sm text-neutral-500">{t("audioPending")}</p>
 					)}

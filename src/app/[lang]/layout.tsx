@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { isLang } from "@/lib/languages";
+import { BEDTIME_BOOTSTRAP_SCRIPT } from "@/lib/player/bedtime";
 import { sectionPath } from "@/lib/sections";
 
 /**
@@ -40,7 +41,15 @@ export default async function LangLayout({
 	const storiesHref = sectionPath(lang, "stories");
 
 	return (
-		<div className="mx-auto flex min-h-screen max-w-3xl flex-col px-4">
+		<div className="bedtime-scope mx-auto flex min-h-screen max-w-3xl flex-col px-4">
+			{/* Bedtime mode applied before first paint (design decision 7): the
+			    bootstrap reads the device-local preference and sets
+			    [data-bedtime] on <html> synchronously, so a returning bedtime
+			    listener never sees a light flash. Inline scripts are allowed by
+			    the nonce-free CSP of public pages; the nonce CSPs planned for
+			    /account and /admin never apply inside this tree. */}
+			{/* biome-ignore lint/security/noDangerouslySetInnerHtml: the bootstrap is a fixed string built in src/lib/player/bedtime.ts — no user input can reach it — and an INLINE script is the point: it must run before first paint. Allowed by the nonce-free CSP of public pages (design decision 7). */}
+			<script dangerouslySetInnerHTML={{ __html: BEDTIME_BOOTSTRAP_SCRIPT }} />
 			<header className="flex items-baseline justify-between py-4">
 				<Link href={`/${lang}`} className="text-lg font-semibold">
 					{t("siteName")}

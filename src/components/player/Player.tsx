@@ -1,0 +1,559 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	consumeAutoplayFlag,
+	decideEndOfEpisode,
+	isStopAfterSet,
+	requestAutoplay,
+	setStopAfter,
+} from "@/lib/player/autoplay";
+import {
+	clearPosition,
+	loadPosition,
+	type StoredPosition,
+	savePosition,
+	shouldResume,
+} from "@/lib/player/resume";
+import {
+	fadeVolume,
+	rearmSleepDeadline,
+	SLEEP_CHOICE_KEY,
+	SLEEP_DEADLINE_KEY,
+	SLEEP_MINUTES,
+	sleepDeadlineMs,
+	sleepRemainingMs,
+} from "@/lib/player/sleep-timer";
+
+/**
+ * The bedtime player (add-audio-player tasks 2.1–2.3, design decisions
+ * 1–5). Replaces `src/components/story/Player.tsx`'s native element:
+ *
+ * - a real `<audio preload="none">` stays in the document (Media Session and
+ *   background playback drive off it; "text first" is preserved — no bytes
+ *   flow until play) with CUSTOM controls replacing the browser chrome;
+ * - Media Session metadata and play/pause/seek handlers (decision 5) so the
+ *   lock screen shows title, artwork and working controls;
+ * - the sleep timer (off / 10 / 15 / 20 / 30 min / end of this episode)
+ *   armed in sessionStorage (`fab:sleepDeadline`), re-armed with its
+ *   remaining time across the autoplay transition, fading through a Web
+ *   Audio gain in its last ~5 s (iOS ignores `audio.volume` — decision 2);
+ * - resume from the device-local position store (decision 4);
+ * - the autoplay handoff: on natural end the pure decision runs, navigation
+ *   sets `fab:autoplayNext`, the next page's player consumes it on mount and
+ *   starts from zero (decision 1). A locked or absent next episode stops
+ *   quietly; "end of this episode" stops after this one.
+ *
+ * All strings arrive as props from the `player` message namespace — there is
+ * no client-side next-intl provider (the catalog-browser pattern).
+ */
+
+/** Pre-formatted label strings the page passes down. */
+export type PlayerStrings = {
+	play: string;
+	pause: string;
+	seek: string;
+	sleep: string;
+	sleepOff: string;
+	sleepMinutes: string;
+	sleepEndOfEpisode: string;
+	narrationNote: string;
+	fallback: string;
+};
+
+/** "m:ss", or "h:mm:ss" past an hour; "–:––" until the duration is known. */
+function formatTime(totalSeconds: number): string {
+	if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
+		return "–:––";
+	}
+	const seconds = Math.floor(totalSeconds % 60);
+	const minutes = Math.floor(totalSeconds / 60) % 60;
+	const hours = Math.floor(totalSeconds / 3600);
+	const paddedSeconds = String(seconds).padStart(2, "0");
+	if (hours > 0) {
+		return `${hours}:${String(minutes).padStart(2, "0")}:${paddedSeconds}`;
+	}
+	return `${minutes}:${paddedSeconds}`;
+}
+
+export function Player({
+	assetId,
+	chapterId,
+	title,
+	storyTitle,
+	label,
+	nextHref,
+	artworkUrl,
+	strings,
+}: {
+	assetId: string;
+	/** The resume key (one chapter language version row's id). */
+	chapterId: string;
+	/** Episode/tale title — the Media Session metadata title. */
+	title: string;
+	/** Story title — the Media Session metadata artist. */
+	storyTitle: string;
+	label: string;
+	/** The next FREE episode's href, or null (locked/absent → quiet stop). */
+	nextHref: string | null;
+	/** The cover-convention artwork URL, or null until covers exist. */
+	artworkUrl: string | null;
+	strings: PlayerStrings;
+}) {
+	const router = useRouter();
+	const audioRef = useRef<HTMLAudioElement | null>(null);
+	const audioCtxRef = useRef<AudioContext | null>(null);
+	const gainRef = useRef<GainNode | null>(null);
+	const webAudioFailedRef = useRef(false);
+	const timerIntervalRef = useRef<number | null>(null);
+	const sleepDeadlineRef = useRef<number | null>(null);
+	const resumeAttemptedRef = useRef(false);
+	const pendingResumeRef = useRef<StoredPosition | null>(null);
+	const lastPositionStateAtRef = useRef(0);
+	const mountedRef = useRef(false);
+
+	const [playing, setPlaying] = useState(false);
+	const [currentTime, setCurrentTime] = useState(0);
+	const [duration, setDuration] = useState(0);
+	const [sleepChoice, setSleepChoice] = useState<string>("off");
+
+	// -----------------------------------------------------------------
+	// Volume application: Web Audio gain when the graph runs (iOS ignores
+	// `audio.volume`), the volume property otherwise (decision 2).
+	// -----------------------------------------------------------------
+	const applyVolume = useCallback((volume: number) => {
+		const audio = audioRef.current;
+		if (!audio) {
+			return;
+		}
+		const gain = gainRef.current;
+		const ctx = audioCtxRef.current;
+		if (gain && ctx && ctx.state === "running") {
+			gain.gain.value = volume;
+		} else {
+			audio.volume = volume;
+		}
+	}, []);
+
+	/**
+	 * Build the gain graph once, inside the first play() gesture (iOS only
+	 * creates/resumes an AudioContext under a user gesture). The element is
+	 * re-routed permanently at creation, so this must succeed or be given up
+	 * on entirely (fallback: the volume property, which fades everywhere
+	 * except iOS).
+	 */
+	const ensureGainGraph = useCallback(() => {
+		const audio = audioRef.current;
+		if (!audio || gainRef.current || webAudioFailedRef.current) {
+			return;
+		}
+		try {
+			const Ctor =
+				window.AudioContext ??
+				(window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+			if (!Ctor) {
+				throw new Error("Web Audio unavailable");
+			}
+			const ctx = new Ctor();
+			const source = ctx.createMediaElementSource(audio);
+			const gain = ctx.createGain();
+			source.connect(gain);
+			gain.connect(ctx.destination);
+			audioCtxRef.current = ctx;
+			gainRef.current = gain;
+			void ctx.resume().catch(() => {});
+		} catch {
+			webAudioFailedRef.current = true;
+		}
+	}, []);
+
+	// -----------------------------------------------------------------
+	// Sleep timer: arm / tick / disarm (decision 3)
+	// -----------------------------------------------------------------
+	const clearStoredDeadline = useCallback(() => {
+		try {
+			const storage = window.sessionStorage;
+			storage.removeItem(SLEEP_DEADLINE_KEY);
+			storage.removeItem(SLEEP_CHOICE_KEY);
+		} catch {
+			// storage unavailable (private mode): the timer just stays in memory
+		}
+	}, []);
+
+	const stopTimerInterval = useCallback(() => {
+		if (timerIntervalRef.current !== null) {
+			window.clearInterval(timerIntervalRef.current);
+			timerIntervalRef.current = null;
+		}
+	}, []);
+
+	const restoreVolume = useCallback(() => {
+		const gain = gainRef.current;
+		if (gain) {
+			gain.gain.value = 1;
+		}
+		if (audioRef.current) {
+			audioRef.current.volume = 1;
+		}
+	}, []);
+
+	const onTimerTick = useCallback(() => {
+		const deadline = sleepDeadlineRef.current;
+		const audio = audioRef.current;
+		if (deadline === null || audio === null) {
+			stopTimerInterval();
+			return;
+		}
+		const remaining = sleepRemainingMs(deadline, Date.now());
+		applyVolume(fadeVolume(remaining));
+		if (remaining <= 0) {
+			// Expiry: stop, forget the timer, restore volume so the next play
+			// is not silent.
+			audio.pause();
+			sleepDeadlineRef.current = null;
+			clearStoredDeadline();
+			stopTimerInterval();
+			setSleepChoice("off");
+			restoreVolume();
+		}
+	}, [applyVolume, clearStoredDeadline, restoreVolume, stopTimerInterval]);
+
+	const armTimer = useCallback(
+		(deadlineMs: number) => {
+			sleepDeadlineRef.current = deadlineMs;
+			stopTimerInterval();
+			timerIntervalRef.current = window.setInterval(onTimerTick, 500);
+		},
+		[onTimerTick, stopTimerInterval],
+	);
+
+	const disarmTimer = useCallback(() => {
+		sleepDeadlineRef.current = null;
+		stopTimerInterval();
+	}, [stopTimerInterval]);
+
+	const onSleepChange = useCallback(
+		(value: string) => {
+			setSleepChoice(value);
+			try {
+				const storage = window.sessionStorage;
+				if (value === "off") {
+					disarmTimer();
+					clearStoredDeadline();
+					setStopAfter(storage, false);
+				} else if (value === "end") {
+					// "End of this episode": no deadline; the autoplay decision
+					// reads fab:stopAfter and stops at the natural end.
+					disarmTimer();
+					clearStoredDeadline();
+					setStopAfter(storage, true);
+				} else {
+					const minutes = Number(value);
+					const deadline = sleepDeadlineMs({ kind: "minutes", minutes }, Date.now());
+					setStopAfter(storage, false);
+					if (deadline !== null) {
+						storage.setItem(SLEEP_DEADLINE_KEY, String(deadline));
+						storage.setItem(SLEEP_CHOICE_KEY, value);
+						armTimer(deadline);
+					}
+				}
+			} catch {
+				// storage unavailable: timer works from memory for this tab only
+				const minutes = Number(value);
+				if (value !== "off" && value !== "end" && !Number.isNaN(minutes)) {
+					const deadline = sleepDeadlineMs({ kind: "minutes", minutes }, Date.now());
+					if (deadline !== null) {
+						armTimer(deadline);
+					}
+				}
+			}
+		},
+		[armTimer, clearStoredDeadline, disarmTimer],
+	);
+
+	// -----------------------------------------------------------------
+	// Mount: consume the autoplay handoff, re-arm a stored sleep deadline
+	// with its remaining time (ADDED "Sleep timer continuity"), restore the
+	// stop-after choice, prefetch the next episode. Once per lifetime.
+	// -----------------------------------------------------------------
+	useEffect(() => {
+		if (mountedRef.current) {
+			return;
+		}
+		mountedRef.current = true;
+		const audio = audioRef.current;
+		if (!audio) {
+			return;
+		}
+		try {
+			const storage = window.sessionStorage;
+			const storedDeadline = Number.parseInt(storage.getItem(SLEEP_DEADLINE_KEY) ?? "", 10);
+			const deadline = rearmSleepDeadline(
+				Number.isNaN(storedDeadline) ? null : storedDeadline,
+				Date.now(),
+			);
+			if (deadline !== null) {
+				armTimer(deadline);
+				const storedChoice = storage.getItem(SLEEP_CHOICE_KEY);
+				if (storedChoice !== null) {
+					setSleepChoice(storedChoice);
+				}
+			} else if (storage.getItem(SLEEP_DEADLINE_KEY) !== null) {
+				// An expired stored deadline must not survive into playback.
+				storage.removeItem(SLEEP_DEADLINE_KEY);
+				storage.removeItem(SLEEP_CHOICE_KEY);
+			}
+			if (isStopAfterSet(storage)) {
+				setSleepChoice("end");
+			}
+			if (consumeAutoplayFlag(storage)) {
+				// The autoplay handoff: start from zero — resume must NOT apply.
+				resumeAttemptedRef.current = true;
+				ensureGainGraph();
+				void audio.play().catch(() => {});
+			}
+		} catch {
+			// storage unavailable: first play simply starts from the top
+		}
+		if (nextHref !== null) {
+			router.prefetch(nextHref);
+		}
+	}, [armTimer, ensureGainGraph, nextHref, router]);
+
+	// -----------------------------------------------------------------
+	// Unmount: stop the interval and release the audio graph.
+	// -----------------------------------------------------------------
+	useEffect(() => {
+		return () => {
+			if (timerIntervalRef.current !== null) {
+				window.clearInterval(timerIntervalRef.current);
+			}
+			const ctx = audioCtxRef.current;
+			if (ctx) {
+				void ctx.close().catch(() => {});
+			}
+		};
+	}, []);
+
+	/** Media Session metadata and play/pause/seek handlers (decision 5). Best effort. */
+	const updateMediaSession = useCallback(
+		(audio: HTMLAudioElement) => {
+			if (!("mediaSession" in navigator)) {
+				return;
+			}
+			try {
+				navigator.mediaSession.metadata = new MediaMetadata({
+					title,
+					artist: storyTitle,
+					album: "Fabaluna",
+					artwork: artworkUrl ? [{ src: artworkUrl, sizes: "512x512", type: "image/webp" }] : [],
+				});
+				navigator.mediaSession.setActionHandler("play", () => {
+					void audio.play().catch(() => {});
+				});
+				navigator.mediaSession.setActionHandler("pause", () => {
+					audio.pause();
+				});
+				navigator.mediaSession.setActionHandler("seekbackward", (details) => {
+					audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset ?? 10));
+				});
+				navigator.mediaSession.setActionHandler("seekforward", (details) => {
+					audio.currentTime = Math.min(
+						audio.duration || Number.POSITIVE_INFINITY,
+						audio.currentTime + (details.seekOffset ?? 10),
+					);
+				});
+				navigator.mediaSession.setActionHandler("seekto", (details) => {
+					if ("seekTime" in details && typeof details.seekTime === "number") {
+						audio.currentTime = details.seekTime;
+					}
+				});
+			} catch {
+				// a browser without (full) Media Session keeps working in-page
+			}
+		},
+		[artworkUrl, storyTitle, title],
+	);
+
+	// -----------------------------------------------------------------
+	// Media element events.
+	// -----------------------------------------------------------------
+	useEffect(() => {
+		const audio = audioRef.current;
+		if (!audio) {
+			return;
+		}
+
+		const onLoadedMetadata = () => {
+			setDuration(audio.duration);
+			// Apply a pending resume now that the duration is known (with
+			// preload="none" the metadata only arrives once play starts).
+			const pending = pendingResumeRef.current;
+			if (pending !== null && shouldResume(pending.positionSec, audio.duration)) {
+				audio.currentTime = pending.positionSec;
+			}
+			pendingResumeRef.current = null;
+		};
+		const onPlay = () => {
+			setPlaying(true);
+			updateMediaSession(audio);
+		};
+		const onPause = () => {
+			setPlaying(false);
+			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now(), {
+				force: true,
+			});
+		};
+		const onTimeUpdate = () => {
+			setCurrentTime(audio.currentTime);
+			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now());
+			const now = Date.now();
+			if (
+				now - lastPositionStateAtRef.current >= 1000 &&
+				"mediaSession" in navigator &&
+				Number.isFinite(audio.duration) &&
+				audio.duration > 0
+			) {
+				lastPositionStateAtRef.current = now;
+				try {
+					navigator.mediaSession.setPositionState({
+						duration: audio.duration,
+						position: Math.min(audio.currentTime, audio.duration),
+					});
+				} catch {
+					// position state is best-effort; a refusing browser loses only
+					// the lock-screen scrubber's truthfulness
+				}
+			}
+		};
+		const onEnded = () => {
+			setPlaying(false);
+			// Natural completion forgets the position (task 1.2).
+			clearPosition(window.localStorage, chapterId);
+			try {
+				const storage = window.sessionStorage;
+				const decision = decideEndOfEpisode({
+					stopAfter: isStopAfterSet(storage),
+					nextHref,
+				});
+				setStopAfter(storage, false); // the choice is one-shot
+				if (decision.action === "navigate") {
+					requestAutoplay(storage);
+					router.push(decision.href);
+				}
+				// "stop": quiet — the element is already stopped at its end.
+			} catch {
+				// storage unavailable: treat as a plain stop
+			}
+		};
+		const onPageHide = () => {
+			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now(), {
+				force: true,
+			});
+		};
+
+		audio.addEventListener("loadedmetadata", onLoadedMetadata);
+		audio.addEventListener("play", onPlay);
+		audio.addEventListener("pause", onPause);
+		audio.addEventListener("timeupdate", onTimeUpdate);
+		audio.addEventListener("ended", onEnded);
+		window.addEventListener("pagehide", onPageHide);
+		return () => {
+			audio.removeEventListener("loadedmetadata", onLoadedMetadata);
+			audio.removeEventListener("play", onPlay);
+			audio.removeEventListener("pause", onPause);
+			audio.removeEventListener("timeupdate", onTimeUpdate);
+			audio.removeEventListener("ended", onEnded);
+			window.removeEventListener("pagehide", onPageHide);
+		};
+	}, [chapterId, nextHref, router, updateMediaSession]);
+
+	const onTogglePlay = useCallback(() => {
+		const audio = audioRef.current;
+		if (!audio) {
+			return;
+		}
+		ensureGainGraph();
+		if (audio.paused) {
+			if (!resumeAttemptedRef.current) {
+				resumeAttemptedRef.current = true;
+				pendingResumeRef.current = loadPosition(window.localStorage, chapterId);
+			}
+			void audio.play().catch(() => {
+				// a refused play (blocked media, policy) stays quiet
+			});
+		} else {
+			audio.pause();
+		}
+	}, [chapterId, ensureGainGraph]);
+
+	const onSeek = useCallback((value: number) => {
+		const audio = audioRef.current;
+		if (!audio) {
+			return;
+		}
+		audio.currentTime = value;
+		setCurrentTime(value);
+	}, []);
+
+	const seekMax = duration > 0 ? duration : 1;
+	const sliderValue = duration > 0 ? Math.min(currentTime, duration) : 0;
+
+	return (
+		<section aria-label={label} className="my-3">
+			{/* biome-ignore lint/a11y/useMediaCaption: narration audio has no caption track yet — the editorial-format change owns transcripts/captions; the AI-narration note stays visible below. */}
+			<audio preload="none" src={`/api/stream/${assetId}`} ref={audioRef} className="hidden">
+				{strings.fallback}
+			</audio>
+			<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+				<button
+					type="button"
+					onClick={onTogglePlay}
+					aria-label={playing ? strings.pause : strings.play}
+					className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-300 hover:bg-neutral-100"
+				>
+					{playing ? (
+						<svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+							<rect x="6" y="5" width="4" height="14" />
+							<rect x="14" y="5" width="4" height="14" />
+						</svg>
+					) : (
+						<svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+							<path d="M8 5v14l11-7z" />
+						</svg>
+					)}
+				</button>
+				<span className="text-xs tabular-nums text-neutral-600" aria-hidden="true">
+					{formatTime(currentTime)} / {formatTime(duration)}
+				</span>
+				<input
+					type="range"
+					min={0}
+					max={seekMax}
+					step={1}
+					value={sliderValue}
+					onChange={(event) => onSeek(Number(event.currentTarget.value))}
+					aria-label={strings.seek}
+					aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
+					className="min-w-40 flex-1 accent-current"
+				/>
+				<select
+					aria-label={strings.sleep}
+					value={sleepChoice}
+					onChange={(event) => onSleepChange(event.currentTarget.value)}
+					className="rounded border border-neutral-300 bg-transparent px-2 py-1 text-sm"
+				>
+					<option value="off">{strings.sleepOff}</option>
+					{SLEEP_MINUTES.map((minutes) => (
+						<option key={minutes} value={String(minutes)}>
+							{strings.sleepMinutes.replace("{minutes}", String(minutes))}
+						</option>
+					))}
+					<option value="end">{strings.sleepEndOfEpisode}</option>
+				</select>
+			</div>
+			<p className="mt-1 text-xs text-neutral-500">{strings.narrationNote}</p>
+		</section>
+	);
+}

@@ -83,7 +83,17 @@
 	},
 	"player": {
 		"fallback": "Your browser does not support the audio element.",
-		"narrationNote": "Narrated by AI voices."
+		"narrationNote": "Narrated by AI voices.",
+		"play": "Play",
+		"pause": "Pause",
+		"seek": "Seek",
+		"sleep": "Sleep timer",
+		"sleepOff": "Off",
+		"sleepMinutes": "{minutes} min",
+		"sleepEndOfEpisode": "End of this episode",
+		"bedtime": "Bedtime mode",
+		"bedtimeOn": "Bedtime mode is on",
+		"bedtimeOff": "Bedtime mode is off"
 	},
 	"locked": {
 		"title": "This episode is part of the subscription",

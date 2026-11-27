@@ -22,3 +22,49 @@ body {
 	color: var(--foreground);
 	font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
+
+/*
+ * Bedtime mode (add-audio-player task 2.4, design decision 7): a dark,
+ * low-contrast presentation applied via [data-bedtime="on"] on <html> —
+ * independent of prefers-color-scheme, driven only by the listener's
+ * persisted choice (fab:bedtime, applied pre-paint by the [lang] layout's
+ * bootstrap). No bright elements: the palette sits well below full white,
+ * and the content column is dimmed a notch further.
+ */
+[data-bedtime="on"] {
+	--background: #14110d;
+	--foreground: #b3a899;
+	color-scheme: dark;
+}
+
+/* Dim the [lang] content column itself (header, story, player, footer). */
+[data-bedtime="on"] .bedtime-scope {
+	opacity: 0.88;
+}
+
+/*
+ * The pages use Tailwind's fixed neutral-* text colors; bedtime re-maps the
+ * ones in use onto the dark palette. Higher specificity (attribute + scope
+ * class) beats the utilities regardless of source order.
+ */
+[data-bedtime="on"] .bedtime-scope .text-neutral-900 {
+	color: #c9beb0;
+}
+[data-bedtime="on"] .bedtime-scope .text-neutral-600 {
+	color: #a2978a;
+}
+[data-bedtime="on"] .bedtime-scope .text-neutral-500 {
+	color: #8d8275;
+}
+[data-bedtime="on"] .bedtime-scope .text-amber-800 {
+	color: #a98a56;
+}
+[data-bedtime="on"] .bedtime-scope .border-neutral-200 {
+	border-color: #332e28;
+}
+[data-bedtime="on"] .bedtime-scope .border-neutral-300 {
+	border-color: #3a342d;
+}
+[data-bedtime="on"] .bedtime-scope .hover\:bg-neutral-100:hover {
+	background: #1f1a15;
+}
