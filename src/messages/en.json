@@ -1,0 +1,127 @@
+{
+	"chooser": {
+		"tagline": "Classic stories for children, told aloud.",
+		"heading": "Choose your language",
+		"note": "More languages are on the way."
+	},
+	"nav": {
+		"siteName": "Fabaluna",
+		"home": "Home",
+		"stories": "Stories",
+		"about": "About",
+		"editorialPolicy": "Editorial policy",
+		"footerNote": "Classic tales and books, retold for Fabaluna and narrated with AI voices under human editorial review."
+	},
+	"home": {
+		"tonightsStory": "Tonight's story",
+		"tonightLead": "A bedtime pick from our shelf, chosen fresh each night.",
+		"highlights": "More stories",
+		"browseAll": "Browse all stories",
+		"metaTitle": "Fabaluna — classic stories for children, told aloud",
+		"metaDescription": "Public-domain classics retold for children and narrated with AI voices. A new bedtime story every night.",
+		"empty": "Stories are being prepared. Please check back soon."
+	},
+	"catalog": {
+		"title": "All stories",
+		"lead": "Every tale and book on Fabaluna, free to read.",
+		"countNone": "No stories yet",
+		"countOne": "1 story",
+		"countMany": "{count} stories",
+		"empty": "No stories match these filters.",
+		"filters": {
+			"legend": "Filter stories",
+			"clear": "Clear filters",
+			"type": {
+				"label": "Type",
+				"all": "All types",
+				"tale": "Tales",
+				"book": "Books"
+			},
+			"collection": {
+				"label": "Collection",
+				"all": "All collections"
+			},
+			"age": {
+				"label": "Age",
+				"any": "Any age",
+				"from": "From",
+				"to": "to"
+			},
+			"length": {
+				"label": "Listening length",
+				"all": "Any length",
+				"short": "Under {max} min",
+				"medium": "{min}–{max} min",
+				"long": "Over {min} min"
+			}
+		}
+	},
+	"story": {
+		"typeTale": "Tale",
+		"typeBook": "Book",
+		"ages": "Ages {min}–{max}",
+		"minutes": "About {minutes} min of listening",
+		"minutesApprox": "~{minutes} min",
+		"noLengthEstimate": "Length to be announced",
+		"episodes": "Episodes",
+		"episode": "Episode {number}",
+		"free": "Free",
+		"paid": "With subscription",
+		"listen": "Listen to this story",
+		"listenEpisode": "Listen to episode {number}",
+		"audioPending": "Audio narration for this story is on its way.",
+		"readAloud": "Read the story",
+		"previousEpisode": "Previous episode",
+		"nextEpisode": "Next episode",
+		"allEpisodes": "All episodes",
+		"fromCollection": "From the collection “{name}”",
+		"collections": "Collections",
+		"inThisCollection": "Stories in this collection",
+		"collectionEmpty": "No stories in this collection yet.",
+		"breadcrumbHome": "Home",
+		"breadcrumbStories": "Stories"
+	},
+	"player": {
+		"fallback": "Your browser does not support the audio element.",
+		"narrationNote": "Narrated by AI voices."
+	},
+	"locked": {
+		"title": "This episode is part of the subscription",
+		"body": "Fabaluna subscribers listen to every episode of every book, with new chapters added as they are narrated. The text below stays free to read.",
+		"note": "Subscriptions open soon. This panel will connect to checkout then — the story text remains free in the meantime.",
+		"signInHint": ""
+	},
+	"beta": {
+		"label": "Beta",
+		"note": "This language version is in beta: it is readable before its full editorial review and is not shown to search engines yet."
+	},
+	"disclosure": {
+		"title": "About this tale",
+		"aiNote": "Retold and narrated with AI voices, reviewed by a human editor.",
+		"reviewedBy": "Reviewed by {name}",
+		"policyLink": "How we edit"
+	},
+	"about": {
+		"title": "About Fabaluna",
+		"paragraphs": [
+			"Fabaluna brings the classic stories of the public domain to today's families: folk and fairy tales, adventure books and bedtime favourites, retold in fresh, clear language for children and narrated aloud with AI voices.",
+			"Every story on Fabaluna comes from a verified public-domain source, is retold as a new work rather than copied, and passes a human editorial review before it is published. Story pages always carry an “About this tale” note that says who reviewed the version you are reading.",
+			"Fabaluna is a small, independent project. There are no ads and no trackers; accounts are for grown-ups, and audio discloses its AI narration everywhere it plays."
+		]
+	},
+	"editorialPolicy": {
+		"title": "Editorial policy",
+		"paragraphs": [
+			"Every Fabaluna story is retold from a public-domain source that we record on the story's page: the collection it came from, its reference, and notes on the source's legal status.",
+			"Retellings are new works written for Fabaluna. They never reproduce the source text or a modern edition verbatim, and an automated similarity check plus human review guard this rule before publication.",
+			"Each language version is reviewed by a native speaker before it can be indexed by search engines. Versions still awaiting that review are labelled “beta”, stay out of search results, and remain readable.",
+			"Story pages carry a recommended age range and an estimated listening length so families can choose what fits the evening. Audio narration always discloses that the voices are AI-generated.",
+			"This policy is plain text on purpose: if you ever find a page that breaks it, the About page tells you how to reach us."
+		]
+	},
+	"notFound": {
+		"title": "This page does not exist",
+		"body": "The address may be mistyped, or the story may not be available in this language.",
+		"backHome": "Back to the stories"
+	}
+}

@@ -13,6 +13,12 @@ import type { NextConfig } from "next";
 // ---------------------------------------------------------------------------
 const allowIndexing = process.env.ALLOW_INDEXING === "true";
 
+// i18n request config lives beside the other lib modules (task 1.1); the
+// explicit path keeps `src/i18n/` from sprouting at the default location.
+import createNextIntlPlugin from "next-intl/plugin";
+
+const withNextIntl = createNextIntlPlugin("./src/lib/i18n/request.ts");
+
 const nextConfig: NextConfig = {
 	headers() {
 		const headers: Array<{ key: string; value: string }> = [
@@ -83,7 +89,7 @@ const nextConfig: NextConfig = {
 	},
 };
 
-export default nextConfig;
+export default withNextIntl(nextConfig);
 
 // Enable calling `getCloudflareContext()` in `next dev`.
 // See https://opennext.js.org/cloudflare/bindings#local-access-to-bindings.

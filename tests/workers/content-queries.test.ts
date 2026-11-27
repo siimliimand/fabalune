@@ -3,7 +3,7 @@ import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
 	type GetStoryOptions,
 	getCollectionBySlug,
@@ -13,6 +13,7 @@ import {
 	getStoryDetail,
 	getStoryEpisodes,
 	listCatalog,
+	listCatalogWithCollections,
 	listCollections,
 } from "../../src/db/queries/content";
 import * as schema from "../../src/db/schema";
@@ -74,6 +75,10 @@ const A = {
 	book1v1: "cq-a-book1-v1",
 };
 const COL = { grimm: "cq-col-grimm", oz: "cq-col-oz" };
+// Second membership of the tale, inserted (and removed again) by the
+// listCatalogWithCollections describe below — separate id so the fixture
+// above keeps its original shape for the earlier describes.
+const COLX = { second: "cq-col-second" };
 const V = { narrator: "cq-v-narrator", wolf: "cq-v-wolf" };
 
 const ALL_STORY_IDS = Object.values(S);
@@ -619,6 +624,90 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 		it("returns no cast for a language without cast rows", async () => {
 			await expect(getStoryCast(db, S.tale, "de")).resolves.toEqual([]);
 			await expect(getStoryCast(db, S.book, "en")).resolves.toEqual([]);
+		});
+	});
+
+	// -----------------------------------------------------------------------
+	// add-story-pages 2.1 — catalog with aggregated per-language collections
+	// -----------------------------------------------------------------------
+
+	describe("listCatalogWithCollections", () => {
+		beforeAll(async () => {
+			// Rerun safety for the extra membership + collection this describe adds.
+			await db.batch([
+				db
+					.delete(schema.storyCollections)
+					.where(eq(schema.storyCollections.collectionId, COLX.second)),
+				db.delete(schema.collectionI18n).where(eq(schema.collectionI18n.collectionId, COLX.second)),
+				db.delete(schema.collections).where(eq(schema.collections.id, COLX.second)),
+			]);
+			await db.batch([
+				db.insert(schema.collections).values({ id: COLX.second, createdAt: TS }),
+				db.insert(schema.collectionI18n).values({
+					collectionId: COLX.second,
+					lang: "en",
+					slug: "q-second",
+					// Name sorts before "Brothers Grimm (EN)" so the aggregation's
+					// name ordering is observable.
+					name: "Aardvark Anthology",
+				}),
+				db.insert(schema.storyCollections).values({ storyId: S.tale, collectionId: COLX.second }),
+			]);
+		});
+
+		afterAll(async () => {
+			// Restore the fixture shape for reruns of this file.
+			await db.batch([
+				db
+					.delete(schema.storyCollections)
+					.where(eq(schema.storyCollections.collectionId, COLX.second)),
+				db.delete(schema.collectionI18n).where(eq(schema.collectionI18n.collectionId, COLX.second)),
+				db.delete(schema.collections).where(eq(schema.collections.id, COLX.second)),
+			]);
+		});
+
+		it("aggregates a story in two collections under both per-language rows", async () => {
+			const entries = await listCatalogWithCollections(db, "en", { now: NOW });
+			const bySlug = new Map(entries.map((entry) => [entry.i18n.slug, entry]));
+			// Ordered by collection name: Aardvark < Brothers Grimm.
+			expect(bySlug.get("q-tale")?.collections).toEqual([
+				{ slug: "q-second", name: "Aardvark Anthology" },
+				{ slug: "q-grimm", name: "Brothers Grimm (EN)" },
+			]);
+			expect(bySlug.get("q-book")?.collections).toEqual([{ slug: "q-oz", name: "Oz Series" }]);
+		});
+
+		it("carries an empty list for a story in no collection", async () => {
+			const entries = await listCatalogWithCollections(db, "en", { now: NOW });
+			const bySlug = new Map(entries.map((entry) => [entry.i18n.slug, entry]));
+			expect(bySlug.get("q-edge")?.collections).toEqual([]);
+			expect(bySlug.get("q-medium")?.collections).toEqual([]);
+		});
+
+		it("applies the same visibility rules as listCatalog", async () => {
+			const withCollections = await listCatalogWithCollections(db, "en", { now: NOW });
+			const catalog = await listCatalog(db, "en", { now: NOW });
+			expect(withCollections.map((entry) => entry.i18n.slug)).toEqual(
+				catalog.map((entry) => entry.i18n.slug),
+			);
+			// beta/draft versions and the de-restricted row stay out.
+			const slugs = new Set(withCollections.map((entry) => entry.i18n.slug));
+			expect(slugs.has("q-beta")).toBe(false);
+			expect(slugs.has("q-draft")).toBe(false);
+		});
+
+		it("does not leak memberships of other languages into the aggregation", async () => {
+			// q-restricted's grimm membership must surface only in languages the
+			// collection carries display data for; the de version is restricted,
+			// so the de listing is empty altogether.
+			const de = await listCatalogWithCollections(db, "de", { now: NOW });
+			expect(de).toEqual([]);
+		});
+
+		it("forwards the filters to the underlying listing", async () => {
+			const tales = await listCatalogWithCollections(db, "en", { type: "tale", now: NOW });
+			expect(tales.map((entry) => entry.i18n.slug)).toEqual(["q-edge", "q-restricted", "q-tale"]);
+			expect(tales.find((entry) => entry.i18n.slug === "q-tale")?.collections).toHaveLength(2);
 		});
 	});
 });

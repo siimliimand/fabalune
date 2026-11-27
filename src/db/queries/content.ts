@@ -19,7 +19,7 @@
  * (see the note in src/lib/stream.ts).
  */
 
-import { and, asc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import {
 	type AudioAsset,
@@ -46,16 +46,22 @@ import type { AudioStatus, StoryI18nStatus, StoryType } from "../../db/schema/vo
 
 /** The only statuses visitor-facing queries serve (design decision 2). */
 const PUBLISHED = "published" satisfies StoryI18nStatus;
+const BETA = "beta" satisfies StoryI18nStatus;
 const AUDIO_READY = "ready" satisfies AudioStatus;
 
 /**
  * Length-bucket thresholds in estimated listening minutes (design decision
  * 5): under 6 / 6–10 / over 10. Tales of 900–1,400 words sit in the middle
  * bucket at reading pace. A starting point — tunable when the catalog pages
- * land, without a migration.
+ * land, without a migration. Exported for the shared client-side filter
+ * module (add-story-pages task 3.2), which must match this SQL behaviour.
  */
-const SHORT_MAX_MINUTES = 6;
-const MEDIUM_MAX_MINUTES = 10;
+export const LENGTH_BUCKET_THRESHOLDS = {
+	shortMaxMinutes: 6,
+	mediumMaxMinutes: 10,
+} as const;
+const SHORT_MAX_MINUTES = LENGTH_BUCKET_THRESHOLDS.shortMaxMinutes;
+const MEDIUM_MAX_MINUTES = LENGTH_BUCKET_THRESHOLDS.mediumMaxMinutes;
 
 export type LengthBucket = "short" | "medium" | "long";
 
@@ -83,6 +89,16 @@ export type GetStoryOptions = {
 	 * markets are visible — draft and beta never leak.
 	 */
 	includeUnpublished?: boolean;
+	/**
+	 * Detail-page mode (add-story-pages design decision 7): also serve `beta`
+	 * language versions in unrestricted markets. The localization spec makes
+	 * beta versions visitable — with a visible beta label and noindex — while
+	 * `draft` stays unreachable and every LISTING keeps serving published
+	 * versions only (catalog/home/collection specs). The status boundary is
+	 * still applied in SQL, so one round trip returns exactly the servable
+	 * rows.
+	 */
+	includeBeta?: boolean;
 	/** Clock override for tests; defaults to `Date.now()`. */
 	now?: number;
 };
@@ -103,9 +119,12 @@ export async function getStoryBySlug(
 	const now = opts.now ?? Date.now();
 	const filters = [eq(storyI18n.lang, lang), eq(storyI18n.slug, slug)];
 	if (!opts.includeUnpublished) {
+		// Beta versions join the published ones only on the explicit
+		// detail-page mode; the default never leaks them.
+		const statuses: StoryI18nStatus[] = opts.includeBeta ? [PUBLISHED, BETA] : [PUBLISHED];
 		filters.push(
 			eq(stories.status, PUBLISHED),
-			eq(storyI18n.status, PUBLISHED),
+			inArray(storyI18n.status, statuses),
 			visibleInMarket(lang, now),
 		);
 	}
@@ -403,4 +422,66 @@ export async function getStoryCast(db: Db, storyId: string, lang: string): Promi
 		.innerJoin(voices, eq(voices.id, storyCast.voiceId))
 		.where(and(eq(storyCast.storyId, storyId), eq(storyCast.lang, lang)))
 		.orderBy(asc(storyCast.character));
+}
+
+/**
+ * A catalog entry with the story's collections in the language (per-language
+ * slugs and display names) — the payload the catalog page's client-side
+ * filter needs (add-story-pages task 3.2).
+ */
+export type CatalogEntryWithCollections = CatalogEntry & {
+	collections: Array<{ slug: string; name: string }>;
+};
+
+/**
+ * The catalog listing with each story's per-language collections aggregated
+ * in (same rules as {@link listCatalog}: published, unrestricted, filters in
+ * SQL, ordered by title; the query layer stays the single content read
+ * surface — add-story-pages design decision 3). Stories without a collection
+ * carry an empty array. The memberships ride in one extra query; the catalog
+ * is tens of rows at launch, so two round trips stay inside the budget.
+ */
+export async function listCatalogWithCollections(
+	db: Db,
+	lang: string,
+	filters: CatalogFilters = {},
+): Promise<CatalogEntryWithCollections[]> {
+	const entries = await catalogRows(db, lang, filters);
+	if (entries.length === 0) {
+		return [];
+	}
+
+	const memberships = await db
+		.select({
+			storyId: storyCollections.storyId,
+			slug: collectionI18n.slug,
+			name: collectionI18n.name,
+		})
+		.from(storyCollections)
+		.innerJoin(collectionI18n, eq(collectionI18n.collectionId, storyCollections.collectionId))
+		.where(
+			and(
+				inArray(
+					storyCollections.storyId,
+					entries.map((entry) => entry.story.id),
+				),
+				eq(collectionI18n.lang, lang),
+			),
+		)
+		.orderBy(asc(collectionI18n.name));
+
+	const byStory = new Map<string, Array<{ slug: string; name: string }>>();
+	for (const membership of memberships) {
+		const list = byStory.get(membership.storyId);
+		if (list) {
+			list.push({ slug: membership.slug, name: membership.name });
+		} else {
+			byStory.set(membership.storyId, [{ slug: membership.slug, name: membership.name }]);
+		}
+	}
+
+	return entries.map((entry) => ({
+		...entry,
+		collections: byStory.get(entry.story.id) ?? [],
+	}));
 }

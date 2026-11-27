@@ -1,0 +1,250 @@
+/**
+ * The public page tree of add-story-pages (task 5.3), against the seeded
+ * local database (scripts/seed.ts --local provides the fixtures; the web
+ * server is the OpenNext preview Worker on :8787, whose ISR pages read that
+ * same local D1 emulation).
+ *
+ * Seed fixtures the assertions lean on (seed.ts):
+ * - tale  /en/stories/seed-the-three-little-pigs        free, ready audio, est 4 min
+ * - book  /en/stories/seed-the-wonderful-wizard-of-oz   free_chapters 1 → ep1 free, ep2-3 paid, est 21 min total
+ * - beta  /en/stories/seed-beta-tale                    visible with beta label + noindex, no audio
+ * - draft /en/stories/seed-draft-story                  unreachable (404)
+ * - collections seed-brothers-grimm (pigs), seed-oz-series (Oz)
+ *
+ * The published tales of "en" are exactly the pigs tale (beta/draft excluded),
+ * so tonight's story is deterministic: the pigs tale; the highlight row is Oz.
+ */
+import { expect, test } from "@playwright/test";
+
+const TALE_PATH = "/en/stories/seed-the-three-little-pigs";
+const BOOK_PATH = "/en/stories/seed-the-wonderful-wizard-of-oz";
+const BETA_PATH = "/en/stories/seed-beta-tale";
+
+// ---------------------------------------------------------------------------
+// Chooser and home
+// ---------------------------------------------------------------------------
+
+test("the home page highlights tonight's story and the catalog", async ({ page }) => {
+	await page.goto("/en");
+	// Tonight's story: the only published tale of the language.
+	await expect(page.getByRole("heading", { name: "Tonight's story" })).toBeVisible();
+	await expect(
+		page.getByRole("link", { name: "The Three Little Pigs" }).first(),
+	).toBeVisible();
+	// Draft and beta never appear on the home page (spec "Draft never on the
+	// home page").
+	await expect(page.getByText("The Seed Beta Tale")).toHaveCount(0);
+	await expect(page.getByText("Seed Draft Story")).toHaveCount(0);
+	// Highlights: the catalog minus tonight's story — the Oz book.
+	await expect(page.getByRole("heading", { name: "More stories" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------
+// Catalog and filters
+// ---------------------------------------------------------------------------
+
+test("the catalog lists the published stories in the initial HTML", async ({ page }) => {
+	await page.goto("/en/stories");
+	await expect(page.getByRole("heading", { name: "All stories" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
+	// Only published versions are listed (spec "Catalog browsing").
+	await expect(page.getByText("The Seed Beta Tale")).toHaveCount(0);
+	await expect(page.getByText("Seed Draft Story")).toHaveCount(0);
+});
+
+test("the catalog filters by type without a network call", async ({ page }) => {
+	await page.goto("/en/stories");
+	await page.getByLabel("Type").selectOption({ label: "Tales" });
+	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toHaveCount(0);
+	await page.getByRole("button", { name: "Clear filters" }).click();
+	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
+});
+
+test("the catalog age filter matches by overlap", async ({ page }) => {
+	await page.goto("/en/stories");
+	// Spec scenario: a story for 4-8 shows under a 6-9 filter.
+	const from = page.getByLabel("From", { exact: true });
+	const to = page.getByLabel("to", { exact: true });
+	await from.selectOption("6");
+	await to.selectOption("9");
+	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
+	// Window 8-9: the pigs tale (3-7) drops out, Oz (4-9) stays.
+	await from.selectOption("8");
+	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toHaveCount(0);
+	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
+});
+
+test("the catalog length filter uses the estimated listening minutes", async ({ page }) => {
+	await page.goto("/en/stories");
+	await page.getByLabel("Listening length").selectOption({ label: "Under 6 min" });
+	// The pigs tale sums to 4 minutes (short); the Oz book sums to 21 (long).
+	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toHaveCount(0);
+});
+
+test("the catalog collection filter narrows to the collection's stories", async ({ page }) => {
+	await page.goto("/en/stories");
+	await page.getByLabel("Collection").selectOption({ label: "Brothers Grimm" });
+	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toHaveCount(0);
+});
+
+// ---------------------------------------------------------------------------
+// Tale page
+// ---------------------------------------------------------------------------
+
+test("the tale page shows text, the about block, the disclosure and the free player", async ({
+	page,
+}) => {
+	await page.goto(TALE_PATH);
+	await expect(page.getByRole("heading", { level: 1, name: "The Three Little Pigs" })).toBeVisible();
+	// Age guidance is on the page (content-catalog "Age guidance").
+	await expect(page.getByText("Ages 3–7")).toBeVisible();
+	// The full text (seed paragraphs) renders.
+	await expect(
+		page.getByText("Once upon a time three little pigs left home to build houses of their own."),
+	).toBeVisible();
+	// The human-edited about block with the reviewer's name in the disclosure.
+	await expect(page.getByRole("heading", { name: "About this tale" })).toBeVisible();
+	await expect(page.getByText("Reviewed by seed")).toBeVisible();
+	await expect(page.getByText("Narrated by AI voices.")).toBeVisible();
+	// The free player points at the stream endpoint (playback itself is
+	// proven by stream.spec.ts; this pins the page composition).
+	const audio = page.locator("audio");
+	await expect(audio).toHaveCount(1);
+	await expect(audio).toHaveAttribute("preload", "none");
+	const src = await audio.getAttribute("src");
+	expect(src).toMatch(/^\/api\/stream\/[a-zA-Z0-9]+$/);
+	// Breadcrumbs back to catalog and home.
+	await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Stories" }).click();
+	await expect(page).toHaveURL(/\/en\/stories$/);
+});
+
+// ---------------------------------------------------------------------------
+// Book overview, episodes, locked panel
+// ---------------------------------------------------------------------------
+
+test("the book overview lists episodes in order with free/paid markers", async ({ page }) => {
+	await page.goto(BOOK_PATH);
+	const episodes = page.getByRole("heading", { name: "Episodes" });
+	await expect(episodes).toBeVisible();
+	// In order: 1..3, each with its marker (free_chapters = 1).
+	const list = page.locator("ul").filter({ has: page.getByRole("link", { name: /Chapter 1: The Cyclone/ }) });
+	await expect(list.getByRole("link", { name: /1\. Chapter 1: The Cyclone/ })).toBeVisible();
+	await expect(list.getByRole("link", { name: /2\. Chapter 2: The Council with the Munchkins/ })).toBeVisible();
+	await expect(list.getByRole("link", { name: /3\. Chapter 3: How Dorothy Saved the Scarecrow/ })).toBeVisible();
+	await expect(list.getByText("Free", { exact: true })).toHaveCount(1);
+	await expect(list.getByText("With subscription")).toHaveCount(2);
+});
+
+test("a free episode plays, a locked episode shows text with the locked panel", async ({
+	page,
+}) => {
+	// Episode 1 is free: text + player.
+	await page.goto(`${BOOK_PATH}/1`);
+	await expect(page.getByRole("heading", { level: 1, name: "Chapter 1: The Cyclone" })).toBeVisible();
+	await expect(page.locator("audio")).toHaveCount(1);
+	await expect(page.getByText("Dorothy lived on the flat gray prairie")).toBeVisible();
+	await expect(page.getByText("This episode is part of the subscription")).toHaveCount(0);
+
+	// Episode 2 is paid: the SAME text stays readable, the player is replaced
+	// by the locked panel (no price, no checkout).
+	await page.goto(`${BOOK_PATH}/2`);
+	await expect(page.getByRole("heading", { level: 1, name: "Chapter 2: The Council with the Munchkins" })).toBeVisible();
+	await expect(page.locator("audio")).toHaveCount(0);
+	await expect(page.getByText("Dorothy stepped out into the sunshine")).toBeVisible();
+	await expect(page.getByText("This episode is part of the subscription")).toBeVisible();
+	await expect(page.getByText("Subscriptions open soon.")).toBeVisible();
+});
+
+test("episode navigation moves between neighbours and the overview", async ({ page }) => {
+	await page.goto(`${BOOK_PATH}/2`);
+	// Previous → episode 1.
+	await page.getByRole("link", { name: "Previous episode" }).click();
+	await expect(page).toHaveURL(`${BOOK_PATH}/1`);
+	await expect(page.getByRole("heading", { level: 1, name: "Chapter 1: The Cyclone" })).toBeVisible();
+	// From episode 1 only "next" exists — and back to the overview.
+	await page.getByRole("link", { name: "All episodes" }).click();
+	await expect(page).toHaveURL(BOOK_PATH);
+	await expect(page.getByRole("heading", { name: "Episodes" })).toBeVisible();
+	// From the overview into the last episode, where "next" is gone.
+	await page.getByRole("link", { name: /3\. Chapter 3/ }).click();
+	await expect(page).toHaveURL(`${BOOK_PATH}/3`);
+	await expect(page.getByRole("link", { name: "Next episode" })).toHaveCount(0);
+	await expect(page.getByRole("link", { name: "Previous episode" })).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------
+// Collection hubs
+// ---------------------------------------------------------------------------
+
+test("the collection hub lists the collection's published stories", async ({ page }) => {
+	await page.goto("/en/collections/seed-brothers-grimm");
+	await expect(page.getByRole("heading", { level: 1, name: "Brothers Grimm" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toHaveCount(0);
+
+	await page.goto("/en/collections/seed-oz-series");
+	await expect(page.getByRole("heading", { level: 1, name: "Oz Series" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------
+// Beta handling
+// ---------------------------------------------------------------------------
+
+test("the beta version shows the beta label and instructs search engines not to index", async ({
+	page,
+	request,
+}) => {
+	const response = await request.get(BETA_PATH);
+	expect(response.status()).toBe(200);
+	const html = await response.text();
+	expect(html).toMatch(/<meta[^>]+name="robots"[^>]+content="noindex/);
+
+	await page.goto(BETA_PATH);
+	await expect(page.getByRole("heading", { level: 1, name: /The Seed Beta Tale/ })).toBeVisible();
+	await expect(page.getByText("Beta", { exact: true })).toBeVisible();
+	// No ready audio is attached on purpose: the page must render its note.
+	await expect(page.getByText("Audio narration for this story is on its way.")).toBeVisible();
+	await expect(page.locator("audio")).toHaveCount(0);
+	// The beta note explains the state.
+	await expect(page.getByText("This language version is in beta")).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------
+// 404 paths (spec: respond as if the page does not exist)
+// ---------------------------------------------------------------------------
+
+test("the 404 paths all refuse to render", async ({ request }) => {
+	const cases: Array<[string, string]> = [
+		["a disabled language", "/de/stories"],
+		["a wrong section word", "/en/geschichten"],
+		["the collections word without a slug", "/en/collections"],
+		["a wrong section word under a slug", "/en/geschichten/seed-the-three-little-pigs"],
+		["a draft slug", "/en/stories/seed-draft-story"],
+		["an unknown story slug", "/en/stories/does-not-exist"],
+		["a non-numeric episode", `${BOOK_PATH}/two`],
+		["an episode number of zero", `${BOOK_PATH}/0`],
+		["an out-of-range episode", `${BOOK_PATH}/99`],
+		["an episode address of a tale", `${TALE_PATH}/1`],
+		["an unknown collection", "/en/collections/does-not-exist"],
+	];
+	for (const [label, path] of cases) {
+		const response = await request.get(path);
+		expect(response.status(), label).toBe(404);
+	}
+});
+
+test("the about and editorial-policy pages render from the message copy", async ({ page }) => {
+	await page.goto("/en/about");
+	await expect(page.getByRole("heading", { name: "About Fabaluna" })).toBeVisible();
+	await expect(page.getByText(/public domain/i).first()).toBeVisible();
+	await page.goto("/en/editorial-policy");
+	await expect(page.getByRole("heading", { name: "Editorial policy" })).toBeVisible();
+	await expect(page.getByText(/public-domain source/i).first()).toBeVisible();
+});

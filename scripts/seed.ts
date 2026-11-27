@@ -75,14 +75,20 @@ const SEED_IDS = {
 	storyTale: "01M8C3360QWSZAFANXP5PPA1TN",
 	storyBook: "01M8C3360VEQ3EVY178GFDE851",
 	storyDraft: "01M8C3360V5TD92WFCY3288F1Y",
+	// add-story-pages (task 2.4): a beta English story version so the beta
+	// label/noindex page path is e2e-verifiable. Master row published, the
+	// en version beta — visible with the label, out of every listing.
+	storyBeta: "01M8EDCC5CJW5FW3K14M4JHXM4",
 	chapterTale1: "01M8C3360VVHEV5H63T0ZW0CKS",
 	chapterBook1: "01M8C3360VZHXPXRRJ9ER3ZA83",
 	chapterBook2: "01M8C3360VW8QKDQS09DW0XP9M",
 	chapterBook3: "01M8C3360V006YHB8YEAPDBMZN",
+	chapterBeta1: "01M8EDCC5CK3YQP3MV1EJ8FD7R",
 	chapterI18nTale1En: "01M8C3360VNTYZMJPQSMEDK0JX",
 	chapterI18nBook1En: "01M8C3360WV946454PGMMAN7E0",
 	chapterI18nBook2En: "01M8C3360WXGMCD027CB13RGFN",
 	chapterI18nBook3En: "01M8C3360W092TSK8ER1W6F56E",
+	chapterI18nBeta1En: "01M8EDCC5CKB901R33FHZ8BXC1",
 	audioTale1V1: "01M8C3360WNC8FQBJDHBXBTF5H",
 	audioBook1V1: "01M8C3360WSYNBVZ6KXTSZ08NG",
 	audioBook2V1: "01M8C3360W9FRQDWJH96BR5F7S",
@@ -98,18 +104,25 @@ const SEED_IDS = {
 	voiceScarecrow: "01M7Q5CQG6WD4WR3VKMFQPQK3W",
 } as const;
 
-const SEED_STORY_IDS = [SEED_IDS.storyTale, SEED_IDS.storyBook, SEED_IDS.storyDraft];
+const SEED_STORY_IDS = [
+	SEED_IDS.storyTale,
+	SEED_IDS.storyBook,
+	SEED_IDS.storyDraft,
+	SEED_IDS.storyBeta,
+];
 const SEED_CHAPTER_IDS = [
 	SEED_IDS.chapterTale1,
 	SEED_IDS.chapterBook1,
 	SEED_IDS.chapterBook2,
 	SEED_IDS.chapterBook3,
+	SEED_IDS.chapterBeta1,
 ];
 const SEED_CHAPTER_I18N_IDS = [
 	SEED_IDS.chapterI18nTale1En,
 	SEED_IDS.chapterI18nBook1En,
 	SEED_IDS.chapterI18nBook2En,
 	SEED_IDS.chapterI18nBook3En,
+	SEED_IDS.chapterI18nBeta1En,
 ];
 const SEED_AUDIO_IDS = [
 	SEED_IDS.audioTale1V1,
@@ -169,6 +182,7 @@ const AUDIO_ROWS: readonly AudioRow[] = [
 const TALE_SLUG = "seed-the-three-little-pigs";
 const BOOK_SLUG = "seed-the-wonderful-wizard-of-oz";
 const DRAFT_SLUG = "seed-draft-story";
+const BETA_SLUG = "seed-beta-tale";
 
 // ---------------------------------------------------------------------------
 // Collections, cast and voices (task 4.1)
@@ -403,6 +417,10 @@ function buildSeedSql(bytes: number, durationS: number): string {
 		`(${sqlString(SEED_IDS.storyTale)}, 'tale', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'published', ${ts}, ${ts})`,
 		`(${sqlString(SEED_IDS.storyBook)}, 'book', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableInt(4)}, ${sqlNullableInt(9)}, 'published', ${ts}, ${ts})`,
 		`(${sqlString(SEED_IDS.storyDraft)}, 'tale', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'draft', ${ts}, ${ts})`,
+		// add-story-pages (task 2.4): the master row is published — only the en
+		// language version sits in beta (visible with label + noindex, never in
+		// listings, unreachable as draft).
+		`(${sqlString(SEED_IDS.storyBeta)}, 'tale', 'en', ${sqlString("seed")}, ${sqlString("seed:placeholder")}, ${sqlString(pdNotes)}, ${sqlNullableInt(3)}, ${sqlNullableInt(7)}, 'published', ${ts}, ${ts})`,
 	].join(",\n\t");
 
 	// story_i18n gains seo_title/seo_desc in migration 0002; the published
@@ -412,6 +430,7 @@ function buildSeedSql(bytes: number, durationS: number): string {
 		`(${sqlString(SEED_IDS.storyTale)}, 'en', ${sqlString(TALE_SLUG)}, 'The Three Little Pigs', ${sqlString("Three pigs, three houses, and one very out-of-breath wolf: a retelling for bedtime.")}, ${sqlString("A seed retelling of the English fairy tale, written for the Stage 0 spike so the stream, cache and page work has real content to serve.")}, ${sqlString("The Three Little Pigs — a bedtime retelling")}, ${sqlString("Three pigs, three houses and one out-of-breath wolf, retold for bedtime with free AI narration.")}, 'published', ${sqlString("seed")}, ${ts})`,
 		`(${sqlString(SEED_IDS.storyBook)}, 'en', ${sqlString(BOOK_SLUG)}, 'The Wonderful Wizard of Oz', ${sqlString("A cyclone carries Dorothy and Toto to Oz; the first three chapters of the seed book.")}, ${sqlString("Seed chapters one to three, retold for the Stage 0 spike. Chapter 1 is free; chapters 2 and 3 stand in for paid audio.")}, ${sqlString("The Wonderful Wizard of Oz — free first chapters")}, ${sqlString("Read and hear the first chapters of Oz for free; the full book comes with the subscription.")}, 'published', ${sqlString("seed")}, ${ts})`,
 		`(${sqlString(SEED_IDS.storyDraft)}, 'en', ${sqlString(DRAFT_SLUG)}, 'Seed Draft Story', ${sqlString("Draft summary; filled in before review.")}, ${sqlString("Draft about-this-tale text; filled in before review.")}, ${sqlNullableString(null)}, ${sqlNullableString(null)}, 'draft', ${sqlNullableString(null)}, ${sqlNullableInt(null)})`,
+		`(${sqlString(SEED_IDS.storyBeta)}, 'en', ${sqlString(BETA_SLUG)}, 'The Seed Beta Tale', ${sqlString("A beta language version: readable before its full editorial review, out of every listing, and not shown to search engines.")}, ${sqlString("Seeded by add-story-pages (task 2.4) so the beta label and the per-page noindex directive are verifiable end to end. No audio is attached on purpose: the page must render its no-audio note.")}, ${sqlNullableString(null)}, ${sqlNullableString(null)}, 'beta', ${sqlNullableString(null)}, ${sqlNullableInt(null)})`,
 	].join(",\n\t");
 
 	const chapterValues = [
@@ -419,6 +438,7 @@ function buildSeedSql(bytes: number, durationS: number): string {
 		`(${sqlString(SEED_IDS.chapterBook1)}, ${sqlString(SEED_IDS.storyBook)}, 1)`,
 		`(${sqlString(SEED_IDS.chapterBook2)}, ${sqlString(SEED_IDS.storyBook)}, 2)`,
 		`(${sqlString(SEED_IDS.chapterBook3)}, ${sqlString(SEED_IDS.storyBook)}, 3)`,
+		`(${sqlString(SEED_IDS.chapterBeta1)}, ${sqlString(SEED_IDS.storyBeta)}, 1)`,
 	].join(",\n\t");
 
 	const chapterTitles = [
@@ -426,6 +446,7 @@ function buildSeedSql(bytes: number, durationS: number): string {
 		"Chapter 1: The Cyclone",
 		"Chapter 2: The Council with the Munchkins",
 		"Chapter 3: How Dorothy Saved the Scarecrow",
+		"Chapter 1: The Beta Preview",
 	];
 	// chapter_i18n gains script_json/est_minutes/text_version/similarity_flag/
 	// similarity_note in migration 0002: the seed pins text_version 1 and
@@ -437,6 +458,7 @@ function buildSeedSql(bytes: number, durationS: number): string {
 		`(${sqlString(SEED_IDS.chapterI18nBook1En)}, ${sqlString(SEED_IDS.chapterBook1)}, 'en', ${sqlString(chapterTitles[1])}, ${sqlString(BOOK_CHAPTER_TEXTS[0])}, ${sqlNullableString(null)}, 6, 1, 0, ${sqlNullableString(null)}, 'published')`,
 		`(${sqlString(SEED_IDS.chapterI18nBook2En)}, ${sqlString(SEED_IDS.chapterBook2)}, 'en', ${sqlString(chapterTitles[2])}, ${sqlString(BOOK_CHAPTER_TEXTS[1])}, ${sqlNullableString(null)}, 7, 1, 0, ${sqlNullableString(null)}, 'published')`,
 		`(${sqlString(SEED_IDS.chapterI18nBook3En)}, ${sqlString(SEED_IDS.chapterBook3)}, 'en', ${sqlString(chapterTitles[3])}, ${sqlString(BOOK_CHAPTER_TEXTS[2])}, ${sqlNullableString(null)}, 8, 1, 0, ${sqlNullableString(null)}, 'published')`,
+		`(${sqlString(SEED_IDS.chapterI18nBeta1En)}, ${sqlString(SEED_IDS.chapterBeta1)}, 'en', ${sqlString(chapterTitles[4])}, ${sqlString("A beta version of a bedtime tale. The text below the summary is free to read while the version awaits its native review; the page carries the beta label and instructs search engines not to index it.")}, ${sqlNullableString(null)}, 5, 1, 0, ${sqlNullableString(null)}, 'published')`,
 	].join(",\n\t");
 
 	const audioValues = AUDIO_ROWS.map(
@@ -657,7 +679,8 @@ async function main(): Promise<void> {
 		}
 
 		console.log(
-			`seed: done — 3 stories, 4 chapters, 4 chapter_i18n, 4 audio_assets, ` +
+			`seed: done — ${SEED_STORY_IDS.length} stories (1 beta version), ${SEED_CHAPTER_IDS.length} chapters, ` +
+				`${SEED_CHAPTER_I18N_IDS.length} chapter_i18n, ${AUDIO_ROWS.length} audio_assets, ` +
 				`${SEED_COLLECTION_IDS.length} collections (${COLLECTION_I18N_ROWS.length} i18n rows), ` +
 				`${VOICE_ROWS.length} voices, ${STORY_CAST_ROWS.length} cast rows, 1 restriction demo, ` +
 				`${AUDIO_ROWS.length * 2} R2 uploads`,

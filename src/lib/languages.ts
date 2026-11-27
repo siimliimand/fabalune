@@ -10,6 +10,14 @@ export const ENABLED_LANGUAGES = ["en"] as const;
 
 export type Lang = (typeof ENABLED_LANGUAGES)[number];
 
+/** The language every fallback (invalid segment, root page chrome) renders in. */
+export const DEFAULT_LANG = ENABLED_LANGUAGES[0];
+
+/** Display name of each enabled language, in that language (chooser, task 4.1). */
+export const LANGUAGE_NAMES: Record<Lang, string> = {
+	en: "English",
+};
+
 /** Narrows a raw dynamic-segment value to an enabled {@link Lang}. */
 export function isLang(value: string): value is Lang {
 	return (ENABLED_LANGUAGES as readonly string[]).includes(value);

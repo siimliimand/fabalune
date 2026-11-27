@@ -1,0 +1,237 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import {
+	type CatalogFilterState,
+	type FilterableStory,
+	filterStories,
+	isFilterEmpty,
+} from "@/lib/catalog-filters";
+
+/**
+ * The catalog's interactive layer (task 3.2, design decision 4): the page
+ * server-renders the full published list of the language into the initial
+ * HTML — this component renders that same list (client components are
+ * server-rendered too, so nothing depends on scripts for discovery) and
+ * adds the filters over the payload without any network call. Strings arrive
+ * as props: there is no client-side next-intl provider (design decision 5).
+ */
+
+/** Pre-formatted label strings the catalog page passes down. */
+export type CatalogBrowserStrings = {
+	legend: string;
+	clear: string;
+	typeLabel: string;
+	typeAll: string;
+	typeTale: string;
+	typeBook: string;
+	collectionLabel: string;
+	collectionAll: string;
+	ageLabel: string;
+	ageAny: string;
+	ageFrom: string;
+	ageTo: string;
+	lengthLabel: string;
+	lengthAll: string;
+	lengthShort: string;
+	lengthMedium: string;
+	lengthLong: string;
+	resultNone: string;
+	resultOne: string;
+	resultMany: string;
+	empty: string;
+	storyTypeTale: string;
+	storyTypeBook: string;
+	storyAges: string;
+	storyMinutes: string;
+};
+
+/** Minimal "{placeholder}" replacement for the few templated labels. */
+function format(template: string, vars: Record<string, string | number>): string {
+	return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? ""));
+}
+
+const AGE_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+export function CatalogBrowser({
+	stories,
+	collections,
+	strings,
+	storyBasePath,
+}: {
+	stories: FilterableStory[];
+	collections: Array<{ slug: string; name: string }>;
+	strings: CatalogBrowserStrings;
+	/** e.g. "/en/stories" — item hrefs are built from it (absolute, never relative). */
+	storyBasePath: string;
+}) {
+	const [state, setState] = useState<CatalogFilterState>({});
+	const filtered = useMemo(() => filterStories(stories, state), [stories, state]);
+	const dirty = !isFilterEmpty(state);
+
+	const resultLabel =
+		filtered.length === 0
+			? strings.resultNone
+			: filtered.length === 1
+				? strings.resultOne
+				: format(strings.resultMany, { count: filtered.length });
+
+	return (
+		<div>
+			<form
+				aria-label={strings.legend}
+				className="my-4 grid gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2 lg:grid-cols-4"
+			>
+				<label className="text-sm">
+					<span className="mb-1 block font-medium">{strings.typeLabel}</span>
+					<select
+						value={state.type ?? ""}
+						onChange={(event) =>
+							setState((current) => ({
+								...current,
+								type:
+									event.target.value === "" ? undefined : (event.target.value as "tale" | "book"),
+							}))
+						}
+						className="w-full rounded border border-neutral-300 bg-white p-1.5"
+					>
+						<option value="">{strings.typeAll}</option>
+						<option value="tale">{strings.typeTale}</option>
+						<option value="book">{strings.typeBook}</option>
+					</select>
+				</label>
+
+				<label className="text-sm">
+					<span className="mb-1 block font-medium">{strings.collectionLabel}</span>
+					<select
+						value={state.collectionSlug ?? ""}
+						onChange={(event) =>
+							setState((current) => ({
+								...current,
+								collectionSlug: event.target.value === "" ? undefined : event.target.value,
+							}))
+						}
+						className="w-full rounded border border-neutral-300 bg-white p-1.5"
+					>
+						<option value="">{strings.collectionAll}</option>
+						{collections.map((collection) => (
+							<option key={collection.slug} value={collection.slug}>
+								{collection.name}
+							</option>
+						))}
+					</select>
+				</label>
+
+				<fieldset className="text-sm">
+					<legend className="mb-1 font-medium">{strings.ageLabel}</legend>
+					<div className="flex items-center gap-1">
+						<select
+							aria-label={strings.ageFrom}
+							value={state.ageMin ?? ""}
+							onChange={(event) =>
+								setState((current) => ({
+									...current,
+									ageMin: event.target.value === "" ? undefined : Number(event.target.value),
+								}))
+							}
+							className="w-full rounded border border-neutral-300 bg-white p-1.5"
+						>
+							<option value="">{strings.ageAny}</option>
+							{AGE_OPTIONS.map((age) => (
+								<option key={age} value={age}>
+									{age}
+								</option>
+							))}
+						</select>
+						<span aria-hidden="true">–</span>
+						<select
+							aria-label={strings.ageTo}
+							value={state.ageMax ?? ""}
+							onChange={(event) =>
+								setState((current) => ({
+									...current,
+									ageMax: event.target.value === "" ? undefined : Number(event.target.value),
+								}))
+							}
+							className="w-full rounded border border-neutral-300 bg-white p-1.5"
+						>
+							<option value="">{strings.ageAny}</option>
+							{AGE_OPTIONS.map((age) => (
+								<option key={age} value={age}>
+									{age}
+								</option>
+							))}
+						</select>
+					</div>
+				</fieldset>
+
+				<label className="text-sm">
+					<span className="mb-1 block font-medium">{strings.lengthLabel}</span>
+					<select
+						value={state.lengthBucket ?? ""}
+						onChange={(event) =>
+							setState((current) => ({
+								...current,
+								lengthBucket:
+									event.target.value === ""
+										? undefined
+										: (event.target.value as "short" | "medium" | "long"),
+							}))
+						}
+						className="w-full rounded border border-neutral-300 bg-white p-1.5"
+					>
+						<option value="">{strings.lengthAll}</option>
+						<option value="short">{strings.lengthShort}</option>
+						<option value="medium">{strings.lengthMedium}</option>
+						<option value="long">{strings.lengthLong}</option>
+					</select>
+				</label>
+			</form>
+
+			<div className="flex items-center justify-between">
+				<p aria-live="polite" className="text-sm text-neutral-500">
+					{resultLabel}
+				</p>
+				{dirty && (
+					<button
+						type="button"
+						onClick={() => setState({})}
+						className="text-sm underline hover:no-underline"
+					>
+						{strings.clear}
+					</button>
+				)}
+			</div>
+
+			{filtered.length === 0 ? (
+				<p className="my-8 text-center text-neutral-500">{strings.empty}</p>
+			) : (
+				<ul className="my-4 grid gap-3 sm:grid-cols-2">
+					{filtered.map((story) => (
+						<li
+							key={story.slug}
+							className="rounded-lg border border-neutral-200 p-4 transition-colors hover:border-neutral-400"
+						>
+							<h3 className="font-semibold">
+								<Link href={`${storyBasePath}/${story.slug}`} className="hover:underline">
+									{story.title}
+								</Link>
+							</h3>
+							<p className="mt-1 text-sm text-neutral-500">
+								{story.type === "tale" ? strings.storyTypeTale : strings.storyTypeBook}
+								{" · "}
+								{format(strings.storyAges, { min: story.ageMin, max: story.ageMax })}
+								{" · "}
+								{story.totalMinutes !== null
+									? format(strings.storyMinutes, { minutes: story.totalMinutes })
+									: strings.lengthAll}
+							</p>
+							<p className="mt-2 text-sm text-neutral-700">{story.summary}</p>
+						</li>
+					))}
+				</ul>
+			)}
+		</div>
+	);
+}

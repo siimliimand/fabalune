@@ -1,14 +1,27 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { isLang } from "@/lib/languages";
+import { sectionPath } from "@/lib/sections";
 
 /**
- * Language segment layout (design decision 8).
+ * Language segment layout (design decision 8, add-story-pages task 4.2).
  *
  * There is no middleware/proxy (Next.js 16 "proxy.ts" support in OpenNext is
  * experimental and on-demand ISR requests bypass it), so language validation
  * lives here: any URL whose first segment is not an enabled language renders
  * the 404 page. The root layout owns `<html lang>`; this layout must not
  * restructure it.
+ *
+ * This is also where `setRequestLocale(lang)` runs for the whole request —
+ * without middleware, next-intl only learns the locale through that call,
+ * and without it every getTranslations() would fall back to the request
+ * headers and opt the ISR pages into dynamic rendering. Pages call it too
+ * (their generateMetadata can run in its own scope); the call is cached per
+ * render, so repeats are free.
+ *
+ * The header/footer chrome carries the mandatory editorial disclosure line
+ * (AI-narration label) on every page of the language tree.
  */
 export default async function LangLayout({
 	children,
@@ -21,5 +34,35 @@ export default async function LangLayout({
 	if (!isLang(lang)) {
 		notFound();
 	}
-	return children;
+	setRequestLocale(lang);
+
+	const t = await getTranslations("nav");
+	const storiesHref = sectionPath(lang, "stories");
+
+	return (
+		<div className="mx-auto flex min-h-screen max-w-3xl flex-col px-4">
+			<header className="flex items-baseline justify-between py-4">
+				<Link href={`/${lang}`} className="text-lg font-semibold">
+					{t("siteName")}
+				</Link>
+				<nav aria-label={t("stories")} className="text-sm">
+					<Link href={storiesHref} className="hover:underline">
+						{t("stories")}
+					</Link>
+				</nav>
+			</header>
+			<main className="flex-1">{children}</main>
+			<footer className="border-t border-neutral-200 py-6 text-xs text-neutral-500">
+				<p>{t("footerNote")}</p>
+				<p className="mt-2 flex gap-3">
+					<Link href={`/${lang}/about`} className="underline hover:no-underline">
+						{t("about")}
+					</Link>
+					<Link href={`/${lang}/editorial-policy`} className="underline hover:no-underline">
+						{t("editorialPolicy")}
+					</Link>
+				</p>
+			</footer>
+		</div>
+	);
 }

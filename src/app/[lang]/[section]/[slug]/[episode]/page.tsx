@@ -1,0 +1,156 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AboutBlock } from "@/components/story/AboutBlock";
+import { BetaLabel } from "@/components/story/BetaLabel";
+import { Breadcrumbs } from "@/components/story/Breadcrumbs";
+import { LockedPanel } from "@/components/story/LockedPanel";
+import { Paragraphs } from "@/components/story/Paragraphs";
+import { Player } from "@/components/story/Player";
+import { isLang } from "@/lib/languages";
+import { resolveSection, sectionPath } from "@/lib/sections";
+import { getStoryPage } from "@/lib/stories";
+
+export async function generateStaticParams() {
+	return [];
+}
+
+export const dynamicParams = true;
+
+/** The canonical episode parameter: a positive integer without leading zeros. */
+const EPISODE_PATTERN = /^[1-9]\d*$/;
+
+export async function generateMetadata({
+	params,
+}: {
+	params: Promise<{ lang: string; section: string; slug: string; episode: string }>;
+}): Promise<Metadata> {
+	const { lang, section, slug, episode } = await params;
+	if (
+		!isLang(lang) ||
+		resolveSection(lang, section) !== "stories" ||
+		!EPISODE_PATTERN.test(episode)
+	) {
+		return {};
+	}
+	const page = await getStoryPage(lang, slug);
+	if (page?.story.type !== "book") {
+		return {};
+	}
+	const number = Number(episode);
+	const chapter = page.chapters.find(({ chapter }) => chapter.number === number);
+	if (!chapter) {
+		return {};
+	}
+	const metadata: Metadata = {
+		// chapter_i18n carries no SEO columns (migration 0002): fall back to
+		// the episode title and the story summary.
+		title: `${chapter.i18n.title} — ${page.i18n.title}`,
+		description: page.i18n.summary,
+	};
+	if (page.i18n.status === "beta") {
+		metadata.robots = { index: false, follow: false };
+	}
+	return metadata;
+}
+
+/**
+ * The episode page (content-catalog "Story addresses"): digits-only episode
+ * parameter — anything else 404s — out-of-range numbers 404, and a tale (no
+ * episodes; its single chapter is the tale page) 404s too. A free episode
+ * renders text plus the player; a paid episode renders the SAME text with
+ * the LockedPanel instead of the player (the access model: text stays free
+ * to read, audio is the subscription line), per design decision 6.
+ */
+export default async function EpisodePage({
+	params,
+}: {
+	params: Promise<{ lang: string; section: string; slug: string; episode: string }>;
+}) {
+	const { lang, section, slug, episode } = await params;
+	if (!isLang(lang)) {
+		notFound();
+	}
+	setRequestLocale(lang);
+	if (resolveSection(lang, section) !== "stories" || !EPISODE_PATTERN.test(episode)) {
+		notFound();
+	}
+
+	const page = await getStoryPage(lang, slug);
+	if (page?.story.type !== "book") {
+		notFound();
+	}
+	const number = Number(episode);
+	const index = page.chapters.findIndex(({ chapter }) => chapter.number === number);
+	const current = page.chapters[index];
+	if (index === -1 || !current) {
+		notFound();
+	}
+	const { i18n, audio, isFree } = current;
+	const t = await getTranslations("story");
+	const storiesBase = sectionPath(lang, "stories");
+	const bookHref = `${storiesBase}/${slug}`;
+	const episodeHref = (episodeNumber: number) => `${bookHref}/${episodeNumber}`;
+	const previous = page.chapters[index - 1];
+	const next = page.chapters[index + 1];
+
+	const breadcrumbs = [
+		{ label: t("breadcrumbHome"), href: `/${lang}` },
+		{ label: t("breadcrumbStories"), href: storiesBase },
+		{ label: page.i18n.title, href: bookHref },
+		{ label: t("episode", { number }), href: episodeHref(number) },
+	];
+
+	return (
+		<article className="py-4">
+			<Breadcrumbs items={breadcrumbs} />
+			<p className="mt-3 text-sm text-neutral-500">
+				<Link href={bookHref} className="hover:underline">
+					{page.i18n.title}
+				</Link>{" "}
+				{page.i18n.status === "beta" && <BetaLabel />}
+			</p>
+			<h1 className="mt-1 text-3xl font-semibold">{i18n.title}</h1>
+
+			{isFree ? (
+				audio && (
+					<Player assetId={audio.id} label={`${t("listenEpisode", { number })}: ${i18n.title}`} />
+				)
+			) : (
+				<LockedPanel />
+			)}
+			{isFree && !audio && <p className="mt-4 text-sm text-neutral-500">{t("audioPending")}</p>}
+
+			<div className="mt-4 space-y-4 text-lg leading-relaxed text-neutral-900">
+				<Paragraphs md={i18n.textMd} />
+			</div>
+
+			<nav aria-label={t("episodes")} className="mt-8 flex justify-between text-sm">
+				{previous ? (
+					<Link href={episodeHref(previous.chapter.number)} className="hover:underline">
+						← {t("previousEpisode")}
+					</Link>
+				) : (
+					<span />
+				)}
+				<Link href={bookHref} className="hover:underline">
+					{t("allEpisodes")}
+				</Link>
+				{next ? (
+					<Link href={episodeHref(next.chapter.number)} className="hover:underline">
+						{t("nextEpisode")} →
+					</Link>
+				) : (
+					<span />
+				)}
+			</nav>
+
+			<AboutBlock
+				aboutMd={page.i18n.aboutMd}
+				reviewedBy={page.i18n.reviewedBy}
+				policyHref={`/${lang}/editorial-policy`}
+			/>
+		</article>
+	);
+}
