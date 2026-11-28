@@ -174,3 +174,16 @@ after the A/B; the staging manifest's +$0.021 is real, ledgered spend.
 
 Config seam: `LLM_MODEL` stays the fallback; a model swap is now three env
 lines, no code. Next title inherits the new models automatically.
+
+**Model update (2026-11-28):** the narration model moved to **`eleven_v4`** —
+the owner's quality call ("much better, not like AI voice"), live-smoked
+through the provider seam first: line TTS and the dialogue endpoint both
+accept `eleven_v4` with our `mp3_44100_192` format and voice settings (audible
+sample: 5.15 s, −23.5 dB mean). The comparison above stays as recorded
+history. Functional upgrade: v4 honours dictionary **phoneme** tags (and
+non-English IPA requires v4-class models), where `multilingual_v2` honoured
+alias tags only. New caveat: v4 interprets `[bracketed]` inline audio tags —
+script text must not contain brackets. The plan's open question about v4's
+per-request character limit is answered: 100,000 via the API. Config defaults
+and `.env.pipeline.example` updated; the pigs staging audio above was produced
+by `multilingual_v2` and stays until the owner chooses to re-voice it.

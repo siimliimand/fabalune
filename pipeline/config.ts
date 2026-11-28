@@ -81,15 +81,23 @@ export const pipelineFileSchema = z.object({
 		.string()
 		.refine((v) => v === "" || v === "true" || v === "false", "must be true or false")
 		.default("false"),
-	/** The narration model id (the first-title run compares models — task 6.3). */
-	ELEVENLABS_MODEL: z.string().default("eleven_multilingual_v2"),
 	/**
-	 * The Text-to-Dialogue model — SEPARATE from ELEVENLABS_MODEL because
-	 * multilingual_v2 does not support the dialogue endpoint (verified live
-	 * 2026-11-27: "Model 'eleven_multilingual_v2' does not support
-	 * dialogue"). eleven_v3 is the dialogue endpoint's documented model.
+	 * The narration model. `eleven_v4` since 2026-11-28 (owner's quality
+	 * decision — "not like AI voice"; live-smoked through this seam: line TTS
+	 * + dialogue endpoint both accept it with our mp3_44100_192 format and
+	 * voice settings, 100k-char API limit). v4 honours dictionary PHONEME
+	 * tags (multilingual_v2 skipped them — alias-only) and non-English IPA
+	 * NEEDS v4-class models. Caveat: v4 reads [square-bracket] inline audio
+	 * tags ([pause], [whispers]) — script text must not contain brackets.
 	 */
-	ELEVENLABS_DIALOGUE_MODEL: z.string().default("eleven_v3"),
+	ELEVENLABS_MODEL: z.string().default("eleven_v4"),
+	/**
+	 * The Text-to-Dialogue model — SEPARATE from ELEVENLABS_MODEL so the two
+	 * endpoints can be A/B'd independently (multilingual_v2 rejected the
+	 * dialogue endpoint, verified live 2026-11-27). eleven_v4 accepts the
+	 * dialogue endpoint too (live-verified 2026-11-28).
+	 */
+	ELEVENLABS_DIALOGUE_MODEL: z.string().default("eleven_v4"),
 	LLM_API_KEY: z.string().default(""),
 	LLM_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
 	LLM_MODEL: z.string().default(""),
