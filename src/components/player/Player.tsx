@@ -76,6 +76,8 @@ export type PlayerStrings = {
 	sleepEndOfEpisode: string;
 	/** Shown after a natural end when the next episode is locked. */
 	lockedNextHint: string;
+	/** Shown when the audio element reports a load error; play is the retry. */
+	audioError: string;
 	narrationNote: string;
 	fallback: string;
 };
@@ -157,6 +159,10 @@ export function Player({
 	const [currentTime, setCurrentTime] = useState(0);
 	const [duration, setDuration] = useState(0);
 	const [lockedHintShown, setLockedHintShown] = useState(false);
+	/** Audio is buffering (waiting) after a play request — the clock shows "…". */
+	const [audioBusy, setAudioBusy] = useState(false);
+	/** The audio element reported a load error — the line below the controls. */
+	const [audioFailed, setAudioFailed] = useState(false);
 	const [sleepChoice, setSleepChoice] = useState<string>("off");
 	/** Seconds until the armed deadline — the visible countdown's source. */
 	const [sleepRemainingS, setSleepRemainingS] = useState<number | null>(null);
@@ -587,6 +593,20 @@ export function Player({
 		audio.addEventListener("pause", onPause);
 		audio.addEventListener("timeupdate", onTimeUpdate);
 		audio.addEventListener("ended", onEnded);
+		// Buffering and failure feedback (the re-critique's P1: tapping play
+		// into `preload="none"` must never look like a dead button).
+		const onWaiting = () => setAudioBusy(true);
+		const onPlaying = () => {
+			setAudioBusy(false);
+			setAudioFailed(false);
+		};
+		const onError = () => {
+			setAudioBusy(false);
+			setAudioFailed(true);
+		};
+		audio.addEventListener("waiting", onWaiting);
+		audio.addEventListener("playing", onPlaying);
+		audio.addEventListener("error", onError);
 		window.addEventListener("pagehide", onPageHide);
 		document.addEventListener("visibilitychange", onVisibilityChange);
 		return () => {
@@ -595,6 +615,9 @@ export function Player({
 			audio.removeEventListener("pause", onPause);
 			audio.removeEventListener("timeupdate", onTimeUpdate);
 			audio.removeEventListener("ended", onEnded);
+			audio.removeEventListener("waiting", onWaiting);
+			audio.removeEventListener("playing", onPlaying);
+			audio.removeEventListener("error", onError);
 			window.removeEventListener("pagehide", onPageHide);
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 		};
@@ -606,6 +629,11 @@ export function Player({
 			return;
 		}
 		ensureGainGraph();
+		// After a load error the element stays in the failed state until it is
+		// reset — play doubles as the retry (the re-critique's P1).
+		if (audio.error) {
+			audio.load();
+		}
 		if (audio.paused) {
 			if (!resumeAttemptedRef.current) {
 				resumeAttemptedRef.current = true;
@@ -637,7 +665,7 @@ export function Player({
 	const sliderValue = duration > 0 ? Math.min(currentTime, duration) : 0;
 
 	return (
-		<section aria-label={label} className="my-3">
+		<section aria-label={label} className="my-3" aria-busy={audioBusy || undefined}>
 			{/* crossOrigin="anonymous": without a CORS-approved fetch the Web Audio gain graph (created on first play) MUST output silence for cross-origin media — see the component docblock. */}
 			{/* biome-ignore lint/a11y/useMediaCaption: narration audio has no caption track yet — the editorial-format change owns transcripts/captions; the AI-narration note stays visible below. */}
 			<audio
@@ -668,7 +696,7 @@ export function Player({
 					)}
 				</button>
 				<span className="text-xs tabular-nums text-neutral-600" aria-hidden="true">
-					{formatTime(currentTime)} / {formatTime(duration)}
+					{audioBusy ? "…" : formatTime(currentTime)} / {formatTime(duration)}
 				</span>
 				<input
 					type="range"
@@ -714,6 +742,11 @@ export function Player({
 					<Link href={lockedNextHref} className="hover:underline">
 						{strings.lockedNextHint}
 					</Link>
+				</p>
+			)}
+			{audioFailed && (
+				<p role="alert" className="mt-2 text-sm text-neutral-500">
+					{strings.audioError}
 				</p>
 			)}
 			<p className="mt-1 text-xs text-neutral-500">{strings.narrationNote}</p>

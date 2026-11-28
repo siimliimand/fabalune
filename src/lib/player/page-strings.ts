@@ -26,6 +26,7 @@ export async function getPlayerStrings(): Promise<PlayerStrings> {
 		sleepMinutes: t.raw("sleepMinutes") as string,
 		sleepEndOfEpisode: t("sleepEndOfEpisode"),
 		lockedNextHint: t("lockedNextHint"),
+		audioError: t("audioError"),
 		narrationNote: t("narrationNote"),
 		fallback: t("fallback"),
 	};

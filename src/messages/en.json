@@ -45,7 +45,7 @@
 			},
 			"age": {
 				"label": "Age",
-				"any": "Any age",
+				"any": "Any",
 				"from": "From",
 				"to": "to"
 			},
@@ -96,6 +96,7 @@
 		"sleepMinutes": "{minutes} min",
 		"sleepEndOfEpisode": "End of this episode",
 		"lockedNextHint": "The next episode is part of the subscription — the text stays free.",
+		"audioError": "The audio didn't load — check the connection and try again.",
 		"bedtime": "Bedtime mode",
 		"bedtimeOn": "Bedtime mode is on",
 		"bedtimeOff": "Bedtime mode is off"

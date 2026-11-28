@@ -71,7 +71,7 @@ export function EmailPreferencesSection({
 				<p className="mt-3">
 					<a
 						href={`/${lang}/signin`}
-						className="rounded bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
+						className="rounded border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
 					>
 						{strings.signInAction}
 					</a>

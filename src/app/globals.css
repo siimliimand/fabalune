@@ -114,7 +114,10 @@ body {
 	background: #2a251f;
 }
 [data-bedtime="on"] .bedtime-scope .bg-neutral-900 {
-	background: #1e1913;
+	background: #2e2822;
+}
+[data-bedtime="on"] .bedtime-scope .border-neutral-900 {
+	border-color: #524b43;
 }
 [data-bedtime="on"] .bedtime-scope .bg-white {
 	background: #1b1712;

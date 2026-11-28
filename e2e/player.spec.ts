@@ -252,6 +252,20 @@ test("autoplay navigates to the next free episode and starts it from zero", asyn
 		});
 });
 
+test("a stream failure names the problem instead of staying silent", async ({ page }) => {
+	// Registered AFTER the fixture route: the last handler wins, so every
+	// stream request now fails hard. The player must say so (the re-critique's
+	// P1 — a real failure must be distinguishable from a slow network), and
+	// play stays available as the retry.
+	await page.route("**/api/stream/**", (route) => route.fulfill({ status: 404, body: "missing" }));
+	await page.goto(TALE_PATH);
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	// filter: Next injects its own role="alert" route announcer.
+	await expect(page.getByRole("alert").filter({ hasText: "didn't load" })).toBeVisible({
+		timeout: 15_000,
+	});
+});
+
 test("a natural end at the paywall points at the locked episode instead of stopping silently", async ({
 	page,
 }) => {

@@ -186,6 +186,8 @@ The slate-gray ladder (Tailwind `neutral-*`, all load-bearing):
 
 The sanctioned dark presentation (`[data-bedtime="on"]`, applied pre-paint from the listener's persisted choice): **Bedtime Background** #14110d (warm near-black), **Bedtime Text** #b3a899 (warm parchment), strong text #c9beb0, muted #8d8275, borders #332e28 / #3a342d, hover wash #1f1a15. The whole `[lang]` content column additionally dims to 0.88 opacity. No bedtime text reaches full white — the palette sits deliberately below it.
 
+The full remap ladder lives in `globals.css` (`[data-bedtime="on"] .bedtime-scope …`) and covers every neutral/green/amber/red utility in use — text #c9beb0 / #bdb2a4 / #a2978a / #8d8275 / #7a7062, surfaces #1b1712 / #1f1a15 / #2a251f / #2e2822, borders #332e28 → #524b43, green #1e2a20 + #a3c3a5, amber #2a2318 + #a98a56 / #b0955c, red #6f2a24 + #c98f85. **Primary buttons keep a drawn edge in bedtime:** they lift to #2e2822 inside a #524b43 border — never a borderless dark chip on a dark card (the 2026-11-28 re-critique's finding).
+
 ### Named Rules
 
 **The Color-Means-Something Rule.** Color never decorates. Amber = beta, green = free, red = favorite or error — each hue has exactly one job. A new color may only enter the system carrying a new meaning, never as ornament.

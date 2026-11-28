@@ -213,11 +213,11 @@ export function CatalogBrowser({
 							key={story.slug}
 							className="rounded-lg border border-neutral-200 p-4 transition-colors hover:border-neutral-400"
 						>
-							<h3 className="font-semibold">
+							<h2 className="font-semibold">
 								<Link href={`${storyBasePath}/${story.slug}`} className="hover:underline">
 									{story.title}
 								</Link>
-							</h3>
+							</h2>
 							<p className="mt-1 text-sm text-neutral-500">
 								{story.type === "tale" ? strings.storyTypeTale : strings.storyTypeBook}
 								{" · "}

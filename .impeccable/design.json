@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-11-28T18:46:51Z",
+	"generatedAt": "2026-11-28",
 	"title": "Design System: Fabaluna",
 	"extensions": {
 		"colorMeta": {
@@ -24,9 +24,21 @@
 				"displayName": "Ink Secondary",
 				"canonical": "#404040"
 			},
-			"ink-muted": { "role": "primary", "displayName": "Ink Muted", "canonical": "#525252" },
-			"ink-soft": { "role": "neutral", "displayName": "Ink Soft", "canonical": "#737373" },
-			"ink-faint": { "role": "neutral", "displayName": "Ink Faint", "canonical": "#a3a3a3" },
+			"ink-muted": {
+				"role": "primary",
+				"displayName": "Ink Muted",
+				"canonical": "#525252"
+			},
+			"ink-soft": {
+				"role": "neutral",
+				"displayName": "Ink Soft",
+				"canonical": "#737373"
+			},
+			"ink-faint": {
+				"role": "neutral",
+				"displayName": "Ink Faint",
+				"canonical": "#a3a3a3"
+			},
 			"paper": {
 				"role": "neutral",
 				"displayName": "Paper",
@@ -42,13 +54,35 @@
 					"#ffffff"
 				]
 			},
-			"paper-dim": { "role": "neutral", "displayName": "Paper Dim", "canonical": "#fafafa" },
-			"paper-tint": { "role": "neutral", "displayName": "Paper Tint", "canonical": "#f5f5f5" },
-			"hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#e5e5e5" },
+			"paper-dim": {
+				"role": "neutral",
+				"displayName": "Paper Dim",
+				"canonical": "#fafafa"
+			},
+			"paper-tint": {
+				"role": "neutral",
+				"displayName": "Paper Tint",
+				"canonical": "#f5f5f5"
+			},
+			"paper-warm": {
+				"role": "neutral",
+				"displayName": "Paper Warm",
+				"canonical": "#faf7ef"
+			},
+			"hairline": {
+				"role": "neutral",
+				"displayName": "Hairline",
+				"canonical": "#e5e5e5"
+			},
 			"hairline-strong": {
 				"role": "neutral",
 				"displayName": "Hairline Strong",
 				"canonical": "#d4d4d4"
+			},
+			"hairline-warm": {
+				"role": "neutral",
+				"displayName": "Hairline Warm",
+				"canonical": "#e7e0d2"
 			},
 			"amber-soft": {
 				"role": "secondary",
@@ -65,7 +99,11 @@
 					"#fffbeb"
 				]
 			},
-			"amber": { "role": "secondary", "displayName": "Ember Amber", "canonical": "#92400e" },
+			"amber": {
+				"role": "secondary",
+				"displayName": "Ember Amber",
+				"canonical": "#92400e"
+			},
 			"amber-deep": {
 				"role": "secondary",
 				"displayName": "Ember Amber (deep)",
@@ -106,7 +144,11 @@
 					"#fee2e2"
 				]
 			},
-			"error-red": { "role": "tertiary", "displayName": "Error Red", "canonical": "#b91c1c" },
+			"error-red": {
+				"role": "tertiary",
+				"displayName": "Error Red",
+				"canonical": "#b91c1c"
+			},
 			"bedtime-bg": {
 				"role": "neutral",
 				"displayName": "Bedtime Background",
@@ -122,7 +164,11 @@
 					"#b3a899"
 				]
 			},
-			"bedtime-text": { "role": "primary", "displayName": "Bedtime Text", "canonical": "#b3a899" },
+			"bedtime-text": {
+				"role": "primary",
+				"displayName": "Bedtime Text",
+				"canonical": "#b3a899"
+			},
 			"bedtime-text-strong": {
 				"role": "primary",
 				"displayName": "Bedtime Text Strong",
@@ -181,7 +227,16 @@
 				"purpose": "transition-colors on interactive surfaces — the only motion in the system. No transforms, no translates."
 			}
 		],
-		"breakpoints": [{ "name": "sm", "value": "640px" }, { "name": "lg", "value": "1024px" }]
+		"breakpoints": [
+			{
+				"name": "sm",
+				"value": "640px"
+			},
+			{
+				"name": "lg",
+				"value": "1024px"
+			}
+		]
 	},
 	"components": [
 		{
