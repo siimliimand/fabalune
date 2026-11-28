@@ -1,0 +1,125 @@
+/**
+ * POST /api/account/delete — the transactional account wipe (add-free-accounts
+ * task 2.3, design decision 5). Session-gated; refuses while a subscription
+ * holds money (409, the UI tells the user to cancel first — the portal
+ * itself arrives with C14); otherwise deletes EVERY row keyed by the user in
+ * ONE `db.batch` (transactional on the D1 binding):
+ *
+ *   session, account, favorites, progress, email_preferences,
+ *   listen_user_days, the user row, and the verification rows whose embedded
+ *   JSON email matches (magic-link tokens store the address in
+ *   `verification.value`'s JSON — undelivered/expire rows would otherwise
+ *   outlive the account).
+ *
+ * Raw listen events keep their aggregate honesty: `listen_events.user_id`
+ * is set to NULL (identity gone, anonymous aggregates stay). This is the
+ * standing rule (design decision 5's risk note): any change that adds a
+ * per-user table adds its delete here in the same change.
+ *
+ * After the wipe the better-auth session rows are gone, so the session
+ * cookie no longer resolves — the client signs out and redirects home.
+ */
+
+import { and, eq, inArray, sql } from "drizzle-orm";
+import type { Db } from "../../db/client";
+import {
+	account,
+	emailPreferences,
+	favorites,
+	listenEvents,
+	listenUserDays,
+	progress,
+	session,
+	subscriptions,
+	user,
+	verification,
+} from "../../db/schema";
+
+/** Subscription statuses that hold or promise money: deletion waits. */
+const BLOCKING_STATUSES = ["active", "trialing", "past_due"] as const;
+
+export type DeleteAccountDeps = {
+	db: Db;
+	getSession: () => Promise<string | null>;
+};
+
+function jsonError(message: string, status: number): Response {
+	return new Response(JSON.stringify({ error: message }), {
+		status,
+		headers: { "content-type": "application/json" },
+	});
+}
+
+/**
+ * The wipe. Exported for the workers test's table-by-row assertions and for
+ * a future admin tool; the route handler is the only caller in the app.
+ */
+export async function deleteAccountData(db: Db, userId: string): Promise<void> {
+	// The email is needed BEFORE the user row goes: verification rows store
+	// the address in their JSON value, not the user id.
+	const [row] = await db
+		.select({ email: user.email })
+		.from(user)
+		.where(eq(user.id, userId))
+		.limit(1);
+	const email = row?.email;
+
+	await db.batch([
+		// Children first (explicit, though session/account also cascade), then
+		// the user row last — one transaction, all-or-nothing.
+		db.delete(session).where(eq(session.userId, userId)),
+		db.delete(account).where(eq(account.userId, userId)),
+		db.delete(favorites).where(eq(favorites.userId, userId)),
+		db.delete(progress).where(eq(progress.userId, userId)),
+		db.delete(emailPreferences).where(eq(emailPreferences.userId, userId)),
+		db.delete(listenUserDays).where(eq(listenUserDays.userId, userId)),
+		...(email
+			? [
+					db
+						.delete(verification)
+						.where(sql`json_extract(${verification.value}, '$.email') = ${email}`),
+				]
+			: []),
+		db.delete(user).where(eq(user.id, userId)),
+		// Identity out of the raw events; the anonymous aggregates stay.
+		db
+			.update(listenEvents)
+			.set({ userId: null })
+			.where(
+				inArray(
+					listenEvents.id,
+					db
+						.select({ id: listenEvents.id })
+						.from(listenEvents)
+						.where(eq(listenEvents.userId, userId)),
+				),
+			),
+	]);
+}
+
+/**
+ * POST /api/account/delete — the guarded wipe.
+ */
+export async function handleDeleteAccount(deps: DeleteAccountDeps): Promise<Response> {
+	const userId = await deps.getSession();
+	if (userId === null) {
+		return jsonError("sign in required", 401);
+	}
+
+	const blocking = await deps.db
+		.select({ id: subscriptions.id })
+		.from(subscriptions)
+		.where(
+			and(eq(subscriptions.userId, userId), inArray(subscriptions.status, [...BLOCKING_STATUSES])),
+		)
+		.limit(1);
+
+	if (blocking.length > 0) {
+		// The baseline's cancel-first scenario. Machine-readable `error`, so
+		// the UI can branch without parsing prose.
+		return jsonError("cancel-first", 409);
+	}
+
+	await deleteAccountData(deps.db, userId);
+	return new Response(null, { status: 204 });
+}

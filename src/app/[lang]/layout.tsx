@@ -54,9 +54,15 @@ export default async function LangLayout({
 				<Link href={`/${lang}`} className="text-lg font-semibold">
 					{t("siteName")}
 				</Link>
-				<nav aria-label={t("stories")} className="text-sm">
+				<nav aria-label={t("stories")} className="flex gap-4 text-sm">
 					<Link href={storiesHref} className="hover:underline">
 						{t("stories")}
+					</Link>
+					{/* Plain link, no per-user state: ISR-safe by design (design
+					    decision 1). Signed-out visitors get the account page's
+					    sign-in prompt. */}
+					<Link href={`/${lang}/account`} className="hover:underline">
+						{t("account")}
 					</Link>
 				</nav>
 			</header>

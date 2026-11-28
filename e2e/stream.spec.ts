@@ -91,7 +91,7 @@ const EMAIL_LITERAL = `'${EMAIL}'`;
 /** Prefix the magic-link plugin puts before the token in verification.identifier. */
 const IDENTIFIER_PREFIX = "magic-link:";
 /** The sign-in form's fixed post-verify landing page (same as signin.spec.ts). */
-const CALLBACK_URL = "/dev";
+const CALLBACK_URL = "/en/account";
 
 // Per-run subscription identity. subscriptions.provider_sub_id is the natural
 // unique key (unique() in the schema), so a rerun deletes-then-inserts by it.
@@ -323,9 +323,11 @@ test.beforeAll(async ({ browser }) => {
 
 	// Sign in through the REAL form (same technique as e2e/signin.spec.ts): the
 	// browser fetch carries the Origin header better-auth's CSRF check needs.
+	// The localized surface /en/signin (the spike's /signin page is deleted —
+	// add-free-accounts design decision 1).
 	const context = await browser.newContext();
 	const page = await context.newPage();
-	await page.goto("/signin");
+	await page.goto("/en/signin");
 	await page.getByLabel("Email").fill(EMAIL);
 	await page.getByRole("button", { name: "Send sign-in link" }).click();
 	await expect(page.getByRole("status")).toContainText("a link is on its way");
@@ -350,16 +352,16 @@ test.beforeAll(async ({ browser }) => {
 		.toBe("stored");
 	expect(magicToken).toMatch(/^[a-zA-Z]{32}$/);
 
-	// GET /api/auth/magic-link/verify?token=…&callbackURL=/dev consumes the row,
-	// sets the session cookie and 302s to the callback.
+	// GET /api/auth/magic-link/verify?token=…&callbackURL=/en/account consumes
+	// the row, sets the session cookie and 302s to the callback.
 	const url = new URL("/api/auth/magic-link/verify", BASE_URL);
 	url.searchParams.set("token", magicToken ?? "");
 	url.searchParams.set("callbackURL", CALLBACK_URL);
 	const response = await page.goto(url.toString());
 	expect(response?.status()).toBe(200); // final response after the redirect
-	await expect(page).toHaveURL(/\/dev$/);
-	await expect(page.getByText("Signed in.")).toBeVisible();
+	await expect(page).toHaveURL(/\/en\/account$/);
 	await expect(page.getByText(EMAIL)).toBeVisible();
+	await expect(page.getByText("Sign in to see your favorites")).not.toBeVisible();
 	signedInState = await context.storageState();
 	await context.close();
 

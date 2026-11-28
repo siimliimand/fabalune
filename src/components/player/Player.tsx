@@ -11,6 +11,13 @@ import {
 	setStopAfter,
 } from "@/lib/player/autoplay";
 import {
+	loadServerProgress,
+	PROGRESS_SAVE_THROTTLE_MS,
+	pickResumePosition,
+	saveServerProgress,
+	sendProgressBeacon,
+} from "@/lib/player/progress-sync";
+import {
 	clearPosition,
 	loadPosition,
 	type StoredPosition,
@@ -128,6 +135,12 @@ export function Player({
 	const pendingResumeRef = useRef<StoredPosition | null>(null);
 	const lastPositionStateAtRef = useRef(0);
 	const mountedRef = useRef(false);
+	// Server progress sync (add-free-accounts task 3.4, design decision 4):
+	// signedInRef gates the save POSTs (anonymous visitors never fire them —
+	// the mount GET's 401 decided that), lastServerSaveAtRef throttles them
+	// to the device-local store's cadence.
+	const signedInRef = useRef(false);
+	const lastServerSaveAtRef = useRef(0);
 
 	const [playing, setPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
@@ -411,6 +424,48 @@ export function Player({
 			send: beaconSender(),
 		});
 
+		// Server progress sync (add-free-accounts task 3.4): one GET on
+		// mount. 401 → signedIn=false, exactly today's device-local
+		// behaviour (and no save POSTs ever fire). Otherwise the WINNER of
+		// the device-local and server positions becomes the pending resume —
+		// newest updatedAt wins; a server-absent position keeps the local
+		// one, so a position earned anonymously survives the first sign-in.
+		// Failures never disturb playback. The eligibility guards
+		// (shouldResume) still apply at loadedmetadata, so a stored tail
+		// position never resumes.
+		signedInRef.current = false;
+		lastServerSaveAtRef.current = 0;
+		void (async () => {
+			try {
+				const local = loadPosition(window.localStorage, chapterId);
+				const { server, signedIn } = await loadServerProgress(chapterI18nId);
+				signedInRef.current = signedIn;
+				const winner = pickResumePosition(local, server);
+				// A play that already started (autoplay handoff, or the user was
+				// faster than the network) keeps its own resume decision.
+				if (!resumeAttemptedRef.current && winner !== null) {
+					pendingResumeRef.current = winner;
+				}
+			} catch {
+				// the sync is best-effort; the device-local store still works
+			}
+		})();
+
+		/** Best-effort server save: gated on the session, throttled unless forced. */
+		const maybeSaveServer = (positionSec: number, force: boolean): void => {
+			if (!signedInRef.current) {
+				return;
+			}
+			const now = Date.now();
+			if (!force && now - lastServerSaveAtRef.current < PROGRESS_SAVE_THROTTLE_MS) {
+				return;
+			}
+			// Throttle by ATTEMPT (not success): a failed save is swallowed;
+			// the next natural window carries the newer position anyway.
+			lastServerSaveAtRef.current = now;
+			void saveServerProgress(chapterI18nId, positionSec).catch(() => {});
+		};
+
 		const onLoadedMetadata = () => {
 			setDuration(audio.duration);
 			// Apply a pending resume now that the duration is known (with
@@ -432,11 +487,13 @@ export function Player({
 			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now(), {
 				force: true,
 			});
+			maybeSaveServer(audio.currentTime, true);
 		};
 		const onTimeUpdate = () => {
 			setCurrentTime(audio.currentTime);
 			listenTracker.onTimeUpdate(audio.currentTime, audio.duration);
 			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now());
+			maybeSaveServer(audio.currentTime, false);
 			const now = Date.now();
 			if (
 				now - lastPositionStateAtRef.current >= 1000 &&
@@ -485,6 +542,12 @@ export function Player({
 			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now(), {
 				force: true,
 			});
+			// Last-chance server flush via sendBeacon (the /api/listen
+			// pattern): same-origin, the session cookie rides along. Signed-in
+			// only — an anonymous beacon would just answer 401.
+			if (signedInRef.current) {
+				sendProgressBeacon(chapterI18nId, audio.currentTime);
+			}
 		};
 		// Tab hidden (bedtime phone lock) — last flush before the page may
 		// freeze; pagehide above covers the unload itself.
@@ -521,7 +584,12 @@ export function Player({
 		if (audio.paused) {
 			if (!resumeAttemptedRef.current) {
 				resumeAttemptedRef.current = true;
-				pendingResumeRef.current = loadPosition(window.localStorage, chapterId);
+				// The progress sync may already have decided the winner (local
+				// vs server, add-free-accounts task 3.4); only fall back to the
+				// device-local store when it has not.
+				if (pendingResumeRef.current === null) {
+					pendingResumeRef.current = loadPosition(window.localStorage, chapterId);
+				}
 			}
 			void audio.play().catch(() => {
 				// a refused play (blocked media, policy) stays quiet

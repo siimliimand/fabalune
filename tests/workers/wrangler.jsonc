@@ -23,5 +23,16 @@
 			"binding": "PRIVATE_BUCKET",
 			"bucket_name": "test-private"
 		}
+	],
+	// The rate-limiting binding (add-free-accounts task 2.4): Miniflare
+	// emulates simple rate limiters, so the auth-guard tests exercise the
+	// real 30/60 s refusal. namespace_id is required by the config schema;
+	// any string labels the test namespace.
+	"ratelimits": [
+		{
+			"name": "AUTH_LIMITER",
+			"namespace_id": "auth-limiter-test",
+			"simple": { "limit": 30, "period": 60 }
+		}
 	]
 }

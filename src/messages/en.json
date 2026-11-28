@@ -10,6 +10,7 @@
 		"stories": "Stories",
 		"about": "About",
 		"editorialPolicy": "Editorial policy",
+		"account": "Account",
 		"footerNote": "Classic tales and books, retold for Fabaluna and narrated with AI voices under human editorial review."
 	},
 	"home": {
@@ -136,6 +137,38 @@
 		"title": "This page does not exist",
 		"body": "The address may be mistyped, or the story may not be available in this language.",
 		"backHome": "Back to the stories"
+	},
+	"signin": {
+		"title": "Sign in",
+		"lead": "Keep your favorites and your listening position across devices — with a free account.",
+		"emailLabel": "Email",
+		"sendLink": "Send sign-in link",
+		"sending": "Sending…",
+		"sent": "If this address can sign in, a link is on its way. It works once and expires in 5 minutes.",
+		"sendError": "Could not send the sign-in link. Try again.",
+		"googleButton": "Sign in with Google",
+		"googleRedirecting": "Redirecting…",
+		"googleError": "Google sign-in is not available right now.",
+		"widgetLabel": "Security check"
+	},
+	"account": {
+		"title": "Your account",
+		"signInPrompt": "Sign in to see your favorites and keep your listening position across devices.",
+		"signInAction": "Go to sign-in",
+		"signedInAs": "Signed in as",
+		"favoritesTitle": "Favorites",
+		"favoritesEmpty": "No favorites yet — tap the heart on any story to keep it here.",
+		"signOut": "Sign out",
+		"deleteTitle": "Delete account",
+		"deleteBody": "Deleting your account removes your favorites, your saved listening positions and your email preferences from our database, and forgets which events were yours. This cannot be undone.",
+		"deleteConfirmLabel": "Type {email} to confirm",
+		"deleteButton": "Delete my account",
+		"deleting": "Deleting…",
+		"deleteCancelFirst": "Your subscription is still active. Please cancel it first, then delete your account.",
+		"deleteError": "The account could not be deleted. Try again.",
+		"favoriteRemove": "Remove from favorites",
+		"favoriteAdd": "Add to favorites",
+		"favoriteSignIn": "Sign in to save favorites"
 	},
 	"feed": {
 		"channelTitle": "Fabaluna — Classic Stories for Children",

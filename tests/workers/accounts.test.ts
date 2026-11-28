@@ -1,0 +1,458 @@
+/// <reference types="@cloudflare/vitest-plugin/types" />
+import { applyD1Migrations, type D1Migration } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { eq, like } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { beforeAll, describe, expect, it } from "vitest";
+import * as schema from "../../src/db/schema";
+import { deleteAccountData, handleDeleteAccount } from "../../src/lib/accounts/delete-account";
+import { handleFavoritesList, handleFavoriteToggle } from "../../src/lib/accounts/favorites";
+import { handleProgressLoad, handleProgressSave } from "../../src/lib/accounts/progress";
+
+// The parsed contents of ./drizzle, injected by vitest.config.ts as a
+// test-only JSON binding (the content-queries recipe). Every test file gets
+// isolated storage, so applying the migrations here is safe.
+const migrations = (env as Cloudflare.Env & { TEST_MIGRATIONS: D1Migration[] }).TEST_MIGRATIONS;
+const db = drizzle(env.DB, { schema });
+
+// ---------------------------------------------------------------------------
+// Fixtures (fixed ids; the pre-insert cleanup keeps reruns idempotent)
+// ---------------------------------------------------------------------------
+
+const USER = { id: "accounts-test-user", email: "accounts-test@example.com" };
+const OTHER = { id: "accounts-test-other", email: "other@example.com" };
+const STORY_A = "accounts-test-story-a";
+const STORY_B = "accounts-test-story-b";
+const CI_1 = "accounts-test-ci-1";
+const CI_2 = "accounts-test-ci-2";
+
+function depsFor(getSession: () => Promise<string | null>) {
+	return { db, getSession };
+}
+
+const anonymous = () => depsFor(async () => null);
+const asUser = () => depsFor(async () => USER.id);
+
+function post(url: string, body: unknown): Request {
+	return new Request(`https://fabaluna.com${url}`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
+
+/** Delete every fixture row, child tables first (no FKs; order for clarity). */
+async function cleanup(): Promise<void> {
+	await db.delete(schema.favorites).where(like(schema.favorites.userId, "accounts-%"));
+	await db.delete(schema.progress).where(like(schema.progress.userId, "accounts-%"));
+	await db
+		.delete(schema.emailPreferences)
+		.where(like(schema.emailPreferences.userId, "accounts-%"));
+	await db.delete(schema.listenUserDays).where(like(schema.listenUserDays.userId, "accounts-%"));
+	await db
+		.delete(schema.listenEvents)
+		.where(eq(schema.listenEvents.sessionId, "accounts-test-session"));
+	await db.delete(schema.subscriptions).where(like(schema.subscriptions.id, "accounts-%"));
+	await db.delete(schema.verification).where(like(schema.verification.id, "accounts-%"));
+	await db.delete(schema.session).where(like(schema.session.userId, "accounts-%"));
+	await db.delete(schema.account).where(like(schema.account.userId, "accounts-%"));
+	await db.delete(schema.user).where(like(schema.user.email, "accounts-%@example.com"));
+}
+
+beforeAll(async () => {
+	await applyD1Migrations(env.DB, migrations);
+	await cleanup();
+});
+
+// ---------------------------------------------------------------------------
+// Task 2.1 — favorites
+// ---------------------------------------------------------------------------
+
+describe("favorites (POST/GET /api/favorites)", () => {
+	it("answers 401 for anonymous toggles and lists", async () => {
+		expect(
+			(
+				await handleFavoriteToggle(
+					post("/api/favorites", { storyId: STORY_A, favorite: true }),
+					anonymous(),
+				)
+			).status,
+		).toBe(401);
+		expect((await handleFavoritesList(anonymous())).status).toBe(401);
+	});
+
+	it("toggles on, idempotently, and lists the ids newest-first", async () => {
+		expect(
+			(
+				await handleFavoriteToggle(
+					post("/api/favorites", { storyId: STORY_A, favorite: true }),
+					asUser(),
+				)
+			).status,
+		).toBe(204);
+		// A repeated toggle is a no-op (the pair is the PK): still one row.
+		expect(
+			(
+				await handleFavoriteToggle(
+					post("/api/favorites", { storyId: STORY_A, favorite: true }),
+					asUser(),
+				)
+			).status,
+		).toBe(204);
+
+		expect(
+			(
+				await handleFavoriteToggle(
+					post("/api/favorites", { storyId: STORY_B, favorite: true }),
+					asUser(),
+				)
+			).status,
+		).toBe(204);
+
+		const response = await handleFavoritesList(asUser());
+		expect(response.status).toBe(200);
+		const body = (await response.json()) as { storyIds: string[] };
+		expect(body.storyIds).toEqual([STORY_B, STORY_A]);
+		expect(response.headers.get("cache-control")).toBe("no-store");
+
+		// Another user's list is unaffected (rows key by user).
+		const other = await handleFavoritesList(depsFor(async () => OTHER.id));
+		expect(((await other.json()) as { storyIds: string[] }).storyIds).toEqual([]);
+	});
+
+	it("toggles off (delete is a no-op when absent) and stays 204", async () => {
+		expect(
+			(
+				await handleFavoriteToggle(
+					post("/api/favorites", { storyId: STORY_A, favorite: false }),
+					asUser(),
+				)
+			).status,
+		).toBe(204);
+		expect(
+			(
+				await handleFavoriteToggle(
+					post("/api/favorites", { storyId: "never-was", favorite: false }),
+					asUser(),
+				)
+			).status,
+		).toBe(204);
+		const rows = await db
+			.select()
+			.from(schema.favorites)
+			.where(eq(schema.favorites.userId, USER.id));
+		expect(rows.map((row) => row.storyId)).toEqual([STORY_B]);
+	});
+
+	it("answers 400 on a malformed body and inserts nothing", async () => {
+		const before = (await db.select().from(schema.favorites)).length;
+		for (const body of [
+			"not json",
+			{ storyId: STORY_A },
+			{ storyId: "", favorite: true },
+			{ storyId: STORY_A, favorite: "yes" },
+		]) {
+			expect((await handleFavoriteToggle(post("/api/favorites", body), asUser())).status).toBe(400);
+		}
+		expect((await db.select().from(schema.favorites)).length).toBe(before);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Task 2.2 — progress
+// ---------------------------------------------------------------------------
+
+describe("progress (POST/GET /api/progress)", () => {
+	it("answers 401 for anonymous saves and loads", async () => {
+		expect(
+			(
+				await handleProgressSave(
+					post("/api/progress", { chapterI18nId: CI_1, positionSec: 30 }),
+					anonymous(),
+				)
+			).status,
+		).toBe(401);
+		expect(
+			(
+				await handleProgressLoad(
+					new URL("https://fabaluna.com/api/progress?chapter=ci-1"),
+					anonymous(),
+				)
+			).status,
+		).toBe(401);
+	});
+
+	it("saves a position with the server receive time and loads it back", async () => {
+		const before = Date.now();
+		expect(
+			(
+				await handleProgressSave(
+					post("/api/progress", { chapterI18nId: CI_1, positionSec: 30 }),
+					asUser(),
+				)
+			).status,
+		).toBe(204);
+		const response = await handleProgressLoad(
+			new URL(`https://fabaluna.com/api/progress?chapter=${CI_1}`),
+			asUser(),
+		);
+		expect(response.status).toBe(200);
+		expect(response.headers.get("cache-control")).toBe("no-store");
+		const row = (await response.json()) as { positionS: number; updatedAt: number };
+		expect(row.positionS).toBe(30);
+		expect(row.updatedAt).toBeGreaterThanOrEqual(before);
+	});
+
+	it("overwrites on recency: the newest write wins (upsert, one row per chapter)", async () => {
+		expect(
+			(
+				await handleProgressSave(
+					post("/api/progress", { chapterI18nId: CI_1, positionSec: 90 }),
+					asUser(),
+				)
+			).status,
+		).toBe(204);
+		const response = await handleProgressLoad(
+			new URL(`https://fabaluna.com/api/progress?chapter=${CI_1}`),
+			asUser(),
+		);
+		expect(response.status).toBe(200);
+		expect(((await response.json()) as { positionS: number }).positionS).toBe(90);
+		const rows = await db
+			.select()
+			.from(schema.progress)
+			.where(eq(schema.progress.chapterI18nId, CI_1));
+		expect(rows).toHaveLength(1);
+	});
+
+	it("keeps other users' and other chapters' rows apart", async () => {
+		await handleProgressSave(
+			post("/api/progress", { chapterI18nId: CI_2, positionSec: 10 }),
+			asUser(),
+		);
+		await handleProgressSave(
+			post("/api/progress", { chapterI18nId: CI_1, positionSec: 55 }),
+			depsFor(async () => OTHER.id),
+		);
+		const mine = await handleProgressLoad(
+			new URL(`https://fabaluna.com/api/progress?chapter=${CI_1}`),
+			asUser(),
+		);
+		expect(((await mine.json()) as { positionS: number }).positionS).toBe(90);
+		const other = await handleProgressLoad(
+			new URL(`https://fabaluna.com/api/progress?chapter=${CI_1}`),
+			depsFor(async () => OTHER.id),
+		);
+		expect(((await other.json()) as { positionS: number }).positionS).toBe(55);
+	});
+
+	it("answers 404 when no row exists and 400 on bad input", async () => {
+		const missing = await handleProgressLoad(
+			new URL("https://fabaluna.com/api/progress?chapter=none"),
+			asUser(),
+		);
+		expect(missing.status).toBe(404);
+		expect(
+			(await handleProgressLoad(new URL("https://fabaluna.com/api/progress"), asUser())).status,
+		).toBe(400);
+		for (const body of [
+			"not json",
+			{ chapterI18nId: CI_1 },
+			{ chapterI18nId: CI_1, positionSec: -1 },
+			{ chapterI18nId: CI_1, positionSec: 86_401 },
+			{ chapterI18nId: CI_1, positionSec: 1.5 },
+		]) {
+			expect((await handleProgressSave(post("/api/progress", body), asUser())).status).toBe(400);
+		}
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Task 2.3 — account deletion
+// ---------------------------------------------------------------------------
+
+/** Seed a full per-user footprint: every table the wipe must clear. */
+async function seedUserFootprint(
+	userId: string,
+	email: string,
+	options: { subscription?: string } = {},
+): Promise<void> {
+	const now = Date.now();
+	await db.insert(schema.user).values({ id: userId, name: "Test", email });
+	await db.insert(schema.session).values({
+		id: `${userId}-session`,
+		expiresAt: new Date(now + 86_400_000),
+		token: `${userId}-token`,
+		userId,
+	});
+	await db
+		.insert(schema.account)
+		.values({ id: `${userId}-account`, accountId: "google-x", providerId: "google", userId });
+	await db.insert(schema.favorites).values({ userId, storyId: STORY_A, createdAt: now });
+	await db
+		.insert(schema.progress)
+		.values({ userId, chapterI18nId: CI_1, positionS: 30, updatedAt: now });
+	await db.insert(schema.emailPreferences).values({ userId, weeklyOptIn: true, updatedAt: now });
+	await db
+		.insert(schema.listenUserDays)
+		.values({ day: "2026-11-28", userId, lang: "en", starts: 1, seconds: 300 });
+	await db.insert(schema.verification).values({
+		id: `${userId}-verification`,
+		identifier: "accounts-test-verification",
+		value: JSON.stringify({ type: "magic-link", email }),
+		expiresAt: new Date(now + 300_000),
+	});
+	await db.insert(schema.listenEvents).values({
+		id: `${userId}-event`,
+		sessionId: "accounts-test-session",
+		userId,
+		chapterI18nId: CI_1,
+		type: "completed",
+		seconds: 300,
+		at: now,
+	});
+	if (options.subscription) {
+		await db.insert(schema.subscriptions).values({
+			id: `${userId}-sub`,
+			userId,
+			provider: "paddle",
+			providerSubId: `${userId}-sub-id`,
+			status: options.subscription,
+			lastEventAt: now,
+			updatedAt: now,
+		});
+	}
+}
+
+describe("account deletion (POST /api/account/delete)", () => {
+	it("answers 401 for anonymous requests", async () => {
+		expect((await handleDeleteAccount(anonymous())).status).toBe(401);
+	});
+
+	it("refuses with 409 cancel-first while a subscription is active/trialing/past_due", async () => {
+		for (const status of ["active", "trialing", "past_due"]) {
+			await cleanup();
+			const id = `accounts-del-${status}`;
+			const email = `${id}@example.com`;
+			await seedUserFootprint(id, email, { subscription: status });
+			const response = await handleDeleteAccount(depsFor(async () => id));
+			expect(response.status).toBe(409);
+			expect(((await response.json()) as { error: string }).error).toBe("cancel-first");
+			// Nothing was wiped: the user row still exists.
+			const users = await db.select().from(schema.user).where(eq(schema.user.id, id));
+			expect(users).toHaveLength(1);
+			await cleanup();
+		}
+	});
+
+	it("deletes only when the subscription is not money-holding (canceled/paused/none)", async () => {
+		for (const subscription of ["canceled", "paused", undefined]) {
+			await cleanup();
+			const id = `accounts-del-ok-${subscription ?? "none"}`;
+			const email = `${id}@example.com`;
+			await seedUserFootprint(id, email, { subscription });
+			const response = await handleDeleteAccount(depsFor(async () => id));
+			expect(response.status).toBe(204);
+			const users = await db.select().from(schema.user).where(eq(schema.user.id, id));
+			expect(users).toHaveLength(0);
+			await cleanup();
+		}
+	});
+
+	it("wipes every per-user store in the one transaction, nulling listen_events.user_id", async () => {
+		await cleanup();
+		await seedUserFootprint(USER.id, USER.email);
+		// A second user keeps their data (the wipe is per user, not global).
+		await seedUserFootprint(OTHER.id, OTHER.email);
+
+		expect((await handleDeleteAccount(asUser())).status).toBe(204);
+
+		const expectGone = async (count: number, label: string) => {
+			expect(count, label).toBe(0);
+		};
+		expectGone(
+			(await db.select().from(schema.user).where(eq(schema.user.id, USER.id))).length,
+			"user",
+		);
+		expectGone(
+			(await db.select().from(schema.session).where(eq(schema.session.userId, USER.id))).length,
+			"session",
+		);
+		expectGone(
+			(await db.select().from(schema.account).where(eq(schema.account.userId, USER.id))).length,
+			"account",
+		);
+		expectGone(
+			(await db.select().from(schema.favorites).where(eq(schema.favorites.userId, USER.id))).length,
+			"favorites",
+		);
+		expectGone(
+			(await db.select().from(schema.progress).where(eq(schema.progress.userId, USER.id))).length,
+			"progress",
+		);
+		expectGone(
+			(
+				await db
+					.select()
+					.from(schema.emailPreferences)
+					.where(eq(schema.emailPreferences.userId, USER.id))
+			).length,
+			"email_preferences",
+		);
+		expectGone(
+			(
+				await db
+					.select()
+					.from(schema.listenUserDays)
+					.where(eq(schema.listenUserDays.userId, USER.id))
+			).length,
+			"listen_user_days",
+		);
+		// Verification rows whose embedded JSON email matches: gone.
+		expectGone(
+			(
+				await db
+					.select()
+					.from(schema.verification)
+					.where(eq(schema.verification.identifier, "accounts-test-verification"))
+			).filter((row) => (JSON.parse(row.value) as { email: string }).email === USER.email).length,
+			"verification",
+		);
+		// The raw event keeps its aggregate role but loses the identity.
+		const events = await db
+			.select()
+			.from(schema.listenEvents)
+			.where(eq(schema.listenEvents.id, `${USER.id}-event`));
+		expect(events).toHaveLength(1);
+		expect(events[0].userId).toBeNull();
+
+		// The other user is untouched — rows, session, and their event's user id.
+		expect((await db.select().from(schema.user).where(eq(schema.user.id, OTHER.id))).length).toBe(
+			1,
+		);
+		expect(
+			(await db.select().from(schema.favorites).where(eq(schema.favorites.userId, OTHER.id)))
+				.length,
+		).toBe(1);
+		const otherEvents = await db
+			.select()
+			.from(schema.listenEvents)
+			.where(eq(schema.listenEvents.id, `${OTHER.id}-event`));
+		expect(otherEvents[0].userId).toBe(OTHER.id);
+
+		// The session cookie can no longer resolve: deps getSession is the
+		// better-auth session read in production; the wipe removed the row.
+		const sessions = await db
+			.select()
+			.from(schema.session)
+			.where(eq(schema.session.userId, USER.id));
+		expect(sessions).toHaveLength(0);
+	});
+
+	it("exposes deleteAccountData for direct use with the same result", async () => {
+		await cleanup();
+		await seedUserFootprint(USER.id, USER.email);
+		await deleteAccountData(db, USER.id);
+		expect((await db.select().from(schema.user).where(eq(schema.user.id, USER.id))).length).toBe(0);
+	});
+});

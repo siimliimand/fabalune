@@ -9,6 +9,7 @@ import { AboutBlock } from "@/components/story/AboutBlock";
 import { BetaLabel } from "@/components/story/BetaLabel";
 import { Breadcrumbs } from "@/components/story/Breadcrumbs";
 import { EpisodeListItem } from "@/components/story/EpisodeListItem";
+import { FavoriteToggle } from "@/components/story/FavoriteToggle";
 import { Paragraphs } from "@/components/story/Paragraphs";
 import { StoryCard } from "@/components/story/StoryCard";
 import type { Lang } from "@/lib/languages";
@@ -142,6 +143,7 @@ async function StoryOrBook({
 	}
 	const t = await getTranslations("story");
 	const betaT = await getTranslations("beta");
+	const favT = await getTranslations("account");
 	const isBook = page.story.type === "book";
 	const policyHref = `/${lang}/editorial-policy`;
 	const origin = await getSiteUrl();
@@ -181,7 +183,23 @@ async function StoryOrBook({
 				})}
 			/>
 			<JsonLd node={breadcrumbNode(origin, breadcrumbs)} />
-			<Breadcrumbs items={breadcrumbs} />
+			<div className="flex items-start justify-between gap-3">
+				<Breadcrumbs items={breadcrumbs} />
+				{/* The favorites heart (add-free-accounts task 3.3): resolves
+				    client-side — the page's ISR-cached HTML holds no user state. */}
+				<div className="mt-1 shrink-0">
+					<FavoriteToggle
+						storyId={page.story.id}
+						lang={lang}
+						returnPath={pageHref}
+						strings={{
+							add: favT("favoriteAdd"),
+							remove: favT("favoriteRemove"),
+							signIn: favT("favoriteSignIn"),
+						}}
+					/>
+				</div>
+			</div>
 			<h1 className="mt-3 text-3xl font-semibold">
 				{page.i18n.title} {page.i18n.status === "beta" && <BetaLabel />}
 			</h1>

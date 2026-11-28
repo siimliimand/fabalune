@@ -108,6 +108,19 @@
 			"service": "fabaluna-web"
 		}
 	],
+	// Rate limiting for the auth endpoints (add-free-accounts task 2.5,
+	// design decision 2): 30 POSTs per 60 s per IP (keyed CF-Connecting-IP),
+	// guarding sign-in sends and sign-out against scripted abuse. Simple
+	// rate limiters are emulated by workerd, so local dev/preview and the
+	// workers tests exercise the real refusal. BINDINGS ARE NOT INHERITED:
+	// restated in both environments below.
+	"ratelimits": [
+		{
+			"name": "AUTH_LIMITER",
+			"namespace_id": "auth-limiter",
+			"simple": { "limit": 30, "period": 60 }
+		}
+	],
 
 	"env": {
 		"staging": {
@@ -174,7 +187,14 @@
 			],
 			"images": {
 				"binding": "IMAGES"
-			}
+			},
+			"ratelimits": [
+				{
+					"name": "AUTH_LIMITER",
+					"namespace_id": "auth-limiter",
+					"simple": { "limit": 30, "period": 60 }
+				}
+			]
 		},
 		"production": {
 			"name": "fabaluna-web",
@@ -244,7 +264,14 @@
 			],
 			"images": {
 				"binding": "IMAGES"
-			}
+			},
+			"ratelimits": [
+				{
+					"name": "AUTH_LIMITER",
+					"namespace_id": "auth-limiter",
+					"simple": { "limit": 30, "period": 60 }
+				}
+			]
 		}
 	}
 }

@@ -400,3 +400,34 @@ If a day is missing, run `pnpm metrics rollup --env <env>` (catches the last 3 d
 - The endpoint performs zero database reads (shape-validate → insert → 204); rate limiting of public endpoints belongs to C15's hardening.
 - Raw `listen_events` expire after 35 days; the aggregates persist forever. Do not "clean up" `listen_rollups`/`listen_user_days` — they are the only durable record.
 - `pnpm metrics` reads `.env.pipeline` and runs against the environment you name — double-check `--env` before a `rollup` or `revenue` write.
+
+## Accounts (add-free-accounts, 2026-11-28)
+
+**What exists:** free accounts carry the free tier's value — favorites and resume-across-devices. Sign-in is passwordless: a magic link (one-time, expires in 5 minutes) or Google, both through better-auth with server-side sessions on `__Secure-` cookies. The surfaces: `/<lang>/signin` (localized form + Turnstile widget) and `/<lang>/account` (favorites, sign-out, deletion; noindex, never cached). A plain "Account" link sits in every language tree's header.
+
+### Architecture in one paragraph
+
+Every POST to `/api/auth/*` passes a guard (src/lib/auth/route-guard.ts) before better-auth runs: the Cloudflare rate-limiting binding `AUTH_LIMITER` (30 POSTs per 60 s per IP, GETs unlimited, skipped in local dev and when the binding is absent) and — on the two send paths `sign-in/magic-link` and `sign-in/social` — a Turnstile check verified server-side (the widget token is stripped before better-auth sees the body; 400 on refusal). Fail-closed: outside development a missing `TURNSTILE_SECRET_KEY` refuses the send, so no email ever goes out unchallenged. The magic-link sender keeps its own gates (allowlist first, then Resend).
+
+### The C13 launch steps (do these before opening sign-ups)
+
+1. **Real Turnstile keys for production** — create a Turnstile widget in the Cloudflare dashboard, then:
+
+   ```bash
+   wrangler secret put TURNSTILE_SITE_KEY --env production    # the public site key
+   wrangler secret put TURNSTILE_SECRET_KEY --env production  # the secret key
+   ```
+
+   Staging and all local/e2e work run on Cloudflare's documented always-pass dummy pair (`1x00000000000000000000AA` / `1x0000000000000000000000000000000AA`); staging carries them as the same-named secrets — replace them only if you want a real challenge there too.
+2. **Remove the sign-up allowlist** — production refuses every address not in `AUTH_ALLOWED_EMAILS` (a second gate also refuses unknown users at session creation). At launch, either set a production allowlist you are happy with or accept that any address may sign up (the Turnstile + rate limit are the abuse protection then). Decision point for C13's launch build.
+3. **Google callback URIs** — still pending from 2026-11-27: add the two custom-domain callback URIs in the Google console (runbook addendum above). Until then Google sign-in works only on the workers.dev hosts.
+
+### Where account data lives (the deletion contract)
+
+`POST /api/account/delete` (typed email confirmation in the UI) wipes, in ONE transaction: `session`, `account`, `favorites`, `progress`, `email_preferences`, `listen_user_days`, the `user` row, and any `verification` rows whose embedded JSON email matches. Raw `listen_events` keep their anonymous place in the aggregates but lose the identity (`user_id` → NULL). A subscription with status active/trialing/past_due blocks deletion with a "cancel first" message until the C14 portal exists.
+
+**Standing rule:** any change that adds a per-user table adds its delete to `src/lib/accounts/delete-account.ts` in the same change.
+
+### Dummy-key posture on staging
+
+Staging's sign-in form shows the Turnstile widget with the dummy site key — it renders and auto-passes, so the sweep and any manual check need no interaction. The envelope is still exercised: a POST without a token is refused with 400 even on staging (the gate reads the secret, and staging HAS the dummy secret). Only `NEXTJS_ENV=development` (local dev/preview) skips the gate entirely.

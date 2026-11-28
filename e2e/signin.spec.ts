@@ -1,18 +1,23 @@
 /**
- * Task 7.6: end-to-end proof of the magic-link sign-in flow.
+ * Task 4.1 (add-free-accounts): end-to-end proof of the magic-link sign-in
+ * flow on the REAL surface — the localized /en/signin page (the spike's
+ * top-level /signin page is deleted, design decision 1).
  *
  * One serial flow against the OpenNext preview Worker (playwright.config.ts
  * webServer: `pnpm preview`, port 8787):
  *
- *   1. request a link: drive the real /signin form (POST
+ *   1. request a link: drive the real /en/signin form (POST
  *      /api/auth/sign-in/magic-link goes out as a same-origin browser fetch,
- *      which is what better-auth's CSRF Origin check expects);
- *   2. open the link: navigate to the emailed verify URL, land on /dev
- *      signed in (session cookie set by the 302);
+ *      which is what better-auth's CSRF Origin check expects; the Turnstile
+ *      gate is skipped in development and the widget carries Cloudflare's
+ *      always-pass dummy key, so the flow needs no interaction);
+ *   2. open the link: navigate to the emailed verify URL, land on
+ *      /en/account signed in (session cookie set by the 302; the account
+ *      area shows the email and the sign-in prompt is gone);
  *   3. reuse the link: a brand-new cookieless context re-visits the SAME
  *      verify URL and is refused — verification rows are single-use;
- *   4. sign out: click the /dev sign-out button and confirm /dev and
- *      /api/auth/get-session both report the session gone;
+ *   4. sign out: click the account page's sign-out button and confirm the
+ *      sign-in prompt is back and /api/auth/get-session reports no session;
  *   5. refuse a stranger: a NON-allowlisted address gets the SAME neutral
  *      check-your-inbox status (response identity) and ends up with NO
  *      user/session/account row. The plugin DOES store an undelivered
@@ -46,10 +51,9 @@
  * Behavioural notes:
  *   - The magic-link plugin rate-limits its two paths (60 s window, plugin
  *     default max 5). In development/preview src/lib/auth/server.ts relaxes
- *     the limiter to 20 per 60 s, so this suite's 4 matching requests
- *     (3 in the signed-in flow + 1 refusal POST) stay well under the cap;
- *     production/staging keep the plugin default (verified in
- *     better-auth 1.7.28, dist/plugins/magic-link/index.mjs).
+ *     the limiter to 20 per 60 s, and the AUTH_LIMITER binding guard is
+ *     skipped in development (route-guard.ts), so this suite's matching
+ *     POSTs stay under the caps; production/staging keep the defaults.
  *   - The token expires after 300 s (plugin default); the whole flow runs in
  *     well under that.
  *   - The preview run rebuilds the Worker from the current tree, but
@@ -84,8 +88,10 @@ const STRANGER_EMAIL_LITERAL = `'${STRANGER_EMAIL}'`;
 
 /** Prefix the magic-link plugin puts before the token in verification.identifier. */
 const IDENTIFIER_PREFIX = "magic-link:";
-/** The sign-in form's fixed post-verify landing page. */
-const CALLBACK_URL = "/dev";
+/** The sign-in form's fixed post-verify landing page (design decision 1). */
+const CALLBACK_URL = "/en/account";
+/** The localized sign-in page (task 3.1). */
+const SIGNIN_PAGE = "/en/signin";
 
 // ---------------------------------------------------------------------------
 // Helpers (same pattern as e2e/revalidate.spec.ts)
@@ -234,9 +240,10 @@ test.afterAll(() => {
 // ---------------------------------------------------------------------------
 
 test("requesting a sign-in link creates a verification row in D1", async ({ page }) => {
-	// Drive the REAL form: a same-origin browser fetch, so the Origin header
-	// better-auth's CSRF check needs is the browser's own.
-	await page.goto("/signin");
+	// Drive the REAL localized form: a same-origin browser fetch, so the
+	// Origin header better-auth's CSRF check needs is the browser's own.
+	await page.goto(SIGNIN_PAGE);
+	await expect(page).toHaveTitle(/Sign in/);
 	await page.getByLabel("Email").fill(EMAIL);
 	await page.getByRole("button", { name: "Send sign-in link" }).click();
 
@@ -275,18 +282,20 @@ test("requesting a sign-in link creates a verification row in D1", async ({ page
 	expect(magicToken).toMatch(/^[a-zA-Z]{32}$/);
 });
 
-test("opening the link signs in and lands on /dev", async ({ page }) => {
+test("opening the link signs in and lands on the account area", async ({ page }) => {
 	expect(magicToken).not.toBeNull();
 
-	// GET /api/auth/magic-link/verify?token=…&callbackURL=/dev: the plugin
-	// consumes the row, sets the session cookie and 302s to the callback.
+	// GET /api/auth/magic-link/verify?token=…&callbackURL=/en/account: the
+	// plugin consumes the row, sets the session cookie and 302s to the
+	// callback (the account area of the signing language, decision 1).
 	const response = await page.goto(verifyUrl());
 	expect(response?.status()).toBe(200); // final response after the redirect
 
-	await expect(page).toHaveURL(/\/dev$/); // no error= query params
-	await expect(page.getByRole("heading", { level: 1, name: "Dev" })).toBeVisible();
-	await expect(page.getByText("Signed in.")).toBeVisible();
-	await expect(page.getByText(EMAIL)).toBeVisible(); // the session's user row
+	await expect(page).toHaveURL(/\/en\/account$/); // no error= query params
+	await expect(page.getByRole("heading", { level: 1, name: "Your account" })).toBeVisible();
+	// The signed-in branch: the email shows, the sign-in prompt does not.
+	await expect(page.getByText(EMAIL)).toBeVisible();
+	await expect(page.getByText("Sign in to see your favorites")).not.toBeVisible();
 
 	// Cookie jar snapshot for the sign-out test (fresh context per test).
 	signedInState = await page.context().storageState();
@@ -304,12 +313,13 @@ test("reusing the link is refused", async ({ browser }) => {
 
 	// Single-use tokens: consumeVerificationValue finds no row and the plugin
 	// redirectWithError("INVALID_TOKEN")s to the callback URL — the refusal
-	// surfaces as a redirect to /dev with error params, NOT an error page,
-	// and NO session cookie is set.
+	// surfaces as a redirect to /en/account with error params, NOT an error
+	// page, and NO session cookie is set.
 	console.log(`[signin] reuse landed on ${freshPage.url()} (HTTP ${response?.status()})`);
-	await expect(freshPage).toHaveURL(/\/dev\?/);
+	await expect(freshPage).toHaveURL(/\/en\/account\?/);
 	await expect(freshPage).toHaveURL(/error=INVALID_TOKEN/);
-	await expect(freshPage.getByText("You are signed out.")).toBeVisible();
+	// The anonymous account page renders the sign-in prompt, no user data.
+	await expect(freshPage.getByText("Sign in to see your favorites")).toBeVisible();
 
 	// And the API agrees: no session exists in this context.
 	const session = await fresh.request.get("/api/auth/get-session");
@@ -328,7 +338,7 @@ test("reusing the link is refused", async ({ browser }) => {
 	await fresh.close();
 });
 
-test("signing out loses access to /dev", async ({ browser }) => {
+test("signing out loses access to the account area", async ({ browser }) => {
 	expect(signedInState).not.toBeNull();
 
 	// Re-enter the signed-in state of the original flow via the captured
@@ -336,15 +346,15 @@ test("signing out loses access to /dev", async ({ browser }) => {
 	const context = await browser.newContext({ storageState: signedInState ?? undefined });
 	const page = await context.newPage();
 
-	await page.goto("/dev");
-	await expect(page.getByText("Signed in.")).toBeVisible();
+	await page.goto("/en/account");
+	await expect(page.getByText(EMAIL)).toBeVisible();
 
 	await page.getByRole("button", { name: "Sign out" }).click();
 
 	// The button POSTs /api/auth/sign-out and reloads; the server component
-	// then renders its signed-out branch.
-	await expect(page.getByText("You are signed out.")).toBeVisible();
-	await expect(page.getByText("Signed in.")).not.toBeVisible();
+	// then renders its signed-out branch (the sign-in prompt, no email).
+	await expect(page.getByText("Sign in to see your favorites")).toBeVisible();
+	await expect(page.getByText(EMAIL)).not.toBeVisible();
 
 	// Cookie cleared server-side: the session API no longer knows us.
 	const session = await context.request.get("/api/auth/get-session");
@@ -369,7 +379,7 @@ test("a non-allowlisted address gets the neutral status and no access", async ({
 
 	// Drive the REAL form with an address the .dev.vars allowlist does not
 	// contain — same-origin fetch, exactly like the allowlisted test 1.
-	await page.goto("/signin");
+	await page.goto(SIGNIN_PAGE);
 	await page.getByLabel("Email").fill(STRANGER_EMAIL);
 	await page.getByRole("button", { name: "Send sign-in link" }).click();
 
@@ -422,9 +432,9 @@ test("a non-allowlisted address gets the neutral status and no access", async ({
 	url.searchParams.set("callbackURL", CALLBACK_URL);
 	const response = await freshPage.goto(url.toString());
 	console.log(`[signin] stranger verify landed on ${freshPage.url()} (HTTP ${response?.status()})`);
-	await expect(freshPage).toHaveURL(/\/dev\?/);
+	await expect(freshPage).toHaveURL(/\/en\/account\?/);
 	await expect(freshPage).toHaveURL(/error=email_not_allowed/);
-	await expect(freshPage.getByText("You are signed out.")).toBeVisible();
+	await expect(freshPage.getByText("Sign in to see your favorites")).toBeVisible();
 
 	// And the API agrees: no session exists in this context.
 	const session = await fresh.request.get("/api/auth/get-session");

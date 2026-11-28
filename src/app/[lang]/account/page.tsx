@@ -1,0 +1,128 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getDb } from "@/db/client";
+import { listFavoriteStories } from "@/db/queries/favorites";
+import { getAuth } from "@/lib/auth/server";
+import { isLang } from "@/lib/languages";
+import { sectionPath } from "@/lib/sections";
+import { DeleteAccountSection } from "./delete-account";
+import { SignOutButton } from "./sign-out-button";
+import type { AccountStrings } from "./strings";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+	title: "Your account",
+	// The account area is private: never indexed (robots.ts disallows the
+	// path as well — the accounts baseline's crawler policy).
+	robots: { index: false, follow: false },
+};
+
+/**
+ * The account area (add-free-accounts task 3.2, design decisions 1 and 3):
+ * `/{lang}/account` — the ONLY page that renders per-user state, allowed to
+ * be dynamic (force-dynamic) and excluded from robots. Signed-out visitors
+ * are asked to sign in with zero data shown (the ADDED "Account area"
+ * requirement's second scenario).
+ *
+ * Favorites resolve server-side into best-available-version links (design
+ * decision 3): the current language's published, unrestricted version
+ * preferred, else any published version — a favorite never disappears
+ * because the viewer switched language (listFavoriteStories in the query
+ * layer).
+ */
+export default async function AccountPage({ params }: { params: Promise<{ lang: string }> }) {
+	const { lang } = await params;
+	if (!isLang(lang)) {
+		notFound();
+	}
+	setRequestLocale(lang);
+
+	const t = await getTranslations("account");
+
+	// Same per-request auth construction as the API routes (design decision
+	// 9); sync request context is valid during dynamic rendering.
+	const auth = getAuth(getCloudflareContext().env);
+	const session = await auth.api.getSession({ headers: await headers() });
+
+	const strings: AccountStrings = {
+		signInPrompt: t("signInPrompt"),
+		signInAction: t("signInAction"),
+		signedInAs: t("signedInAs"),
+		favoritesTitle: t("favoritesTitle"),
+		favoritesEmpty: t("favoritesEmpty"),
+		signOut: t("signOut"),
+		deleteTitle: t("deleteTitle"),
+		deleteBody: t("deleteBody"),
+		deleteConfirmLabel: t("deleteConfirmLabel", { email: session?.user.email ?? "" }),
+		deleteButton: t("deleteButton"),
+		deleting: t("deleting"),
+		deleteCancelFirst: t("deleteCancelFirst"),
+		deleteError: t("deleteError"),
+	};
+
+	if (!session) {
+		return (
+			<main className="py-8">
+				<h1 className="text-3xl font-semibold">{t("title")}</h1>
+				<p className="mt-3 max-w-prose text-neutral-600">{strings.signInPrompt}</p>
+				<p className="mt-4">
+					<Link
+						href={`/${lang}/signin`}
+						className="rounded bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
+					>
+						{strings.signInAction}
+					</Link>
+				</p>
+			</main>
+		);
+	}
+
+	const favorites = await listFavoriteStories(getDb(), session.user.id, lang);
+	const storiesBase = sectionPath(lang, "stories");
+
+	return (
+		<main className="py-8">
+			<h1 className="text-3xl font-semibold">{t("title")}</h1>
+			<p className="mt-2 text-sm text-neutral-600">
+				{strings.signedInAs} <span className="font-medium">{session.user.email}</span>
+			</p>
+
+			<section aria-labelledby="favorites-heading" className="mt-8">
+				<h2 id="favorites-heading" className="text-lg font-semibold">
+					{strings.favoritesTitle}
+				</h2>
+				{favorites.length === 0 ? (
+					<p className="mt-2 text-sm text-neutral-500">{strings.favoritesEmpty}</p>
+				) : (
+					<ul className="mt-3 space-y-2">
+						{favorites.map((favorite) => (
+							<li key={favorite.storyId}>
+								<Link
+									href={`${storiesBase}/${favorite.slug}`}
+									className="underline hover:no-underline"
+								>
+									{favorite.title}
+								</Link>
+								<span className="text-sm text-neutral-500">
+									{" · "}
+									{favorite.type === "book" ? "📖" : "📕"}
+								</span>
+							</li>
+						))}
+					</ul>
+				)}
+			</section>
+
+			<section className="mt-8">
+				<SignOutButton label={strings.signOut} />
+			</section>
+
+			<DeleteAccountSection email={session.user.email} lang={lang} strings={strings} />
+		</main>
+	);
+}

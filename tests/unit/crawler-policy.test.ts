@@ -23,7 +23,19 @@ describe("crawlerPolicy", () => {
 			allow: "/",
 			// The dev surface, API and sign-in were already disallowed; the
 			// account/admin areas are blocked ahead of existing (C11/C19).
-			disallow: ["/dev", "/api", "/signin", "/account", "/admin"],
+			// add-free-accounts decision 6 adds the wildcard forms: the real
+			// routes are language-prefixed (/{lang}/signin, /{lang}/account),
+			// and a bare `Disallow: /signin` does not match /en/signin.
+			disallow: [
+				"/dev",
+				"/api",
+				"/signin",
+				"/account",
+				"/admin",
+				"/*/signin",
+				"/*/account",
+				"/*/admin",
+			],
 		});
 		// The AI crawler rules follow the wildcard rule.
 		expect(rules.slice(1).map((rule) => rule.userAgent)).toEqual([...AI_CRAWLERS]);

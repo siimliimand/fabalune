@@ -82,10 +82,32 @@ const nextConfig: NextConfig = {
 			headers.push({ key: "X-Robots-Tag", value: "noindex, nofollow" });
 		}
 
+		const rules: Array<{ source: string; headers: Array<{ key: string; value: string }> }> = [
+			{ source: "/:path*", headers },
+		];
+
+		// The sign-in surface's CSP (add-free-accounts design decision 2):
+		// the same policy plus the Turnstile hosts — script-src for the
+		// api.js loader, frame-src for the widget iframe the script injects.
+		// Scoped to /:lang/signin so every other route keeps the stricter
+		// header untouched; when two rules match, Next.js applies both and
+		// the LATER one wins for the same header key, so this entry must
+		// come after the global rule.
+		rules.push({
+			source: "/:lang/signin",
+			headers: [
+				{
+					key: "Content-Security-Policy",
+					value:
+						"default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://*.r2.dev; connect-src 'self'; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+				},
+			],
+		});
+
 		// `/:path*` matches every route, including `/` itself; a bare source
 		// "/" would only match the root path (patterns are anchored — see the
 		// bundled headers.md path-matching rules).
-		return [{ source: "/:path*", headers }];
+		return rules;
 	},
 };
 

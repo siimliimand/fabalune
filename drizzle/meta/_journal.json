@@ -36,6 +36,13 @@
       "when": 1795853194371,
       "tag": "0004_worried_anita_blake",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795881450070,
+      "tag": "0005_nappy_namor",
+      "breakpoints": true
     }
   ]
 }
