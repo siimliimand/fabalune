@@ -338,3 +338,63 @@ curl -sSI -H "Origin: https://staging.fabaluna.com" -H "Range: bytes=0-1023" \
 6. **Where to submit** — Apple Podcasts Console (podcastsconnect.apple.com) and Spotify for Creators (creators.spotify.com) each take the feed URL once; updates propagate by their polls (daily-ish). No sitemap or page badge references the feed yet (no feed-discovery UI this change) — adding one later is a separate change.
 
 **Guardrails:** a disabled language 404s (`/de/podcast.xml`); beta and draft tales never appear (the shared published-only query rules); a market-restricted tale is hidden by the same SQL predicate the pages use; a tale without a ready master is not an episode. The feed is dynamic by design (one indexed D1 read per directory poll) — if traffic ever justifies caching, ISR plus the planned `feed:<lang>` tag is the documented upgrade path (plan §7.2 amendment, recorded in the route).
+
+## Listening analytics (add-listen-tracking, 2026-11-28)
+
+**What it is:** the first-party measurement the roadmap gates are decided from (site plan §7.8, plan §10's G1/G2). The player reports `started`, the 25/50/75% milestones, `completed` and delta-seconds to `POST /api/listen`; a nightly cron (03:00 UTC) rolls the raw events into daily aggregates and deletes raw events older than 35 days. Anonymous visitors are measured with a per-page-load random session id only (no cookie, no storage, nothing that survives the page); signed-in events carry the account id attached server-side. Cloudflare Web Analytics (below) is the only other measurement — no trackers, no ads.
+
+### Reading the gates
+
+```bash
+pnpm metrics gates --lang en --days 28          # the G1/G2 numbers for a language + window
+pnpm metrics payback                            # every language: ledger cost vs recorded revenue
+pnpm metrics payback --lang en                  # one language
+```
+
+- **tale completion** — completions ÷ starts for TALES in the window. The G1 bar (≥ 50% after four weeks of data) reads this line.
+- **chapter-2 progression** — starts(chapter 2) ÷ starts(chapter 1) over BOOKS. It is a starts ratio by design: anonymous listeners cannot be paired across chapters, and the autoplay handoff is what makes chapter-2 starts follow chapter-1 sessions.
+- **checkout per paywall view** and the paying share read rollup columns/events that C14/C15 will emit — they print `n/a (no data)` (not zeros pretending to be measurements) until then.
+- **7-day return** — first-time listeners who listen again within a week (the site plan's engagement row).
+
+### Recording a month's revenue
+
+The payback report needs revenue the owner enters monthly until billing attribution is automatic (C14+ writes the same table itself):
+
+```bash
+pnpm metrics revenue --lang en --month 2026-12 --net-usd 12.34 --note "first month"
+```
+
+Re-recording a month corrects it (the row upserts on month+language). Money is stored as integer micro-dollars; the report prints 4 decimals.
+
+### Rollup checks and backfills
+
+The cron runs automatically, but the exact same statements can be run by hand — for verification, after an incident, or to backfill a day missed while the Worker was down:
+
+```bash
+pnpm metrics rollup --env staging     # or --env production
+```
+
+Each run recomputes the LAST 3 UTC DAYS from raw events (idempotent upserts — re-running converges, late pagehide beacons are caught) and deletes raw events past 35 days. A backfill for older days: the plans live in `src/lib/analytics/rollup.ts` (`buildRollupPlans(nowMs)` — pass the missed day's end as `nowMs` from a one-off script; a day whose raw events survive retention rolls up correctly).
+
+**Checking the nightly cron ran:** pick any morning,
+
+```bash
+# staging (D1 console or REST): yesterday's rollup rows exist without a manual run
+wrangler d1 execute fabaluna-db-staging --env staging --remote --command \
+  "SELECT day, COUNT(*) AS episodes, SUM(starts) AS starts FROM listen_rollups GROUP BY day ORDER BY day DESC LIMIT 5" -y
+```
+
+If a day is missing, run `pnpm metrics rollup --env <env>` (catches the last 3 days) and check the Worker's logs for `[listen-rollup] failed:`.
+
+### Cloudflare Web Analytics (owner setup, cookieless)
+
+1. Dashboards → Workers & Pages → **Web Analytics** → Add a site → copy the token.
+2. `wrangler secret put CLOUDFLARE_WEB_ANALYTICS_TOKEN --env production` (and `--env staging` if wanted). The token is read by the app when present; no code change is needed. (If the app does not wire it yet, the token waits in the secret store until the launch-hardening change adds the beacon snippet — record the token here either way.)
+3. Enable "Automatic injection" if offered for Workers — otherwise the snippet is added in code at that point. Cookieless by design: it never sets a cookie and stores no identifier, consistent with privacy-security.
+
+### Guardrails
+
+- Nothing under `src/` may read a client-sent user id for events — the endpoint attaches it from the session (events cannot be attributed to another account).
+- The endpoint performs zero database reads (shape-validate → insert → 204); rate limiting of public endpoints belongs to C15's hardening.
+- Raw `listen_events` expire after 35 days; the aggregates persist forever. Do not "clean up" `listen_rollups`/`listen_user_days` — they are the only durable record.
+- `pnpm metrics` reads `.env.pipeline` and runs against the environment you name — double-check `--env` before a `rollup` or `revenue` write.
