@@ -17,7 +17,13 @@ export async function getPlayerStrings(): Promise<PlayerStrings> {
 		seek: t("seek"),
 		sleep: t("sleep"),
 		sleepOff: t("sleepOff"),
-		sleepMinutes: t("sleepMinutes"),
+		// t.raw, not t(): the message is an ICU template ("{minutes} min") the
+		// Player fills in at runtime (Player.tsx .replace). Plain t() lacks the
+		// variable: dev renders the message KEY ("player.sleepMinutes") and
+		// prod builds only recover via next-intl's error path — behaviour an
+		// upgrade could change. t.raw is the template, deterministically,
+		// in both modes (2026-11-28 critique hotfix).
+		sleepMinutes: t.raw("sleepMinutes") as string,
 		sleepEndOfEpisode: t("sleepEndOfEpisode"),
 		narrationNote: t("narrationNote"),
 		fallback: t("fallback"),
