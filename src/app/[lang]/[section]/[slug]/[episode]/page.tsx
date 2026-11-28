@@ -159,6 +159,7 @@ export default async function EpisodePage({
 						<Player
 							assetId={audio.id}
 							chapterId={current.chapter.id}
+							chapterI18nId={current.i18n.id}
 							title={i18n.title}
 							storyTitle={page.i18n.title}
 							label={`${t("listenEpisode", { number })}: ${i18n.title}`}

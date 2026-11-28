@@ -358,6 +358,62 @@ test("the custom controls operate from the keyboard", async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------
+// Listening analytics: the /api/listen beacons (add-listen-tracking task 4.2)
+// ---------------------------------------------------------------------------
+
+test("playing an episode reports start, milestones and completion to /api/listen", async ({
+	page,
+}) => {
+	const beacons: Array<{ url: string; body: string }> = [];
+	page.on("request", (request) => {
+		if (request.method() === "POST" && request.url().endsWith("/api/listen")) {
+			beacons.push({ url: request.url(), body: request.postData() ?? "" });
+		}
+	});
+
+	await page.goto(TALE_PATH);
+	await pressPlay(page);
+	await seekNearEnd(page);
+	// The episode finishes; the completed flush is sent synchronously in the
+	// ended handler — no navigation follows (a tale has no next episode), so
+	// the beacon must arrive while the page is still open.
+	await expect
+		.poll(() => beacons.some((beacon) => beacon.body.includes('"completed"')), { timeout: 15_000 })
+		.toBe(true);
+
+	const events = beacons.flatMap(
+		(beacon) =>
+			(
+				JSON.parse(beacon.body) as {
+					events: Array<{
+						sessionId: string;
+						chapterI18nId: string;
+						type: string;
+						seconds: number;
+					}>;
+				}
+			).events,
+	);
+	// The full milestone path of one played episode (the baseline's
+	// "Episode played to the end" scenario): start, 25/50/75%, completed —
+	// in order, all for this chapter, all with bounded delta seconds.
+	expect(events.map((event) => event.type)).toEqual([
+		"started",
+		"pct25",
+		"pct50",
+		"pct75",
+		"completed",
+	]);
+	expect(events.every((event) => event.chapterI18nId === "01M8C3360VNTYZMJPQSMEDK0JX")).toBe(true);
+	expect(events.every((event) => Number.isInteger(event.seconds) && event.seconds >= 0)).toBe(true);
+	// Anonymity: one per-page-load session id across the batch (a UUID, held
+	// in memory only — nothing about the visitor persists).
+	const sessionIds = new Set(events.map((event) => event.sessionId));
+	expect(sessionIds.size).toBe(1);
+	expect(events[0].sessionId).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+// ---------------------------------------------------------------------------
 // Installable shell: manifest and icons served
 // ---------------------------------------------------------------------------
 

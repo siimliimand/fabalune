@@ -45,3 +45,38 @@ export type AudioStatus = (typeof AUDIO_STATUSES)[number];
 export function isAudioStatus(value: string): value is AudioStatus {
 	return (AUDIO_STATUSES as readonly string[]).includes(value);
 }
+
+/**
+ * What one listen event records (listening-analytics "First-party listen
+ * events", add-listen-tracking design decision 3). The player emits
+ * `started`, the three progress milestones and `completed`; `paywall_view`
+ * and `checkout_started` are the funnel events of the gate metrics, emitted
+ * by the paywall stage's UI (C14/C15) — the storage and queries exist from
+ * day one and report zeros until then.
+ */
+export const LISTEN_EVENT_TYPES = [
+	"started",
+	"pct25",
+	"pct50",
+	"pct75",
+	"completed",
+	"paywall_view",
+	"checkout_started",
+] as const;
+export type ListenEventType = (typeof LISTEN_EVENT_TYPES)[number];
+
+export function isListenEventType(value: string): value is ListenEventType {
+	return (LISTEN_EVENT_TYPES as readonly string[]).includes(value);
+}
+
+/**
+ * Where a `language_revenue` row's numbers come from (listening-analytics
+ * "Revenue attribution recording"): `owner` is the monthly manual record
+ * until billing attribution is automatic.
+ */
+export const REVENUE_SOURCES = ["owner"] as const;
+export type RevenueSource = (typeof REVENUE_SOURCES)[number];
+
+export function isRevenueSource(value: string): value is RevenueSource {
+	return (REVENUE_SOURCES as readonly string[]).includes(value);
+}

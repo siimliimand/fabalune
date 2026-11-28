@@ -27,7 +27,17 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "fabaluna-web",
-	"main": ".open-next/worker.js",
+	// The custom Worker entry (add-listen-tracking task 3.1, design decision
+	// 5): wraps the OpenNext build artifact with a scheduled handler for the
+	// nightly listen rollup — see worker.ts. The deploy scripts and
+	// `opennextjs-cloudflare preview` build before invoking wrangler, so the
+	// artifact always exists when this entry is bundled.
+	"main": "./worker.ts",
+	// Nightly listen rollup, 03:00 UTC (add-listen-tracking design decision
+	// 4): after the evening listening peak, before any content work.
+	"triggers": {
+		"crons": ["0 3 * * *"]
+	},
 	"compatibility_date": "2026-11-23",
 	"compatibility_flags": ["global_fetch_strictly_public", "nodejs_compat"],
 	"assets": {

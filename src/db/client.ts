@@ -6,8 +6,14 @@ import * as schema from "./schema";
  * Build a Drizzle instance over the given D1 binding. Instances are created per
  * request — the binding exists only inside a request context, so there is no
  * global client (see design decision 9).
+ *
+ * Exported (add-listen-tracking task 1.3) so non-request contexts can build
+ * their own instance from a binding they already hold: the scheduled handler
+ * of the custom Worker entry runs outside any request, so `getDb()`'s
+ * `getCloudflareContext` is unavailable there and the cron passes `env.DB` in
+ * directly. Prefer `getDb()`/`getDbAsync()` in request contexts.
  */
-function createDb(d1: D1Database) {
+export function createDb(d1: D1Database) {
 	return drizzle(d1, { schema });
 }
 

@@ -236,6 +236,7 @@ async function StoryOrBook({
 							<Player
 								assetId={page.chapters[0].audio.id}
 								chapterId={page.chapters[0].chapter.id}
+								chapterI18nId={page.chapters[0].i18n.id}
 								title={page.i18n.title}
 								storyTitle={page.i18n.title}
 								label={`${t("listen")}: ${page.i18n.title}`}

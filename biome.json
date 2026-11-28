@@ -30,6 +30,16 @@
 	},
 	"overrides": [
 		{
+			"includes": ["worker.ts"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noTsIgnore": "off"
+					}
+				}
+			}
+		},
+		{
 			"includes": ["src/components/seo/JsonLd.tsx"],
 			"linter": {
 				"rules": {

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { beaconSender, createListenTracker, type ListenTracker } from "@/lib/player/analytics";
 import {
 	consumeAutoplayFlag,
 	decideEndOfEpisode,
@@ -87,6 +88,7 @@ function formatTime(totalSeconds: number): string {
 export function Player({
 	assetId,
 	chapterId,
+	chapterI18nId,
 	title,
 	storyTitle,
 	label,
@@ -97,6 +99,13 @@ export function Player({
 	assetId: string;
 	/** The resume key (one chapter language version row's id). */
 	chapterId: string;
+	/**
+	 * The chapter LANGUAGE VERSION's id for listen analytics — what the
+	 * rollup joins (`chapter_i18n.id`). Deliberately separate from
+	 * `chapterId`: the resume store keeps its C07 key semantics while the
+	 * events carry the row the aggregates actually reference.
+	 */
+	chapterI18nId: string;
 	/** Episode/tale title — the Media Session metadata title. */
 	title: string;
 	/** Story title — the Media Session metadata artist. */
@@ -392,6 +401,16 @@ export function Player({
 			return;
 		}
 
+		// The listen tracker (add-listen-tracking task 2.3): created per
+		// episode — the autoplay handoff is a navigation, so the next episode
+		// starts from a fresh tracker and session id (design decision 6).
+		// Every send is fire-and-forget; a reporting failure never touches
+		// playback (listening-analytics "Non-blocking reporting").
+		const listenTracker: ListenTracker = createListenTracker({
+			chapterI18nId,
+			send: beaconSender(),
+		});
+
 		const onLoadedMetadata = () => {
 			setDuration(audio.duration);
 			// Apply a pending resume now that the duration is known (with
@@ -404,16 +423,19 @@ export function Player({
 		};
 		const onPlay = () => {
 			setPlaying(true);
+			listenTracker.onPlay();
 			updateMediaSession(audio);
 		};
 		const onPause = () => {
 			setPlaying(false);
+			listenTracker.onPause();
 			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now(), {
 				force: true,
 			});
 		};
 		const onTimeUpdate = () => {
 			setCurrentTime(audio.currentTime);
+			listenTracker.onTimeUpdate(audio.currentTime, audio.duration);
 			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now());
 			const now = Date.now();
 			if (
@@ -436,8 +458,12 @@ export function Player({
 		};
 		const onEnded = () => {
 			setPlaying(false);
+			listenTracker.onPause();
 			// Natural completion forgets the position (task 1.2).
 			clearPosition(window.localStorage, chapterId);
+			// Completed flushes BEFORE the autoplay navigation below: the
+			// beacon is queued synchronously, so it survives the unload.
+			listenTracker.onEnded();
 			try {
 				const storage = window.sessionStorage;
 				const decision = decideEndOfEpisode({
@@ -455,9 +481,17 @@ export function Player({
 			}
 		};
 		const onPageHide = () => {
+			listenTracker.onHidden();
 			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now(), {
 				force: true,
 			});
+		};
+		// Tab hidden (bedtime phone lock) — last flush before the page may
+		// freeze; pagehide above covers the unload itself.
+		const onVisibilityChange = () => {
+			if (document.visibilityState === "hidden") {
+				listenTracker.onHidden();
+			}
 		};
 
 		audio.addEventListener("loadedmetadata", onLoadedMetadata);
@@ -466,6 +500,7 @@ export function Player({
 		audio.addEventListener("timeupdate", onTimeUpdate);
 		audio.addEventListener("ended", onEnded);
 		window.addEventListener("pagehide", onPageHide);
+		document.addEventListener("visibilitychange", onVisibilityChange);
 		return () => {
 			audio.removeEventListener("loadedmetadata", onLoadedMetadata);
 			audio.removeEventListener("play", onPlay);
@@ -473,8 +508,9 @@ export function Player({
 			audio.removeEventListener("timeupdate", onTimeUpdate);
 			audio.removeEventListener("ended", onEnded);
 			window.removeEventListener("pagehide", onPageHide);
+			document.removeEventListener("visibilitychange", onVisibilityChange);
 		};
-	}, [chapterId, nextHref, router, updateMediaSession]);
+	}, [chapterId, chapterI18nId, nextHref, router, updateMediaSession]);
 
 	const onTogglePlay = useCallback(() => {
 		const audio = audioRef.current;

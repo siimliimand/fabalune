@@ -12,7 +12,8 @@ const migrations = (env as Cloudflare.Env & { TEST_MIGRATIONS: D1Migration[] }).
 
 // Every table of the migrations directory: 0000_quick_galactus.sql (the
 // Stage 0 subset) plus the additive 0001_nervous_dragon_lord.sql
-// (add-content-model, the plan's "migration 0002").
+// (add-content-model, the plan's "migration 0002") and the additive
+// 0004_worried_anita_blake.sql (add-listen-tracking — the analytics tables).
 const allTables = [
 	schema.user,
 	schema.session,
@@ -31,6 +32,10 @@ const allTables = [
 	schema.voices,
 	schema.storyCast,
 	schema.storyRestrictions,
+	schema.listenEvents,
+	schema.listenRollups,
+	schema.listenUserDays,
+	schema.languageRevenue,
 ] as const;
 
 // The drizzle instance does not connect at construction, so it is safe to
@@ -44,7 +49,7 @@ describe("D1 migrations on an empty database", () => {
 		await applyD1Migrations(env.DB, migrations);
 	});
 
-	it("applies every migration and leaves all 17 tables queryable and empty", async () => {
+	it("applies every migration and leaves all 21 tables queryable and empty", async () => {
 		expect(migrations.length).toBeGreaterThanOrEqual(1);
 
 		for (const table of allTables) {
