@@ -25,6 +25,7 @@ export async function getPlayerStrings(): Promise<PlayerStrings> {
 		// in both modes (2026-11-28 critique hotfix).
 		sleepMinutes: t.raw("sleepMinutes") as string,
 		sleepEndOfEpisode: t("sleepEndOfEpisode"),
+		lockedNextHint: t("lockedNextHint"),
 		narrationNote: t("narrationNote"),
 		fallback: t("fallback"),
 	};

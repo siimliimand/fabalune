@@ -21,6 +21,10 @@ export default defineConfig({
 		command: "pnpm preview",
 		url: "http://localhost:8787",
 		reuseExistingServer: !process.env.CI,
-		timeout: 180_000,
+		// The cold path — `opennextjs-cloudflare build` from a clean cache —
+		// exceeded 180 s locally (2026-11-28, after killing a stale preview
+		// server + wiping .open-next/cache); give the full build room to
+		// finish instead of failing the run before a single test.
+		timeout: 420_000,
 	},
 });

@@ -18,6 +18,7 @@
 		"tonightLead": "A bedtime pick from our shelf, chosen fresh each night.",
 		"highlights": "More stories",
 		"browseAll": "Browse all stories",
+		"listen": "Listen",
 		"metaTitle": "Fabaluna — classic stories for children, told aloud",
 		"metaDescription": "Public-domain classics retold for children and narrated with AI voices. A new bedtime story every night.",
 		"empty": "Stories are being prepared. Please check back soon."
@@ -94,6 +95,7 @@
 		"sleepOff": "Off",
 		"sleepMinutes": "{minutes} min",
 		"sleepEndOfEpisode": "End of this episode",
+		"lockedNextHint": "The next episode is part of the subscription — the text stays free.",
 		"bedtime": "Bedtime mode",
 		"bedtimeOn": "Bedtime mode is on",
 		"bedtimeOff": "Bedtime mode is off"
@@ -102,7 +104,8 @@
 		"title": "This episode is part of the subscription",
 		"body": "Fabaluna subscribers listen to every episode of every book, with new chapters added as they are narrated. The text below stays free to read.",
 		"note": "Subscriptions open soon. This panel will connect to checkout then — the story text remains free in the meantime.",
-		"signInHint": ""
+		"signInHint": "Favorites and cross-device resume come with a free account.",
+		"signIn": "Sign in"
 	},
 	"beta": {
 		"label": "Beta",

@@ -252,6 +252,25 @@ test("autoplay navigates to the next free episode and starts it from zero", asyn
 		});
 });
 
+test("a natural end at the paywall points at the locked episode instead of stopping silently", async ({
+	page,
+}) => {
+	// Oz chapter 1 is free; chapter 2 is the paywall (free_chapters 1).
+	await page.goto(`${BOOK_PATH}/1`);
+	await pressPlay(page);
+	await seekNearEnd(page, 0.3);
+	// The real `ended` fires; there is no autoplay target (the next episode
+	// is locked), so the player names the boundary and links to the episode
+	// whose text stays free — the 2026-11-28 critique's P1.
+	await expect(page.getByRole("status")).toContainText("part of the subscription", {
+		timeout: 15_000,
+	});
+	await expect(page.getByRole("status").getByRole("link")).toHaveAttribute(
+		"href",
+		`${BOOK_PATH}/2`,
+	);
+});
+
 test("a running sleep timer keeps its remaining time across the autoplay transition", async ({
 	page,
 }) => {

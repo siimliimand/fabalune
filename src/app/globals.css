@@ -42,12 +42,19 @@ body {
 }
 
 /*
- * The pages use Tailwind's fixed neutral-* text colors; bedtime re-maps the
- * ones in use onto the dark palette. Higher specificity (attribute + scope
- * class) beats the utilities regardless of source order.
+ * The pages use Tailwind's fixed neutral/green/amber/red utilities; bedtime
+ * re-maps EVERY one in use onto the warm dark palette (the 2026-11-28
+ * critique found the table incomplete: the About block, the locked panel,
+ * the catalog selects and the free/paid/beta chips stayed near-white).
+ * Higher specificity (attribute + scope class) beats the utilities
+ * regardless of source order. Values sit on one warm ladder and keep
+ * WCAG AA on their own surfaces; text-white dims with its dark buttons.
  */
 [data-bedtime="on"] .bedtime-scope .text-neutral-900 {
 	color: #c9beb0;
+}
+[data-bedtime="on"] .bedtime-scope .text-neutral-700 {
+	color: #bdb2a4;
 }
 [data-bedtime="on"] .bedtime-scope .text-neutral-600 {
 	color: #a2978a;
@@ -55,8 +62,23 @@ body {
 [data-bedtime="on"] .bedtime-scope .text-neutral-500 {
 	color: #8d8275;
 }
+[data-bedtime="on"] .bedtime-scope .text-neutral-400 {
+	color: #7a7062;
+}
 [data-bedtime="on"] .bedtime-scope .text-amber-800 {
 	color: #a98a56;
+}
+[data-bedtime="on"] .bedtime-scope .text-amber-900 {
+	color: #b0955c;
+}
+[data-bedtime="on"] .bedtime-scope .text-green-900 {
+	color: #a3c3a5;
+}
+[data-bedtime="on"] .bedtime-scope .text-red-700 {
+	color: #c98f85;
+}
+[data-bedtime="on"] .bedtime-scope .text-white {
+	color: #c9beb0;
 }
 [data-bedtime="on"] .bedtime-scope .border-neutral-200 {
 	border-color: #332e28;
@@ -64,6 +86,60 @@ body {
 [data-bedtime="on"] .bedtime-scope .border-neutral-300 {
 	border-color: #3a342d;
 }
+[data-bedtime="on"] .bedtime-scope .border-neutral-400 {
+	border-color: #46403a;
+}
+[data-bedtime="on"] .bedtime-scope .border-neutral-500 {
+	border-color: #524b43;
+}
+[data-bedtime="on"] .bedtime-scope .border-red-300 {
+	border-color: #55322d;
+}
 [data-bedtime="on"] .bedtime-scope .hover\:bg-neutral-100:hover {
 	background: #1f1a15;
+}
+[data-bedtime="on"] .bedtime-scope .hover\:bg-neutral-700:hover {
+	background: #2e2822;
+}
+[data-bedtime="on"] .bedtime-scope .hover\:bg-red-50:hover {
+	background: #241a17;
+}
+[data-bedtime="on"] .bedtime-scope .hover\:bg-red-600:hover {
+	background: #7d312a;
+}
+[data-bedtime="on"] .bedtime-scope .bg-neutral-50 {
+	background: #1b1712;
+}
+[data-bedtime="on"] .bedtime-scope .bg-neutral-200 {
+	background: #2a251f;
+}
+[data-bedtime="on"] .bedtime-scope .bg-neutral-900 {
+	background: #1e1913;
+}
+[data-bedtime="on"] .bedtime-scope .bg-white {
+	background: #1b1712;
+}
+[data-bedtime="on"] .bedtime-scope .bg-green-100 {
+	background: #1e2a20;
+}
+[data-bedtime="on"] .bedtime-scope .bg-amber-100 {
+	background: #2a2318;
+}
+[data-bedtime="on"] .bedtime-scope .bg-red-700 {
+	background: #6f2a24;
+}
+
+/*
+ * Sanctioned Warmth (DESIGN.md Named Rules, 2026-11-28 critique): the
+ * tonight's-story card is the one warm surface in daylight — lamplight
+ * hinted, not drawn. Bedtime remaps it onto the hover-wash tone over the
+ * standard bedtime border.
+ */
+.tonight-card {
+	background: #faf7ef;
+	border-color: #e7e0d2;
+}
+[data-bedtime="on"] .bedtime-scope .tonight-card {
+	background: #1f1a15;
+	border-color: #3a342d;
 }

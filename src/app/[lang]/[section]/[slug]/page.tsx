@@ -260,6 +260,7 @@ async function StoryOrBook({
 								label={`${t("listen")}: ${page.i18n.title}`}
 								// A tale has no next episode: a natural end stops.
 								nextHref={null}
+								lockedNextHref={null}
 								artworkUrl={coverUrl(await getPublicAudioBaseUrl(), lang, slug)}
 								strings={await getPlayerStrings()}
 							/>

@@ -177,6 +177,9 @@ test("a free episode plays, a locked episode shows text with the locked panel", 
 	await expect(page.getByText("Dorothy stepped out into the sunshine")).toBeVisible();
 	await expect(page.getByText("This episode is part of the subscription")).toBeVisible();
 	await expect(page.getByText("Subscriptions open soon.")).toBeVisible();
+	// The panel's one action today: sign in (favorites + resume exist for
+	// free accounts now) — the critique's P1, the panel was a dead end.
+	await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 
 test("episode navigation moves between neighbours and the overview", async ({ page }) => {

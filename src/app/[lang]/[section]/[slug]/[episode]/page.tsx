@@ -164,8 +164,13 @@ export default async function EpisodePage({
 							storyTitle={page.i18n.title}
 							label={`${t("listenEpisode", { number })}: ${i18n.title}`}
 							// Autoplay hands off ONLY to a free next episode with
-							// ready audio; a locked or absent one stops quietly.
+							// ready audio; a locked or absent one stops — and when
+							// the stop is the paywall's, the player says where the
+							// story went (lockedNextHref below).
 							nextHref={next?.isFree && next.audio ? episodeHref(next.chapter.number) : null}
+							lockedNextHref={
+								next && !(next.isFree && next.audio) ? episodeHref(next.chapter.number) : null
+							}
 							artworkUrl={coverUrl(await getPublicAudioBaseUrl(), lang, slug)}
 							strings={await getPlayerStrings()}
 						/>

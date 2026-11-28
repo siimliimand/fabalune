@@ -62,9 +62,10 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 	}
 	setRequestLocale(lang);
 
-	const [home, t, origin] = await Promise.all([
+	const [home, t, story, origin] = await Promise.all([
 		getHomePage(lang),
 		getTranslations("home"),
+		getTranslations("story"),
 		getSiteUrl(),
 	]);
 	const storiesBase = sectionPath(lang, "stories");
@@ -77,23 +78,48 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 			<JsonLd node={organizationNode({ url: origin, description: t("metaDescription") })} />
 			{home.tonightsStory ? (
 				<section aria-labelledby="tonights-story">
-					<h2
-						id="tonights-story"
-						className="text-sm font-semibold tracking-wide text-neutral-500 uppercase"
-					>
+					{/* The h1 the page never had (the critique's heading finding):
+					    a real heading that carries its own weight — the STORY
+					    below it is the page's dominant object, per the Overview
+					    principle that only the story may be prominent. */}
+					<h1 id="tonights-story" className="text-lg font-semibold">
 						{t("tonightsStory")}
-					</h2>
+					</h1>
 					<p className="mt-1 text-sm text-neutral-500">{t("tonightLead")}</p>
-					<div className="mt-3">
-						<StoryCard
+					{/* Sanctioned Warmth (DESIGN.md Named Rules): the one warm
+					    surface in daylight. Duration leads the meta line —
+					    "is this the right length for tonight" is the decision
+					    this card exists for. */}
+					<div className="tonight-card mt-3 rounded-lg border p-5">
+						<h2 className="text-2xl font-semibold leading-tight tracking-tight">
+							<Link
+								href={`${storiesBase}/${home.tonightsStory.i18n.slug}`}
+								className="hover:underline"
+							>
+								{home.tonightsStory.i18n.title}
+							</Link>
+						</h2>
+						<p className="mt-2 text-sm text-neutral-600">
+							{home.tonightsStory.totalMinutes !== null && (
+								<>
+									{story("minutesApprox", { minutes: home.tonightsStory.totalMinutes })}
+									{" · "}
+								</>
+							)}
+							{home.tonightsStory.story.type === "tale" ? story("typeTale") : story("typeBook")}
+							{" · "}
+							{story("ages", {
+								min: home.tonightsStory.story.ageMin,
+								max: home.tonightsStory.story.ageMax,
+							})}
+						</p>
+						<p className="mt-2 text-sm text-neutral-700">{home.tonightsStory.i18n.summary}</p>
+						<Link
 							href={`${storiesBase}/${home.tonightsStory.i18n.slug}`}
-							title={home.tonightsStory.i18n.title}
-							summary={home.tonightsStory.i18n.summary}
-							type={home.tonightsStory.story.type}
-							ageMin={home.tonightsStory.story.ageMin}
-							ageMax={home.tonightsStory.story.ageMax}
-							totalMinutes={home.tonightsStory.totalMinutes}
-						/>
+							className="mt-4 inline-block rounded bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
+						>
+							{t("listen")}
+						</Link>
 					</div>
 				</section>
 			) : (

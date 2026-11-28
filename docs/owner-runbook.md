@@ -463,3 +463,21 @@ The dry-run proves selection, not DELIVERY. Once: opt in your own address on sta
 - The cron sends to REAL opted-in addresses on staging — keep the allowlist discipline for sign-ups and remember staging is a shared surface.
 - Digest content strings are English-only by design (the digest is per language; new markets bring their own).
 - `pnpm email weekly` from the laptop uses the same D1 REST statements as the cron (the query layer's plan builders) — a dry-run result IS what the cron will do.
+
+## Local e2e pitfalls (2026-11-28 design pass)
+
+Two traps cost real time during the first design pass — both are silent:
+
+- **Stale preview server.** Playwright's `reuseExistingServer: !CI` will happily
+  test against a preview server that is still running **from before your code
+  changes**; ISR pages it has already rendered come back as pre-change HTML and
+  any new assertion fails confusingly. If e2e failures show old markup, kill the
+  server on port 8787 (`fuser -k 8787/tcp` — verify it actually died with
+  `ss -tln | grep 8787`; the workerd child can outlive it), then rerun.
+- **Persistent ISR cache.** `.open-next/cache/` survives rebuilds. After a
+  killed server, wipe it (`rm -rf .open-next/cache`) so previously rendered
+  pages regenerate from the new code. `scripts/bedtime-shots.ts` exists because
+  of this pass: it captures the public surfaces with bedtime mode forced on
+  (`pnpm exec tsx scripts/bedtime-shots.ts http://localhost:8787`), which the
+  regular pipeline could not do — anything near-white on the warm-dark palette
+  is a remap gap.

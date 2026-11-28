@@ -11,8 +11,10 @@ ink-faint: "#a3a3a3"
 paper: "#ffffff"
 paper-dim: "#fafafa"
 paper-tint: "#f5f5f5"
+paper-warm: "#faf7ef"
 hairline: "#e5e5e5"
 hairline-strong: "#d4d4d4"
+hairline-warm: "#e7e0d2"
 amber-soft: "#fef3c7"
 amber: "#92400e"
 amber-deep: "#78350f"
@@ -156,7 +158,7 @@ A lamplit monochrome: warm near-black ink over white paper, slate-gray steps in 
 ### Primary
 
 - **Ink** (#171717): the voice of the product. Body text, headings, and the solid primary button background (`bg-neutral-900`). The accent of this system is the near-black itself — primary actions are ink-solid blocks with white text, not colored buttons.
-- **Paper** (#ffffff): the page field (`--background`). Pure white, never tinted in the light theme; cards and panels sit directly on it without elevation.
+- **Paper** (#ffffff): the page field (`--background`). Pure white everywhere except the single Sanctioned Warmth surface (see Named Rules); cards and panels sit directly on it without elevation.
 
 ### Secondary
 
@@ -189,6 +191,8 @@ The sanctioned dark presentation (`[data-bedtime="on"]`, applied pre-paint from 
 **The Color-Means-Something Rule.** Color never decorates. Amber = beta, green = free, red = favorite or error — each hue has exactly one job. A new color may only enter the system carrying a new meaning, never as ornament.
 
 **The Bedtime Remap Rule.** Every color a new surface introduces must have a bedtime mapping in the remap table (`globals.css`, `[data-bedtime="on"] .bedtime-scope …`). A surface that only works in daylight is broken.
+
+**The Sanctioned Warmth Rule.** Daylight paper stays #ffffff on every surface except one: the tonight's-story card on the home page — the product's emotional peak — sits on **Paper Warm** #faf7ef inside a **Hairline Warm** #e7e0d2 border: lamplight hinted, not drawn. Warmth is reserved for that surface exactly as amber is reserved for beta; a second warm surface needs its own named rule, never a quiet extension. In bedtime mode the warm card remaps onto the hover-wash tone (#1f1a15) over the standard bedtime border (#3a342d).
 
 ### Note on OS dark mode
 

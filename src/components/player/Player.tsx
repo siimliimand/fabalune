@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { beaconSender, createListenTracker, type ListenTracker } from "@/lib/player/analytics";
@@ -73,6 +74,8 @@ export type PlayerStrings = {
 	sleepOff: string;
 	sleepMinutes: string;
 	sleepEndOfEpisode: string;
+	/** Shown after a natural end when the next episode is locked. */
+	lockedNextHint: string;
 	narrationNote: string;
 	fallback: string;
 };
@@ -100,6 +103,7 @@ export function Player({
 	storyTitle,
 	label,
 	nextHref,
+	lockedNextHref,
 	artworkUrl,
 	strings,
 }: {
@@ -120,6 +124,13 @@ export function Player({
 	label: string;
 	/** The next FREE episode's href, or null (locked/absent → quiet stop). */
 	nextHref: string | null;
+	/**
+	 * The next LOCKED episode's href when `nextHref` is null because of the
+	 * paywall (null when the story simply has no next episode). A natural
+	 * end then points at it instead of stopping silently — the 2026-11-28
+	 * critique's P1: the free→paid boundary must answer "why did it stop?".
+	 */
+	lockedNextHref: string | null;
 	/** The cover-convention artwork URL, or null until covers exist. */
 	artworkUrl: string | null;
 	strings: PlayerStrings;
@@ -145,7 +156,10 @@ export function Player({
 	const [playing, setPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
 	const [duration, setDuration] = useState(0);
+	const [lockedHintShown, setLockedHintShown] = useState(false);
 	const [sleepChoice, setSleepChoice] = useState<string>("off");
+	/** Seconds until the armed deadline — the visible countdown's source. */
+	const [sleepRemainingS, setSleepRemainingS] = useState<number | null>(null);
 
 	// -----------------------------------------------------------------
 	// Volume application: Web Audio gain when the graph runs (iOS ignores
@@ -235,6 +249,7 @@ export function Player({
 			return;
 		}
 		const remaining = sleepRemainingMs(deadline, Date.now());
+		setSleepRemainingS(Math.max(0, Math.ceil(remaining / 1000)));
 		applyVolume(fadeVolume(remaining));
 		if (remaining <= 0) {
 			// Expiry: stop, forget the timer, restore volume so the next play
@@ -244,6 +259,7 @@ export function Player({
 			clearStoredDeadline();
 			stopTimerInterval();
 			setSleepChoice("off");
+			setSleepRemainingS(null);
 			restoreVolume();
 		}
 	}, [applyVolume, clearStoredDeadline, restoreVolume, stopTimerInterval]);
@@ -271,12 +287,14 @@ export function Player({
 					disarmTimer();
 					clearStoredDeadline();
 					setStopAfter(storage, false);
+					setSleepRemainingS(null);
 				} else if (value === "end") {
 					// "End of this episode": no deadline; the autoplay decision
 					// reads fab:stopAfter and stops at the natural end.
 					disarmTimer();
 					clearStoredDeadline();
 					setStopAfter(storage, true);
+					setSleepRemainingS(null);
 				} else {
 					const minutes = Number(value);
 					const deadline = sleepDeadlineMs({ kind: "minutes", minutes }, Date.now());
@@ -285,6 +303,7 @@ export function Player({
 						storage.setItem(SLEEP_DEADLINE_KEY, String(deadline));
 						storage.setItem(SLEEP_CHOICE_KEY, value);
 						armTimer(deadline);
+						setSleepRemainingS(Math.round((deadline - Date.now()) / 1000));
 					}
 				}
 			} catch {
@@ -531,10 +550,16 @@ export function Player({
 				if (decision.action === "navigate") {
 					requestAutoplay(storage);
 					router.push(decision.href);
+					return;
 				}
-				// "stop": quiet — the element is already stopped at its end.
 			} catch {
 				// storage unavailable: treat as a plain stop
+			}
+			// A quiet stop is only honest when there is nowhere to go. When the
+			// story continues behind the paywall, say so and point at it — the
+			// text on that page stays free (2026-11-28 critique, P1).
+			if (lockedNextHref) {
+				setLockedHintShown(true);
 			}
 		};
 		const onPageHide = () => {
@@ -573,7 +598,7 @@ export function Player({
 			window.removeEventListener("pagehide", onPageHide);
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 		};
-	}, [chapterId, chapterI18nId, nextHref, router, updateMediaSession]);
+	}, [chapterId, chapterI18nId, nextHref, lockedNextHref, router, updateMediaSession]);
 
 	const onTogglePlay = useCallback(() => {
 		const audio = audioRef.current;
@@ -656,8 +681,21 @@ export function Player({
 					aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
 					className="min-w-40 flex-1 accent-current"
 				/>
+				{/* The sleep timer is tonight's most valuable control — the visible
+			    label names it (the critique's P2: "Off" alone says state, not
+			    affordance); the armed countdown is visual sugar, aria-hidden so
+			    the select's accessible name stays stable. */}
+				<label htmlFor="sleep-select" className="text-sm text-neutral-500">
+					{strings.sleep}
+					{sleepRemainingS !== null && (
+						<span className="tabular-nums" aria-hidden="true">
+							{" · "}
+							{formatTime(sleepRemainingS)}
+						</span>
+					)}
+				</label>
 				<select
-					aria-label={strings.sleep}
+					id="sleep-select"
 					value={sleepChoice}
 					onChange={(event) => onSleepChange(event.currentTarget.value)}
 					className="rounded border border-neutral-300 bg-transparent px-2 py-1 text-sm"
@@ -671,6 +709,13 @@ export function Player({
 					<option value="end">{strings.sleepEndOfEpisode}</option>
 				</select>
 			</div>
+			{lockedHintShown && lockedNextHref && (
+				<p role="status" className="mt-2 text-sm text-neutral-600">
+					<Link href={lockedNextHref} className="hover:underline">
+						{strings.lockedNextHint}
+					</Link>
+				</p>
+			)}
 			<p className="mt-1 text-xs text-neutral-500">{strings.narrationNote}</p>
 		</section>
 	);
