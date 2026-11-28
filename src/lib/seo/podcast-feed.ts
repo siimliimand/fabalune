@@ -155,7 +155,11 @@ export function podcastFeedXml(channel: PodcastChannel, items: readonly PodcastF
 		`\t\t<link>${escapeXml(channel.link)}</link>`,
 		`\t\t<language>${escapeXml(channel.language)}</language>`,
 		`\t\t<description>${escapeXml(channel.description)}</description>`,
-		`\t\t<author>${escapeXml(channel.ownerName)}</author>`,
+		// Apple's required show tags (podcasters.apple.com, "A Podcaster's
+		// Guide to RSS"): itunes:author names the show's creator and the
+		// validator refuses a feed without it. Plain <author> is an
+		// item-level RSS element and is not emitted at channel level.
+		`\t\t<itunes:author>${escapeXml(channel.ownerName)}</itunes:author>`,
 		"\t\t<itunes:type>episodic</itunes:type>",
 		"\t\t<itunes:owner>",
 		`\t\t\t<itunes:name>${escapeXml(channel.ownerName)}</itunes:name>`,

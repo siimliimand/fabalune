@@ -97,7 +97,7 @@ describe("podcastFeedXml", () => {
 		expect(xml).toContain("<title>Fabaluna — Classic Stories for Children</title>");
 		expect(xml).toContain("<link>https://fabaluna.com/en</link>");
 		expect(xml).toContain("<language>en</language>");
-		expect(xml).toContain("<author>Fabaluna</author>");
+		expect(xml).toContain("<itunes:author>Fabaluna</itunes:author>");
 		expect(xml).toContain("<itunes:type>episodic</itunes:type>");
 		expect(xml).toContain("<itunes:owner>");
 		expect(xml).toContain("<itunes:name>Fabaluna</itunes:name>");

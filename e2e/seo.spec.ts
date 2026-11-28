@@ -265,6 +265,7 @@ test("/en/podcast.xml serves a directory-ready RSS channel of the free tales", a
 	expect(xml).toContain("<channel>");
 	expect(xml).toContain("<language>en</language>");
 	// Directory-required channel metadata.
+	expect(xml).toContain("<itunes:author>Fabaluna</itunes:author>");
 	expect(xml).toContain("<itunes:type>episodic</itunes:type>");
 	expect(xml).toContain("<itunes:explicit>false</itunes:explicit>");
 	expect(xml).toContain('<itunes:category text="Kids &amp; Family">');
