@@ -158,12 +158,12 @@ LLM spend was invisible to `status`.
 **A/B on the pigs source, same gates** (fresh Sol draft vs the applied
 gpt-4.1 draft):
 
-| gate | gpt-4.1 raw draft | gpt-6.2 Sol draft (low) |
-| --- | --- | --- |
-| tale length | **722 → OUTSIDE 900–1400** (flag; owner expanded to 922) | **1038, within range on the first draft** |
-| similarity (≥8 words) | flagged (verbatim 14-word refrain; owner reworded) | clean, first draft |
-| about block | 141 words | 117 words |
-| ledgered cost | unledgered (est. ≈ $0.05–0.10/title) | **$0.021 ledgered** (manifest $1.3110 → $1.3310) |
+| gate                  | gpt-4.1 raw draft                                        | gpt-6.2 Sol draft (low)                          |
+| --------------------- | -------------------------------------------------------- | ------------------------------------------------ |
+| tale length           | **722 → OUTSIDE 900–1400** (flag; owner expanded to 922) | **1038, within range on the first draft**        |
+| similarity (≥8 words) | flagged (verbatim 14-word refrain; owner reworded)       | clean, first draft                               |
+| about block           | 141 words                                                | 117 words                                        |
+| ledgered cost         | unledgered (est. ≈ $0.05–0.10/title)                     | **$0.021 ledgered** (manifest $1.3110 → $1.3310) |
 
 Reading: Sol's first draft passes both gates unattended — the two mandatory
 owner edits this title needed (length expansion, refrain rewording) no longer
