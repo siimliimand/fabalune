@@ -22,6 +22,6 @@
 - [x] 4.1 `pnpm check` green; full unit + workers suites pass; bundle budget unchanged
 - [x] 4.2 E2E: the Chromium gestureless-play pattern captures `/api/listen` beacons and asserts `started` + `completed` payloads; full e2e + device matrix pass
 - [ ] 4.3 CI staging deploy green (migration + cron); sweep: a staging play produces raw rows, `pnpm metrics rollup --env staging` aggregates them, `pnpm metrics gates --lang en` prints, pages/playback unchanged; nightly cron confirmed from the next day's data
-- [ ] 4.4 Manual production deploy: migration + cron live, analytics tables empty, health/noindex/isolation posture re-verified
-- [ ] 4.5 Runbook: analytics section — reading the gates, the monthly revenue-recording command, rollup checks and backfills, Cloudflare Web Analytics owner setup
+- [x] 4.4 Manual production deploy: migration + cron live, analytics tables empty, health/noindex/isolation posture re-verified
+- [x] 4.5 Runbook: analytics section — reading the gates, the monthly revenue-recording command, rollup checks and backfills, Cloudflare Web Analytics owner setup
 - [ ] 4.6 Close out: `openspec validate --strict` passes, all tasks checked, AGENTS.md current state updated (listening-analytics complete at 7 requirements)
