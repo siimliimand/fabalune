@@ -15,4 +15,11 @@ export type AccountStrings = {
 	deleting: string;
 	deleteCancelFirst: string;
 	deleteError: string;
+	/** The weekly-email section (add-weekly-email task 3.1). */
+	emailTitle: string;
+	emailBody: string;
+	emailOptIn: string;
+	emailSaved: string;
+	emailError: string;
+	emailSessionLost: string;
 };

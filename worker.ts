@@ -34,16 +34,64 @@ import { default as handler } from "./.open-next/worker.js";
 // @ts-ignore — same artifact; DOQueueHandler must survive the entry swap.
 export { DOQueueHandler } from "./.open-next/worker.js";
 
+import { createDb } from "./src/db/client";
+import { listNewStories, listOptedInUsers, stampEmailed } from "./src/db/queries/email";
 import { runNightlyRollup } from "./src/lib/analytics/rollup";
+import { createDigestSender, runWeeklyEmail, type WeeklyEmailPorts } from "./src/lib/email/resend";
+import { ENABLED_LANGUAGES } from "./src/lib/languages";
+import { siteUrl } from "./src/lib/seo/site-url";
+
+/** The digest trigger (wrangler.jsonc triggers.crons): Friday 15:00 UTC. */
+const WEEKLY_EMAIL_CRON = "0 15 * * 5";
+/** The nightly rollup trigger: 03:00 UTC daily (add-listen-tracking). */
+const NIGHTLY_ROLLUP_CRON = "0 3 * * *";
+
+/**
+ * The orchestrator's Workers wiring (add-weekly-email design decision 4):
+ * drizzle over the RAW env.DB binding — the scheduled handler runs OUTSIDE
+ * any request context (the rollup's finding), so getDb() is unavailable
+ * and the queries take the binding-built instance directly. SITE_URL is a
+ * secret, readable from the raw env here.
+ */
+function weeklyEmailPorts(env: CloudflareEnv): WeeklyEmailPorts {
+	return {
+		now: () => Date.now(),
+		origin: siteUrl(env.SITE_URL ?? "", "/"),
+		languages: ENABLED_LANGUAGES,
+		listOptedIn: () => listOptedInUsers(createDb(env.DB)),
+		listNewStories: (lang, since, until) => listNewStories(createDb(env.DB), lang, since, until),
+		stamp: (userId, at) => stampEmailed(createDb(env.DB), userId, at),
+		send: createDigestSender(env),
+	};
+}
 
 export default {
 	fetch: handler.fetch,
 
-	async scheduled(_controller: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
-		ctx.waitUntil(
-			runNightlyRollup(env.DB).catch((error: unknown) => {
-				console.error("[listen-rollup] failed:", error instanceof Error ? error.message : error);
-			}),
-		);
+	async scheduled(controller: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
+		// The triggers.crons array delivers BOTH expressions into this one
+		// handler; the cron string discriminates them (add-weekly-email design
+		// decision 5). Failures are logged, never thrown (the C10 pattern):
+		// a cron error only marks the invocation failed in the dashboard.
+		if (controller.cron === WEEKLY_EMAIL_CRON) {
+			ctx.waitUntil(
+				runWeeklyEmail(env, weeklyEmailPorts(env)).catch((error: unknown) => {
+					console.error(
+						"[weekly-email] run crashed:",
+						error instanceof Error ? error.message : error,
+					);
+				}),
+			);
+			return;
+		}
+		if (controller.cron === NIGHTLY_ROLLUP_CRON) {
+			ctx.waitUntil(
+				runNightlyRollup(env.DB).catch((error: unknown) => {
+					console.error("[listen-rollup] failed:", error instanceof Error ? error.message : error);
+				}),
+			);
+			return;
+		}
+		console.error(`[worker] scheduled invocation with unknown cron "${controller.cron}" — ignored`);
 	},
 } satisfies ExportedHandler<CloudflareEnv>;

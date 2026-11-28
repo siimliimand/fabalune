@@ -50,13 +50,20 @@ export const progress = sqliteTable(
 
 /**
  * The per-user email preferences (the plan's migration-table row). Created
- * here and intentionally UNUSED until add-weekly-email (C12) builds the
- * opt-in UI, the sending and the unsubscribe link on top of it.
+ * in 0005 intentionally UNUSED until add-weekly-email (C12) built the opt-in
+ * UI, the sending and the unsubscribe link on top of it.
+ *
+ * `last_emailed_at` (migration 0006, C12 design decision 7) is stamped only
+ * when a digest email ACTUALLY goes out (runWeeklyEmail, design decision 4):
+ * a failed run never moves it, so the next run's window still reaches back.
+ * Flipping the opt-in off → on clears it — a returning user's next digest
+ * covers what is new since they came back, not a backlog (decision 1).
  */
 export const emailPreferences = sqliteTable("email_preferences", {
 	userId: text("user_id").primaryKey(),
 	weeklyOptIn: integer("weekly_opt_in", { mode: "boolean" }).default(false).notNull(),
 	updatedAt: integer("updated_at").notNull(),
+	lastEmailedAt: integer("last_emailed_at"),
 });
 
 export type Favorite = typeof favorites.$inferSelect;

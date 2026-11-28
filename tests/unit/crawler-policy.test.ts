@@ -26,15 +26,19 @@ describe("crawlerPolicy", () => {
 			// add-free-accounts decision 6 adds the wildcard forms: the real
 			// routes are language-prefixed (/{lang}/signin, /{lang}/account),
 			// and a bare `Disallow: /signin` does not match /en/signin.
+			// add-weekly-email task 2.6 adds the token-gated unsubscribe page
+			// (both spellings, same convention).
 			disallow: [
 				"/dev",
 				"/api",
 				"/signin",
 				"/account",
 				"/admin",
+				"/unsubscribe",
 				"/*/signin",
 				"/*/account",
 				"/*/admin",
+				"/*/unsubscribe",
 			],
 		});
 		// The AI crawler rules follow the wildcard rule.

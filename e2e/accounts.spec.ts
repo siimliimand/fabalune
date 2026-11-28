@@ -21,8 +21,13 @@
  *      would read;
  *   4. deletion: typed confirmation → POST /api/account/delete → back on
  *      the signed-out home; D1 polls prove every per-user row is gone
- *      (user, session, account, favorites, progress) and
+ *      (user, session, account, favorites, progress, email_preferences) and
  *      /api/auth/get-session answers null.
+ *   5. the weekly email (add-weekly-email task 4.1): the account toggle
+ *      persists across reload (the server row is the truth); a minted
+ *      unsubscribe link (the pure token module + the dev signing key)
+ *      flips the preference signed-out — the confirmation page renders and
+ *      D1 reads off — and the account page shows it unchecked.
  *
  * The audio comes from the committed fixture MP3 (e2e/fixtures/tone-30s.mp3)
  * served by a page-scoped route — locally the free-chapter 302 target 404s
@@ -38,10 +43,11 @@
  * (child tables first).
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { signUnsubscribeToken } from "../src/lib/email/unsubscribe-token";
 
 const REPO_ROOT = join(fileURLToPath(new URL("..", import.meta.url)));
 const WRANGLER_BIN = join(REPO_ROOT, "node_modules", "wrangler", "bin", "wrangler.js");
@@ -132,7 +138,28 @@ function userRowCounts(emailLiteral: string): Record<string, unknown> {
 		progress: scalar(
 			`SELECT COUNT(*) FROM progress WHERE user_id IN (SELECT id FROM user WHERE email = ${emailLiteral});`,
 		),
+		emailPreferences: scalar(
+			`SELECT COUNT(*) FROM email_preferences WHERE user_id IN (SELECT id FROM user WHERE email = ${emailLiteral});`,
+		),
 	};
+}
+
+/**
+ * The dev signing key for unsubscribe-link minting: .dev.vars (gitignored)
+ * when present, else the committed .dev.vars.example template — CI's
+ * preview builds from the example, so both must carry the same value.
+ */
+function devSigningKey(): string {
+	for (const name of [".dev.vars", ".dev.vars.example"]) {
+		const path = join(REPO_ROOT, name);
+		if (existsSync(path)) {
+			const match = /^BETTER_AUTH_SECRET=(.+)$/m.exec(readFileSync(path, "utf8"));
+			if (match) {
+				return match[1].trim();
+			}
+		}
+	}
+	throw new Error("no BETTER_AUTH_SECRET in .dev.vars(.example) — cannot mint unsubscribe links");
 }
 
 // ---------------------------------------------------------------------------
@@ -347,14 +374,90 @@ test("progress follows the signed-in user across contexts (the cross-device scen
 	await deviceB.close();
 });
 
+test("the weekly-email toggle persists across reload (the server row is the truth)", async ({
+	browser,
+}) => {
+	expect(signedInState).not.toBeNull();
+	const context = await browser.newContext({ storageState: signedInState ?? undefined });
+	const page = await context.newPage();
+	await page.goto("/en/account");
+
+	// Fresh user: the preference is off (the default; absent row).
+	const checkbox = page.getByLabel("Send me the weekly story email");
+	await expect(checkbox).toBeVisible();
+	await expect(checkbox).not.toBeChecked();
+
+	// Opt in; the POST lands (polled out of D1 — the out-of-band sync).
+	await checkbox.check();
+	await expect
+		.poll(
+			() =>
+				d1Scalar(
+					`SELECT weekly_opt_in FROM email_preferences WHERE user_id IN (SELECT id FROM user WHERE email = ${EMAIL_LITERAL});`,
+				),
+			{ timeout: 30_000, intervals: [500] },
+		)
+		.toBe(1);
+
+	// Reload: the checkbox reads the SERVER value — still on.
+	await page.reload();
+	await expect(page.getByLabel("Send me the weekly story email")).toBeChecked();
+
+	await context.close();
+});
+
+test("a minted unsubscribe link flips the preference signed-out", async ({ browser }) => {
+	expect(signedInState).not.toBeNull();
+
+	// The user is opted in from the previous test; mint the one-step link
+	// exactly the runtime would (pure token module + the dev key).
+	const token = await signUnsubscribeToken(
+		String(d1Scalar(`SELECT id FROM user WHERE email = ${EMAIL_LITERAL};`)),
+		devSigningKey(),
+	);
+
+	// A FRESH context: signed-out — the bearer link needs no session.
+	const anonymous = await browser.newContext();
+	const page = await anonymous.newPage();
+	await page.goto(`/en/unsubscribe?token=${token}`);
+	await expect(page.getByRole("heading", { name: "You are unsubscribed" })).toBeVisible();
+	await expect
+		.poll(
+			() =>
+				d1Scalar(
+					`SELECT weekly_opt_in FROM email_preferences WHERE user_id IN (SELECT id FROM user WHERE email = ${EMAIL_LITERAL});`,
+				),
+			{ timeout: 30_000, intervals: [500] },
+		)
+		.toBe(0);
+
+	// Idempotent: following it again confirms again, stays off.
+	await page.goto(`/en/unsubscribe?token=${token}`);
+	await expect(page.getByRole("heading", { name: "You are unsubscribed" })).toBeVisible();
+
+	// A tampered token is refused and flips nothing.
+	await page.goto(`/en/unsubscribe?token=${token}x`);
+	await expect(page.getByRole("heading", { name: "This link is not valid" })).toBeVisible();
+
+	// The account page (signed-in) shows the preference off.
+	const account = await browser.newContext({ storageState: signedInState ?? undefined });
+	const accountPage = await account.newPage();
+	await accountPage.goto("/en/account");
+	await expect(accountPage.getByLabel("Send me the weekly story email")).not.toBeChecked();
+
+	await anonymous.close();
+	await account.close();
+});
+
 test("deleting the account wipes every row and ends signed-out", async ({ browser }) => {
 	expect(signedInState).not.toBeNull();
 
-	// Pre-state: the favorites + progress rows tests 2–3 created still exist.
+	// Pre-state: the rows the earlier tests created still exist.
 	const before = userRowCounts(EMAIL_LITERAL);
 	expect(before.user).toBe(1);
 	expect(before.favorites).toBe(1);
 	expect(before.progress).toBe(1);
+	expect(before.emailPreferences).toBe(1);
 
 	const context = await browser.newContext({ storageState: signedInState ?? undefined });
 	const page = await context.newPage();
@@ -382,7 +485,14 @@ test("deleting the account wipes every row and ends signed-out", async ({ browse
 	// pattern; the wipe is the server's transaction, asserted from outside).
 	await expect
 		.poll(() => userRowCounts(EMAIL_LITERAL), { timeout: 30_000, intervals: [500] })
-		.toEqual({ user: 0, session: 0, account: 0, favorites: 0, progress: 0 });
+		.toEqual({
+			user: 0,
+			session: 0,
+			account: 0,
+			favorites: 0,
+			progress: 0,
+			emailPreferences: 0,
+		});
 
 	await context.close();
 });

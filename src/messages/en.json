@@ -168,11 +168,24 @@
 		"deleteError": "The account could not be deleted. Try again.",
 		"favoriteRemove": "Remove from favorites",
 		"favoriteAdd": "Add to favorites",
-		"favoriteSignIn": "Sign in to save favorites"
+		"favoriteSignIn": "Sign in to save favorites",
+		"emailTitle": "Weekly story email",
+		"emailBody": "Once a week we can send you one short email listing the stories published since your last visit. No tracking, one click to stop.",
+		"emailOptIn": "Send me the weekly story email",
+		"emailSaved": "Saved.",
+		"emailError": "The preference could not be saved. Try again.",
+		"emailSessionLost": "Your session has expired. Sign in again to change your email preferences."
 	},
 	"feed": {
 		"channelTitle": "Fabaluna — Classic Stories for Children",
 		"showDescription": "Classic public-domain tales, retold for children and narrated with AI voices under human editorial review. Every episode is one complete story, free to listen to. The full library of tales and chapter books lives at fabaluna.com.",
 		"episodeDescription": "{summary}\n\nRead the story and listen at {url}. Retold and narrated with AI voices, reviewed by a human editor."
+	},
+	"unsubscribe": {
+		"confirmedTitle": "You are unsubscribed",
+		"confirmedBody": "You will no longer receive the weekly story email. Changed your mind? The same toggle is on your account page.",
+		"invalidTitle": "This link is not valid",
+		"invalidBody": "The unsubscribe link is broken or outdated. Sign in and manage your email preferences on the account page.",
+		"backToAccount": "Go to your account"
 	}
 }

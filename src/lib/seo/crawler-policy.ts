@@ -25,14 +25,17 @@ export const AI_CRAWLERS = ["GPTBot", "ClaudeBot", "PerplexityBot", "Google-Exte
 
 /**
  * Paths uncrawlable even when the site is indexed: the private dev surface,
- * the API, sign-in, and the account/admin areas (which exist from C11/C19 —
- * the policy forbids them ahead of time so the routes can never leak).
+ * the API, sign-in, the account/admin areas (which exist from C11/C19 —
+ * the policy forbids them ahead of time so the routes can never leak), and
+ * the token-gated unsubscribe page (add-weekly-email task 2.6 — a page per
+ * bearer link, never a listing).
  *
  * The bare paths match only an unprefixed address; the language-prefixed
- * real ones (/{lang}/signin, /{lang}/account — add-free-accounts design
- * decision 6) need Google's robots wildcard form (a star between slashes),
- * so both forms are listed. Behaviour is unchanged — the same areas
- * excluded under both spellings.
+ * real ones (/{lang}/signin, /{lang}/account, /{lang}/unsubscribe —
+ * add-free-accounts design decision 6, add-weekly-email task 2.2) need
+ * Google's robots wildcard form (a star between slashes), so both forms
+ * are listed. Behaviour is unchanged — the same areas excluded under both
+ * spellings.
  */
 const DISALLOWED_PATHS = [
 	"/dev",
@@ -40,9 +43,11 @@ const DISALLOWED_PATHS = [
 	"/signin",
 	"/account",
 	"/admin",
+	"/unsubscribe",
 	"/*/signin",
 	"/*/account",
 	"/*/admin",
+	"/*/unsubscribe",
 ] as const;
 
 export type CrawlerPolicyInput = {

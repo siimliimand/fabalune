@@ -1,0 +1,1 @@
+ALTER TABLE `email_preferences` ADD `last_emailed_at` integer;

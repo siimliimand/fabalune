@@ -5,11 +5,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getDb } from "@/db/client";
+import { getWeeklyOptIn } from "@/db/queries/email";
 import { listFavoriteStories } from "@/db/queries/favorites";
 import { getAuth } from "@/lib/auth/server";
 import { isLang } from "@/lib/languages";
 import { sectionPath } from "@/lib/sections";
 import { DeleteAccountSection } from "./delete-account";
+import { EmailPreferencesSection } from "./email-preferences";
 import { SignOutButton } from "./sign-out-button";
 import type { AccountStrings } from "./strings";
 
@@ -63,6 +65,12 @@ export default async function AccountPage({ params }: { params: Promise<{ lang: 
 		deleting: t("deleting"),
 		deleteCancelFirst: t("deleteCancelFirst"),
 		deleteError: t("deleteError"),
+		emailTitle: t("emailTitle"),
+		emailBody: t("emailBody"),
+		emailOptIn: t("emailOptIn"),
+		emailSaved: t("emailSaved"),
+		emailError: t("emailError"),
+		emailSessionLost: t("emailSessionLost"),
 	};
 
 	if (!session) {
@@ -84,6 +92,7 @@ export default async function AccountPage({ params }: { params: Promise<{ lang: 
 
 	const favorites = await listFavoriteStories(getDb(), session.user.id, lang);
 	const storiesBase = sectionPath(lang, "stories");
+	const weeklyOptIn = await getWeeklyOptIn(getDb(), session.user.id);
 
 	return (
 		<main className="py-8">
@@ -117,6 +126,8 @@ export default async function AccountPage({ params }: { params: Promise<{ lang: 
 					</ul>
 				)}
 			</section>
+
+			<EmailPreferencesSection lang={lang} initialOptIn={weeklyOptIn} strings={strings} />
 
 			<section className="mt-8">
 				<SignOutButton label={strings.signOut} />

@@ -69,9 +69,11 @@ export type LengthBucket = "short" | "medium" | "long";
 /**
  * SQL predicate: the story is not restricted in `lang` at `now`
  * (content-catalog "Per-market restrictions"). Must only be used in queries
- * whose FROM/JOIN carries the `stories` table.
+ * whose FROM/JOIN carries the `stories` table. Exported for the query
+ * layer's sibling modules with the same listing discipline (the digest
+ * selection in email.ts) — one source for the market rule.
  */
-function visibleInMarket(lang: string, now: number): SQL {
+export function visibleInMarket(lang: string, now: number): SQL {
 	return sql`NOT EXISTS (
 		SELECT 1 FROM ${storyRestrictions}
 		WHERE ${storyRestrictions.storyId} = ${stories.id}

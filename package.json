@@ -23,6 +23,7 @@
 		"check:bundle-size": "tsx scripts/check-bundle-size.ts",
 		"pipeline": "tsx pipeline/cli.ts",
 		"metrics": "tsx scripts/metrics.ts",
+		"email": "tsx scripts/email.ts",
 		"check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:edge-runtime && pnpm check:bundle-size"
 	},
 	"dependencies": {

@@ -122,6 +122,19 @@ export const pipelineFileSchema = z.object({
 		})
 		.default(""),
 	PIPELINE_COST_LIMIT_USD: z.coerce.number().positive().default(25),
+	/**
+	 * The weekly-digest keys (add-weekly-email task 2.7) — OPTIONAL at load
+	 * time: the dry-run needs none of them, a real `pnpm email weekly` send
+	 * needs the Resend pair, and unsubscribe-url minting needs the signing
+	 * key. The RUNTIME secrets live in wrangler (staging/production already
+	 * carry them where magic links work); these laptop copies exist only so
+	 * the script can reproduce the cron's exact behavior.
+	 */
+	RESEND_API_KEY: z.string().default(""),
+	EMAIL_FROM: z.string().default(""),
+	/** The dedicated unsubscribe signing key, else BETTER_AUTH_SECRET. */
+	EMAIL_UNSUBSCRIBE_SECRET: z.string().default(""),
+	BETTER_AUTH_SECRET: z.string().default(""),
 });
 
 export type PipelineFileConfig = z.infer<typeof pipelineFileSchema>;

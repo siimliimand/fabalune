@@ -431,3 +431,31 @@ Every POST to `/api/auth/*` passes a guard (src/lib/auth/route-guard.ts) before 
 ### Dummy-key posture on staging
 
 Staging's sign-in form shows the Turnstile widget with the dummy site key — it renders and auto-passes, so the sweep and any manual check need no interaction. The envelope is still exercised: a POST without a token is refused with 400 even on staging (the gate reads the secret, and staging HAS the dummy secret). Only `NEXTJS_ENV=development` (local dev/preview) skips the gate entirely.
+
+## The weekly email (add-weekly-email, 2026-11-28)
+
+**What exists:** the accounts capability's "Opt-in email" requirement, end to end. A signed-in user can opt in on `/<lang>/account` ("Weekly story email", default OFF); the Friday 15:00 UTC cron sends each opted-in user at most one digest featuring up to three stories published since their last digest (or since they opted in); every email carries a one-step unsubscribe link that works signed-out, plus RFC 8058 one-click headers so Gmail's "unsubscribe" button works without opening the mail. Empty week → no email, and the window still reaches back next week. No tracking pixels, no click tracking (privacy posture, plan §9).
+
+### Architecture in one paragraph
+
+`worker.ts`'s scheduled handler discriminates the two cron expressions (`controller.cron`): the nightly rollup at 03:00 UTC, the digest at `0 15 * * 5`. `runWeeklyEmail` (src/lib/email/resend.ts) per language: list opted-in users (query layer `listOptedInUsers`, the address joined from the auth user), for each select stories in the window `(COALESCE(last_emailed_at, opted-in moment), run start]` — published-only and market-visible like every listing — skip the empty, send sequentially through Resend (the magic-link pair `RESEND_API_KEY` + `EMAIL_FROM`; no new secrets), and stamp `last_emailed_at` ONLY after a successful send. Missing configuration aborts the whole run BEFORE any send (loud logged error). Flipping the toggle off → on clears the stamp: a returning user gets what is new since they came back, not a backlog. Unsubscribe links are HMAC-signed (`EMAIL_UNSUBSCRIBE_SECRET ?? BETTER_AUTH_SECRET`, no expiry — the token can only turn email OFF); rotation invalidates old links, and the invalid state points at the account page.
+
+### Owner commands (`pnpm email`)
+
+```bash
+pnpm email weekly --env staging --dry-run          # who would get mail, what it says; writes nothing
+pnpm email weekly --env staging                    # a real manual run (same code path as the cron)
+pnpm email unsubscribe-url --user <id> --env staging   # mint a test unsubscribe link
+```
+
+Dry-run needs no keys; a real send and link minting read `RESEND_API_KEY`, `EMAIL_FROM` and the signing key from `.env.pipeline` (copy the WRANGLER SECRET values; see `.env.pipeline.example`, the weekly-email section).
+
+### The one real-send check (do before launch)
+
+The dry-run proves selection, not DELIVERY. Once: opt in your own address on staging (account page → check the box), run `pnpm email weekly --env staging` (or wait for a Friday), and confirm the digest lands in the INBOX, not spam. If Gmail offers its one-click unsubscribe button, try it — the preference row should flip (check with `wrangler d1 execute fabaluna-db-staging --env staging --remote --command "SELECT * FROM email_preferences"`). Marked-and-sent users see the digest window start from that stamp, so run the check when a test digest is acceptable.
+
+### Guardrails
+
+- The cron sends to REAL opted-in addresses on staging — keep the allowlist discipline for sign-ups and remember staging is a shared surface.
+- Digest content strings are English-only by design (the digest is per language; new markets bring their own).
+- `pnpm email weekly` from the laptop uses the same D1 REST statements as the cron (the query layer's plan builders) — a dry-run result IS what the cron will do.
