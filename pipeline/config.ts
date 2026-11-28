@@ -93,6 +93,26 @@ export const pipelineFileSchema = z.object({
 	LLM_API_KEY: z.string().default(""),
 	LLM_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
 	LLM_MODEL: z.string().default(""),
+	/**
+	 * Per-step model overrides — win over LLM_MODEL for that step only
+	 * (2026-11-28: quality-critical retell/localize on gpt-6.2 Sol, the
+	 * mechanical script on gpt-6 Luna). Empty = use LLM_MODEL.
+	 */
+	LLM_MODEL_RETELL: z.string().default(""),
+	LLM_MODEL_LOCALIZE: z.string().default(""),
+	LLM_MODEL_SCRIPT: z.string().default(""),
+	/**
+	 * reasoning.effort for the GPT-6 reasoning family — sent as
+	 * `reasoning_effort` on every LLM call when set. These models default to
+	 * MEDIUM and bill thinking tokens as output, so pin it; empty = don't
+	 * send (non-reasoning models such as gpt-4.1 reject the parameter).
+	 */
+	LLM_REASONING_EFFORT: z
+		.string()
+		.refine((v) => ["", "none", "low", "medium", "high", "xhigh", "max"].includes(v), {
+			message: "must be one of: none, low, medium, high, xhigh, max (or empty)",
+		})
+		.default(""),
 	PIPELINE_COST_LIMIT_USD: z.coerce.number().positive().default(25),
 });
 

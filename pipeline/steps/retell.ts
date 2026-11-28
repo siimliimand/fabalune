@@ -17,8 +17,9 @@ import { z } from "zod";
 import type { StoryKind } from "../../src/lib/pipeline/editorial";
 import { checkLength, estimateMinutes } from "../../src/lib/pipeline/editorial";
 import { checkSimilarity } from "../../src/lib/pipeline/similarity";
+import { priceLlmUsage } from "../../src/lib/pipeline/pricing";
 import type { PipelineIo } from "../context";
-import { getLlm } from "../context";
+import { getLlmFor } from "../context";
 import {
 	ensureChapterIds,
 	inputHash,
@@ -123,7 +124,7 @@ export async function generateRetell(
 	io: PipelineIo,
 	manifest: Manifest,
 ): Promise<RetellGeneration> {
-	const llm = getLlm(io);
+	const llm = getLlmFor(io, "retell");
 	const [storyRow] = await io.d1.rows(
 		{
 			sql: "SELECT type, age_min, age_max, pd_source_ref, free_chapters FROM stories WHERE id = ?",
@@ -141,7 +142,7 @@ export async function generateRetell(
 			? "one chapter"
 			: `episodes of 1200–1600 words (the source's own chapters may be re-divided)`;
 
-	const { data } = await chatJson(llm, {
+	const { data, usage } = await chatJson(llm, {
 		messages: [
 			{
 				role: "system",
@@ -187,6 +188,20 @@ export async function generateRetell(
 		draftPath,
 		JSON.stringify({ ...draft, length_flags: lengthFlags }, null, "\t"),
 		"utf8",
+	);
+
+	// The generation itself is a paid, finished event — ledger it even though
+	// the draft isn't applied yet (apply upserts retell:draft with the
+	// owner-edited hash; this item records the request's own cost).
+	const cost = priceLlmUsage(llm.model, usage);
+	await writeManifest(
+		io.state,
+		upsertItem(manifest, "retell:generation", {
+			status: "done",
+			inputHash: inputHash(source),
+			costMicrosUsd: cost.costMicros,
+			output: { model: llm.model, lengthFlags },
+		}),
 	);
 	return { draftPath, draft, lengthFlags };
 }

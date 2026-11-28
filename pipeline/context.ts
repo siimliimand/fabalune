@@ -99,6 +99,7 @@ export function buildContext(env: PipelineEnv, file?: string): PipelineIo {
 					baseUrl: config.LLM_BASE_URL,
 					apiKey: config.LLM_API_KEY,
 					model: config.LLM_MODEL,
+					reasoningEffort: config.LLM_REASONING_EFFORT || undefined,
 				}
 			: null,
 	};
@@ -128,6 +129,27 @@ export function getLlm(io: PipelineIo): LlmConfig {
 		);
 	}
 	return io.llm;
+}
+
+/** The steps that call the LLM, each with its own optional model override. */
+export type LlmStep = "retell" | "localize" | "script";
+
+/**
+ * The LLM config for one step: the per-step model override
+ * (LLM_MODEL_RETELL / _LOCALIZE / _SCRIPT) wins over LLM_MODEL, so quality-
+ * critical prose and mechanical JSON can ride different models (2026-11-28:
+ * retell/localize → gpt-6.2 Sol, script → gpt-6 Luna). The base URL, key and
+ * reasoning effort are shared.
+ */
+export function getLlmFor(io: PipelineIo, step: LlmStep): LlmConfig {
+	const base = getLlm(io);
+	const override =
+		step === "retell"
+			? io.config.LLM_MODEL_RETELL
+			: step === "script"
+				? io.config.LLM_MODEL_SCRIPT
+				: io.config.LLM_MODEL_LOCALIZE;
+	return override ? { ...base, model: override } : base;
 }
 
 function offlineNoR2(): never {

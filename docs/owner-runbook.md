@@ -323,3 +323,18 @@ curl -sSI -H "Origin: https://staging.fabaluna.com" -H "Range: bytes=0-1023" \
   "https://<pub-hash>.r2.dev/<lang>/<slug>/ch1-v1.mp3" | grep -i access-control
 # expect: Access-Control-Allow-Origin: https://staging.fabaluna.com
 ```
+
+## The podcast feed (add-podcast-feed, 2026-11-28)
+
+**What it is:** the audio-discovery channel (site plan §5) — a per-language RSS 2.0 feed of the FREE TALES at `/<lang>/podcast.xml` (e.g. `https://fabaluna.com/en/podcast.xml`). It needs no publish-side work: the route reads the database per request, so a tale published by the pipeline appears in the feed at the first directory poll. Items are published tales only (books mix free and paid chapters); each carries the tale page as its permalink GUID, a pubDate from the review sign-off time, and the public MP3 master as its enclosure.
+
+**Directory submission (Spotify / Apple, owner content work):** submission happens WITH content, before C13 opens search indexing. The checklist:
+
+1. **Feed address** — the per-language URL above (English first; a language without a feed address simply has none).
+2. **Show copy already discloses the AI narration** — the feed's show description and every episode description say "narrated with AI voices" (EU AI Act Art. 50; Apple also asks "is this show AI-generated?" — answer yes, narration generated with AI, human-edited).
+3. **Owner email** — `<itunes:email>` is the placeholder `hello@fabaluna.com` (constant `PODCAST_OWNER_EMAIL` in `src/lib/seo/podcast-feed.ts`). Update it to the owner's directory identity BEFORE submitting; directories use it for show verification, no mail is sent from it.
+4. **Art** — `public/podcast-art.png` (1400×1400, square, ≤512 kB) is committed and language-neutral. Regenerate after rebranding with `pnpm exec tsx scripts/generate-podcast-art.ts` and commit the result; the feed picks it up on the next request (no cache).
+5. **Apple specifics** — category Kids & Family → Stories for Children, explicit false, episodic type: all already emitted. Apple validates the feed at submission and rejects art that is not square or too large; both are guarded (the generator refuses files over 512 kB).
+6. **Where to submit** — Apple Podcasts Console (podcastsconnect.apple.com) and Spotify for Creators (creators.spotify.com) each take the feed URL once; updates propagate by their polls (daily-ish). No sitemap or page badge references the feed yet (no feed-discovery UI this change) — adding one later is a separate change.
+
+**Guardrails:** a disabled language 404s (`/de/podcast.xml`); beta and draft tales never appear (the shared published-only query rules); a market-restricted tale is hidden by the same SQL predicate the pages use; a tale without a ready master is not an episode. The feed is dynamic by design (one indexed D1 read per directory poll) — if traffic ever justifies caching, ISR plus the planned `feed:<lang>` tag is the documented upgrade path (plan §7.2 amendment, recorded in the route).

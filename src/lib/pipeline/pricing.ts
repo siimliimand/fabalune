@@ -33,11 +33,37 @@ export const RATES: Readonly<Record<string, Rate>> = {
 	// ElevenLabs Scribe speech-to-text, per second of transcribed audio
 	// ($0.20 per audio-hour, per-second metering).
 	"elevenlabs:scribe": { unit: "second", usdPerUnit: 0.0000556 },
-	// The OpenAI-compatible chat client: input vs output token rates
-	// (OpenAI gpt-4.1 via OpenRouter: $2/M input, $8/M output).
-	"llm:input": { unit: "token", usdPerUnit: 0.000002 },
-	"llm:output": { unit: "token", usdPerUnit: 0.000008 },
+	// The OpenAI-compatible chat client, per model (verified on OpenRouter's
+	// published catalog 2026-11-28). Keys are `llm:<model with / → _>:input|output`
+	// — priceLlmUsage derives them, so a new model is a rate-table line, not
+	// code. gpt-6.2 Sol: near-Astra reasoning tier, $2/M in, $10/M out;
+	// gpt-6 Luna: the efficiency tier, $0.10/M in, $0.50/M out; gpt-4.1 kept
+	// as the documented fallback.
+	"llm:openai_gpt-6.2-sol:input": { unit: "token", usdPerUnit: 0.000002 },
+	"llm:openai_gpt-6.2-sol:output": { unit: "token", usdPerUnit: 0.00001 },
+	"llm:openai_gpt-6-luna:input": { unit: "token", usdPerUnit: 0.0000001 },
+	"llm:openai_gpt-6-luna:output": { unit: "token", usdPerUnit: 0.0000005 },
+	"llm:openai_gpt-4.1:input": { unit: "token", usdPerUnit: 0.000002 },
+	"llm:openai_gpt-4.1:output": { unit: "token", usdPerUnit: 0.000008 },
 };
+
+/**
+ * Price one LLM call from the usage the chat seam reports (input vs output
+ * tokens). Reasoning tokens arrive inside completion_tokens, so the output
+ * rate covers them. Unknown models fail loudly here, at the seam.
+ */
+export function priceLlmUsage(
+	model: string,
+	usage: { inputTokens: number; outputTokens: number },
+): PricedRequest {
+	const key = model.replaceAll("/", "_");
+	const input = priceRequest(`llm:${key}:input`, `${model} input`, usage.inputTokens);
+	const output = priceRequest(`llm:${key}:output`, `${model} output`, usage.outputTokens);
+	return {
+		label: `${model} (${usage.inputTokens} in / ${usage.outputTokens} out)`,
+		costMicros: (input.costMicros + output.costMicros) as Micros,
+	};
+}
 
 /**
  * Price one provider request. `rateKey` must exist — a typo must fail loudly,

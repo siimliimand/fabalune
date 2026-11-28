@@ -11,6 +11,13 @@ export type LlmConfig = {
 	baseUrl: string;
 	apiKey: string;
 	model: string;
+	/**
+	 * The GPT-6 reasoning family bills thinking tokens as output and DEFAULTS
+	 * to medium effort — pin it explicitly (config LLM_REASONING_EFFORT).
+	 * Empty/undefined = don't send (non-reasoning models such as gpt-4.1
+	 * reject the parameter).
+	 */
+	reasoningEffort?: string;
 };
 
 export type ChatMessage = { role: "system" | "user"; content: string };
@@ -93,6 +100,9 @@ export async function chatJson<T>(
 			model: config.model,
 			messages,
 			temperature: params.temperature,
+			// Reasoning-family models (GPT-6 Sol/Luna) default to medium effort
+			// and bill thinking tokens as output — only sent when configured.
+			...(config.reasoningEffort ? { reasoning_effort: config.reasoningEffort } : {}),
 			...(jsonMode ? { response_format: { type: "json_object" } } : {}),
 		}),
 	});

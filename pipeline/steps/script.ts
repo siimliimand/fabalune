@@ -15,8 +15,9 @@ import {
 	type SpeakerScript,
 	validateScript,
 } from "../../src/lib/pipeline/script";
+import { priceLlmUsage } from "../../src/lib/pipeline/pricing";
 import type { PipelineIo } from "../context";
-import { getLlm } from "../context";
+import { getLlmFor } from "../context";
 import { inputHash, type Manifest, setStepState, upsertItem, writeManifest } from "../io/manifest";
 import { chatJson } from "../providers/llm";
 
@@ -120,7 +121,7 @@ export async function generateScript(
 	chapterNumber: number,
 ): Promise<ScriptGeneration> {
 	await requireEnglishEditor(io, manifest);
-	const llm = getLlm(io);
+	const llm = getLlmFor(io, "script");
 	const [chapter] = await io.d1.rows(
 		{
 			sql: `SELECT ci.id AS id, ci.title AS title, ci.text_md AS text_md, ci.script_json AS script_json, ci.text_version AS text_version
@@ -147,7 +148,7 @@ export async function generateScript(
 		)
 		.replace("{{EPISODE_TEXT}}", chapter.text_md);
 
-	const { data } = await chatJson(llm, {
+	const { data, usage } = await chatJson(llm, {
 		messages: [
 			{ role: "system", content: prompt },
 			{ role: "user", content: "Write the speaker script for the episode text above." },
@@ -175,6 +176,19 @@ export async function generateScript(
 	const draftPath = scriptDraftPath(manifest.storySlug, manifest.lang, chapterNumber);
 	mkdirSync(dirname(draftPath), { recursive: true });
 	writeFileSync(draftPath, JSON.stringify(problems.script, null, "\t"), "utf8");
+
+	// Ledger the generation (paid, finished) — apply later upserts script:ch<N>
+	// with the owner-edited hash; this item is the request's own cost record.
+	const cost = priceLlmUsage(llm.model, usage);
+	await writeManifest(
+		io.state,
+		upsertItem(manifest, `script:ch${chapterNumber}:generation`, {
+			status: "done",
+			inputHash: inputHash(chapter.text_md),
+			costMicrosUsd: cost.costMicros,
+			output: { model: llm.model },
+		}),
+	);
 	return { draftPath, script: problems.script, problems: [] as never };
 }
 

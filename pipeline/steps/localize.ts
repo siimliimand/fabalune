@@ -12,10 +12,12 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import { estimateMinutes } from "../../src/lib/pipeline/editorial";
 import { checkSimilarity } from "../../src/lib/pipeline/similarity";
+import { priceLlmUsage } from "../../src/lib/pipeline/pricing";
 import type { PipelineIo } from "../context";
-import { getLlm } from "../context";
+import { getLlmFor } from "../context";
 import {
 	ensureChapterIds,
+	inputHash,
 	type Manifest,
 	setStepState,
 	upsertItem,
@@ -163,7 +165,7 @@ export async function generateLocalization(
 	lang: string,
 ): Promise<LocalizeRun> {
 	await requireEnglishEditor(io, manifest);
-	const llm = getLlm(io);
+	const llm = getLlmFor(io, "localize");
 	const [storyRow] = await io.d1.rows(
 		{ sql: "SELECT type, age_min, age_max FROM stories WHERE id = ?", params: [manifest.storyId] },
 		storyRowSchema,
@@ -206,7 +208,7 @@ export async function generateLocalization(
 		.replace("{{AGE_MAX}}", String(storyRow.age_max))
 		.replace("{{CHARACTERS}}", cast.map((row) => row.character).join(", ") || "Narrator")
 		.replace("{{OPENING_EXCERPT}}", sourceExcerpt);
-	const { data: sheet } = await chatJson(llm, {
+	const { data: sheet, usage: sheetUsage } = await chatJson(llm, {
 		messages: [
 			{ role: "system", content: sheetFill },
 			{
@@ -227,7 +229,7 @@ export async function generateLocalization(
 		recap: null,
 		text: chapter.text_md,
 	}));
-	const { data: translated } = await chatJson(llm, {
+	const { data: translated, usage: translationUsage } = await chatJson(llm, {
 		messages: [
 			{
 				role: "system",
@@ -261,6 +263,22 @@ export async function generateLocalization(
 	};
 	const translationFile = retellPathFor(manifest.storySlug, lang);
 	writeDraft(translationFile, JSON.stringify(draft, null, "\t"));
+
+	// Two paid calls (sheet + translation) — ledger their combined cost as the
+	// generation's own record; apply later upserts localize:<lang> separately.
+	const cost = priceLlmUsage(llm.model, {
+		inputTokens: sheetUsage.inputTokens + translationUsage.inputTokens,
+		outputTokens: sheetUsage.outputTokens + translationUsage.outputTokens,
+	});
+	await writeManifest(
+		io.state,
+		upsertItem(manifest, `localize:${lang}:generation`, {
+			status: "done",
+			inputHash: inputHash(chapters.map((chapter) => chapter.text_md).join("\n\u0000")),
+			costMicrosUsd: cost.costMicros,
+			output: { model: llm.model },
+		}),
+	);
 
 	return { sheetPath: sheetFile, translationPath: translationFile, sheet, draft };
 }
