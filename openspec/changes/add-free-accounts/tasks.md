@@ -28,7 +28,7 @@
 
 ## 5. Staging, production, runbook, close-out
 
-- [ ] 5.1 CI staging deploy green (migration + binding + dummy Turnstile keys); sweep: sign-in with the challenge, favorites roundtrip, cross-context progress, deletion, robots disallows, pages/ISR/playback unchanged — and NO manual `pnpm metrics rollup` until the C10 cron-probe automation has fired (probe re-planted 2026-11-28 15:36 UTC, checked 2026-11-29 03:40 UTC)
+- [x] 5.1 CI staging deploy green (migration + binding + dummy Turnstile keys); sweep: sign-in with the challenge, favorites roundtrip, cross-context progress, deletion, robots disallows, pages/ISR/playback unchanged — and NO manual `pnpm metrics rollup` until the C10 cron-probe automation has fired (probe re-planted 2026-11-28 15:36 UTC, checked 2026-11-29 03:40 UTC)
 - [ ] 5.2 Manual production deploy: migration + binding live, tables empty, sign-in fail-closed posture unchanged (allowlist on, no real Turnstile keys yet), health/noindex/isolation re-verified
 - [ ] 5.3 Runbook accounts section: architecture summary, the C13 launch steps (real Turnstile keys for production, allowlist removal, Google callback URIs still pending), deletion/data-stores reference, dummy-key posture on staging
 - [ ] 5.4 Close out: `openspec validate --strict` passes, all tasks checked, AGENTS.md current state updated (accounts complete at 9 requirements; player's offline-episodes scenario deferred to C15)
