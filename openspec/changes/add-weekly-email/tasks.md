@@ -26,6 +26,6 @@
 ## 5. Staging, production, runbook, close-out
 
 - [x] 5.1 CI staging deploy green (migration + cron); sweep: dry-run recipient list correct, opt-in toggle, unsubscribe link flips, robots disallow line, pages/feed/player unchanged — and NO manual `pnpm metrics rollup` until the C10 cron-probe automation has fired (checked 2026-11-29 03:40 UTC)
-- [ ] 5.2 Manual production deploy: migration + cron live, `email_preferences` empty, magic-link sign-in unaffected, health/noindex/isolation re-verified
-- [ ] 5.3 Runbook email section: architecture, manual runs and dry-runs, the owner real-send placement check, Gmail one-click note, no-new-secrets posture
-- [ ] 5.4 Close out: `openspec validate --strict` passes, all tasks checked, AGENTS.md current state updated (accounts complete at 10 requirements; the C11 §9.2 amendment resolved)
+- [x] 5.2 Manual production deploy: migration + cron live, `email_preferences` empty, magic-link sign-in unaffected, health/noindex/isolation re-verified
+- [x] 5.3 Runbook email section: architecture, manual runs and dry-runs, the owner real-send placement check, Gmail one-click note, no-new-secrets posture
+- [x] 5.4 Close out: `openspec validate --strict` passes, all tasks checked, AGENTS.md current state updated (accounts complete at 10 requirements; the C11 §9.2 amendment resolved)

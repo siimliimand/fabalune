@@ -450,6 +450,10 @@ pnpm email unsubscribe-url --user <id> --env staging   # mint a test unsubscribe
 
 Dry-run needs no keys; a real send and link minting read `RESEND_API_KEY`, `EMAIL_FROM` and the signing key from `.env.pipeline` (copy the WRANGLER SECRET values; see `.env.pipeline.example`, the weekly-email section).
 
+### Where the signing key lives per environment
+
+Production signs unsubscribe tokens with the `BETTER_AUTH_SECRET` fallback (no dedicated secret — design decision 2 keeps provisioning at zero: `wrangler secret put EMAIL_UNSUBSCRIBE_SECRET --env production` would override it, only if you ever want independent rotation). Staging carries a dedicated `EMAIL_UNSUBSCRIBE_SECRET` set during the 2026-11-28 sweep so links could be minted and verified end to end; its value is in `.env.pipeline` on the laptop (same file the minting command reads). Rotation invalidates old links; the invalid state points users at the account page.
+
 ### The one real-send check (do before launch)
 
 The dry-run proves selection, not DELIVERY. Once: opt in your own address on staging (account page → check the box), run `pnpm email weekly --env staging` (or wait for a Friday), and confirm the digest lands in the INBOX, not spam. If Gmail offers its one-click unsubscribe button, try it — the preference row should flip (check with `wrangler d1 execute fabaluna-db-staging --env staging --remote --command "SELECT * FROM email_preferences"`). Marked-and-sent users see the digest window start from that stamp, so run the check when a test digest is acceptable.
