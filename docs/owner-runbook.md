@@ -386,6 +386,8 @@ wrangler d1 execute fabaluna-db-staging --env staging --remote --command \
 
 If a day is missing, run `pnpm metrics rollup --env <env>` (catches the last 3 days) and check the Worker's logs for `[listen-rollup] failed:`.
 
+**Caveat:** a manual rollup is byte-for-byte the cron's job — including the retention delete. If a retention-probe check for the nightly cron is pending (the 2026-11-28 probe, checked by automation), do NOT run a manual rollup before that check fires: it would delete the probe and make the check vacuous. If you did, re-plant the probe (same id, `at` = now − 40 days) and note it.
+
 ### Cloudflare Web Analytics (owner setup, cookieless)
 
 1. Dashboards → Workers & Pages → **Web Analytics** → Add a site → copy the token.
