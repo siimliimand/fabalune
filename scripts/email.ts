@@ -120,9 +120,11 @@ program
 			} satisfies Partial<import("../src/lib/email/resend").WeeklyEmailPorts>;
 
 			if (dryRun) {
-				// The cron's code path with recording no-ops in the two write
-				// ports: selection and content are exercised, nothing moves.
-				// The signing key is a labeled THROWAWAY: the built messages'
+				// The cron's code path with recording NO-OPS in BOTH write ports:
+				// selection and content are exercised, nothing moves. (Overriding
+				// only `send` would let the orchestrator's stamp-after-send still
+				// write — found live in the staging sweep 2026-11-28.) The
+				// signing key is a labeled THROWAWAY: the built messages'
 				// unsubscribe tokens are never delivered (only subjects print),
 				// and real links come from the runtime's secrets.
 				const drafts: Array<{ to: string; subject: string }> = [];
@@ -133,6 +135,7 @@ program
 						send: async (message) => {
 							drafts.push({ to: message.to, subject: message.subject });
 						},
+						stamp: async () => {},
 					},
 				);
 				console.log(`Dry run — ${env} — ${lang} (nothing sent, nothing stamped)`);
