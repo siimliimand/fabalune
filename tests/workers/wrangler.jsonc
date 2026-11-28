@@ -26,12 +26,13 @@
 	],
 	// The rate-limiting binding (add-free-accounts task 2.4): Miniflare
 	// emulates simple rate limiters, so the auth-guard tests exercise the
-	// real 30/60 s refusal. namespace_id is required by the config schema;
-	// any string labels the test namespace.
+	// real 30/60 s refusal. namespace_id must be a positive-integer string
+	// per the Cloudflare API (error 10021 otherwise); any value works here —
+	// tests never share counters with a real deployment.
 	"ratelimits": [
 		{
 			"name": "AUTH_LIMITER",
-			"namespace_id": "auth-limiter-test",
+			"namespace_id": "10001",
 			"simple": { "limit": 30, "period": 60 }
 		}
 	]
