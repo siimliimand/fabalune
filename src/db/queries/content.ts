@@ -566,6 +566,109 @@ export async function listIndexablePages(db: Db, lang: string): Promise<Indexabl
 	};
 }
 
+/**
+ * One podcast-feed episode row (add-podcast-feed task 1.2, decisions 2–4): a
+ * published tale version with its newest `ready` master. The pure serializer
+ * (src/lib/seo/podcast-feed.ts) composes addresses from these.
+ */
+export type FeedItem = {
+	storyId: string;
+	slug: string;
+	title: string;
+	summary: string;
+	/**
+	 * The release instant (ms epoch): the version's `reviewed_at` — the
+	 * moment it became publishable — falling back to the master row's
+	 * `created_at`. Never `updated_at`: podcast apps treat pubDate as the
+	 * release date, and an edit must not reshuffle the feed (decision 3).
+	 */
+	pubDate: number;
+	durationSeconds: number;
+	bytes: number;
+	r2Key: string;
+};
+
+/**
+ * The podcast-feed episodes of one language: published TALES only — books
+ * mix free and paid chapters, so a book would be partially paywalled inside
+ * the feed (decision 2) — both statuses published, market restrictions
+ * applied by the shared {@link visibleInMarket} predicate, each with its
+ * newest `ready` audio version (a tale without a ready master is not an
+ * episode). Ordered newest-first.
+ */
+export async function listFeedItems(db: Db, lang: string): Promise<FeedItem[]> {
+	const now = Date.now();
+	const taleRows = await db
+		.select({
+			storyId: stories.id,
+			slug: storyI18n.slug,
+			title: storyI18n.title,
+			summary: storyI18n.summary,
+			reviewedAt: storyI18n.reviewedAt,
+			createdAt: stories.createdAt,
+		})
+		.from(storyI18n)
+		.innerJoin(stories, eq(stories.id, storyI18n.storyId))
+		.where(
+			and(
+				eq(storyI18n.lang, lang),
+				eq(stories.type, "tale"),
+				eq(stories.status, PUBLISHED),
+				eq(storyI18n.status, PUBLISHED),
+				visibleInMarket(lang, now),
+			),
+		);
+	if (taleRows.length === 0) {
+		return [];
+	}
+
+	// The newest ready master per tale — the same two-query pattern as
+	// getStoryEpisodes (a tale has exactly one chapter version per language).
+	const audioRows = await db
+		.select({ storyId: chapters.storyId, asset: audioAssets })
+		.from(audioAssets)
+		.innerJoin(chapterI18n, eq(chapterI18n.id, audioAssets.chapterI18nId))
+		.innerJoin(chapters, eq(chapters.id, chapterI18n.chapterId))
+		.where(
+			and(
+				inArray(
+					chapters.storyId,
+					taleRows.map((row) => row.storyId),
+				),
+				eq(chapterI18n.lang, lang),
+				eq(audioAssets.status, AUDIO_READY),
+			),
+		);
+	const newestByStory = new Map<string, AudioAsset>();
+	for (const { storyId, asset } of audioRows) {
+		const current = newestByStory.get(storyId);
+		if (!current || asset.version > current.version) {
+			newestByStory.set(storyId, asset);
+		}
+	}
+
+	return taleRows
+		.flatMap((row) => {
+			const audio = newestByStory.get(row.storyId);
+			if (!audio) {
+				return [];
+			}
+			return [
+				{
+					storyId: row.storyId,
+					slug: row.slug,
+					title: row.title,
+					summary: row.summary,
+					pubDate: row.reviewedAt ?? row.createdAt,
+					durationSeconds: audio.durationS,
+					bytes: audio.bytes,
+					r2Key: audio.r2Key,
+				},
+			];
+		})
+		.sort((a, b) => b.pubDate - a.pubDate);
+}
+
 /** Narrows the raw text column to the vocabulary union; fails loudly. */
 function asStoryType(value: string): StoryType {
 	if (!isStoryType(value)) {

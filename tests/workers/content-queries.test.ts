@@ -15,6 +15,7 @@ import {
 	listCatalog,
 	listCatalogWithCollections,
 	listCollections,
+	listFeedItems,
 	listIndexablePages,
 	listStoryVersionLangs,
 } from "../../src/db/queries/content";
@@ -788,6 +789,123 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 			const pages = await listIndexablePages(db, "de");
 			expect(pages.stories).toEqual([]);
 			expect(pages.hubs).toEqual([{ slug: "q-grimm-de", createdAt: TS }]);
+		});
+	});
+
+	// -----------------------------------------------------------------------
+	// add-podcast-feed task 1.2 — the feed episodes of a language
+	// -----------------------------------------------------------------------
+
+	describe("listFeedItems", () => {
+		// A second servable tale for the ordering pin, inserted (and removed
+		// again) like the COLX fixture above. Its master-row created_at is
+		// LATER than the shared TS while its review happened EARLIER: ordering
+		// by reviewed_at puts it after q-tale; ordering by created_at would
+		// wrongly put it first (decision 3 pinned by the assertion below).
+		const F = {
+			story: "cq-feed-story",
+			chapter: "cq-feed-chapter",
+			i18n: "cq-feed-i18n",
+			audio: "cq-feed-audio",
+		};
+		const F_REVIEWED_AT = TS - 24 * 60 * 60 * 1000;
+		const F_CREATED_AT = TS + 24 * 60 * 60 * 1000;
+
+		beforeAll(async () => {
+			// Rerun safety for the extra tale this describe adds.
+			await db.batch([
+				db.delete(schema.audioAssets).where(inArray(schema.audioAssets.id, [F.audio])),
+				db.delete(schema.chapterI18n).where(inArray(schema.chapterI18n.id, [F.i18n])),
+				db.delete(schema.chapters).where(inArray(schema.chapters.id, [F.chapter])),
+				db.delete(schema.stories).where(inArray(schema.stories.id, [F.story])),
+			]);
+			await db.batch([
+				db.insert(schema.stories).values({
+					id: F.story,
+					type: "tale",
+					originLang: "en",
+					sourceCollection: "gutenberg",
+					pdSourceRef: "x",
+					pdNotes: "x",
+					ageMin: 3,
+					ageMax: 7,
+					status: "published",
+					createdAt: F_CREATED_AT,
+					updatedAt: TS,
+				}),
+				db.insert(schema.chapters).values({ id: F.chapter, storyId: F.story, number: 1 }),
+				db.insert(schema.chapterI18n).values({
+					id: F.i18n,
+					chapterId: F.chapter,
+					lang: "en",
+					title: "Feed Chapter",
+					textMd: "Feed text.",
+					estMinutes: 4,
+					status: "published",
+				}),
+				db.insert(schema.storyI18n).values({
+					storyId: F.story,
+					lang: "en",
+					slug: "q-feed-old",
+					title: "Feed Old Tale",
+					summary: "Feed Old Tale summary",
+					aboutMd: "Feed Old Tale about",
+					status: "published",
+					reviewedBy: "reviewer",
+					reviewedAt: F_REVIEWED_AT,
+				}),
+				db.insert(schema.audioAssets).values({
+					id: F.audio,
+					chapterI18nId: F.i18n,
+					version: 1,
+					status: "ready",
+					r2Key: "en/q-feed/ch1-v1.mp3",
+					bytes: 21,
+					durationS: 60,
+					contentType: "audio/mpeg",
+				}),
+			]);
+		});
+
+		afterAll(async () => {
+			await db.batch([
+				db.delete(schema.audioAssets).where(inArray(schema.audioAssets.id, [F.audio])),
+				db.delete(schema.chapterI18n).where(inArray(schema.chapterI18n.id, [F.i18n])),
+				db.delete(schema.chapters).where(inArray(schema.chapters.id, [F.chapter])),
+				db.delete(schema.stories).where(inArray(schema.stories.id, [F.story])),
+			]);
+		});
+
+		it("serves only published tales with a ready master, newest first", async () => {
+			const items = await listFeedItems(db, "en");
+			// Servable: q-tale (pubDate = created_at TS, reviewed_at null) and
+			// q-feed-old (pubDate = reviewed_at). Excluded: the books q-book /
+			// q-medium (type), q-beta (beta version), q-draft (draft master),
+			// q-restricted and q-edge (published tales WITHOUT a ready master).
+			expect(items.map((item) => item.slug)).toEqual(["q-tale", "q-feed-old"]);
+			expect(items.map((item) => item.pubDate)).toEqual([TS, F_REVIEWED_AT]);
+		});
+
+		it("prefers reviewed_at over created_at for the release date", async () => {
+			// If created_at ever won, q-feed-old (created AFTER TS) would sort
+			// ahead of q-tale and carry the wrong pubDate.
+			const items = await listFeedItems(db, "en");
+			expect(items.map((item) => item.slug)).not.toEqual(["q-feed-old", "q-tale"]);
+		});
+
+		it("attaches the latest ready audio version of each tale", async () => {
+			const [tale] = await listFeedItems(db, "en").then((items) =>
+				items.filter((item) => item.slug === "q-tale"),
+			);
+			// v1 and v2 are ready, v3 is generating: v2 must win (bytes 11).
+			expect(tale?.bytes).toBe(11);
+			expect(tale?.r2Key).toBe("en/q-tale/tale-v2.mp3");
+			expect(tale?.durationSeconds).toBe(60);
+		});
+
+		it("excludes market-restricted versions", async () => {
+			// The de restriction (until 2030) hides the only de tale.
+			await expect(listFeedItems(db, "de")).resolves.toEqual([]);
 		});
 	});
 });

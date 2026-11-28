@@ -244,3 +244,66 @@ test("the about page canonicales and declares its card", async ({ page }) => {
 		`${ORIGIN}/og-default.png`,
 	);
 });
+
+// ---------------------------------------------------------------------------
+// Podcast feed (add-podcast-feed task 3.1): the per-language RSS document
+// ---------------------------------------------------------------------------
+
+test("/en/podcast.xml serves a directory-ready RSS channel of the free tales", async ({
+	request,
+}) => {
+	const response = await request.get("/en/podcast.xml");
+	expect(response.status()).toBe(200);
+	expect(response.headers()["content-type"]).toContain("application/rss+xml");
+	const xml = await response.text();
+
+	// RSS 2.0 root with the iTunes namespace.
+	expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
+	expect(xml).toContain(
+		'<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">',
+	);
+	expect(xml).toContain("<channel>");
+	expect(xml).toContain("<language>en</language>");
+	// Directory-required channel metadata.
+	expect(xml).toContain("<itunes:type>episodic</itunes:type>");
+	expect(xml).toContain("<itunes:explicit>false</itunes:explicit>");
+	expect(xml).toContain('<itunes:category text="Kids &amp; Family">');
+	expect(xml).toContain(`<itunes:image href="${ORIGIN}/podcast-art.png"/>`);
+	expect(xml).toContain("<itunes:owner>");
+	// The AI-narration disclosure, where directories read it (the baseline's
+	// "directory-readable show description" scenario).
+	expect(xml).toContain("narrated with AI voices");
+
+	// Exactly one episode: the published tale. Books (Oz, Sleepy Train) mix
+	// free and paid chapters, and beta/draft rows are never published — none
+	// of them is a feed item (the published-only query layer).
+	expect(xml.match(/<item>/g)?.length).toBe(1);
+	expect(xml).toContain(`<guid isPermaLink="true">${ORIGIN}${TALE_PATH}</guid>`);
+	expect(xml).toContain(`<link>${ORIGIN}${TALE_PATH}</link>`);
+	expect(xml).not.toContain("seed-the-wonderful-wizard-of-oz");
+	expect(xml).not.toContain("seed-the-sleepy-train");
+	expect(xml).not.toContain("seed-beta-tale");
+	expect(xml).not.toContain("seed-draft-story");
+
+	// The enclosure is the public free-audio address (PUBLIC_AUDIO_BASE_URL +
+	// the r2 key — locally the preview origin), with byte length and
+	// audio/mpeg type; the duration rides in whole seconds (12-minute seed
+	// audio).
+	expect(
+		xml.match(
+			`<enclosure url="${ORIGIN}/en/seed-the-three-little-pigs/ch1-v1.mp3" length="\\d+" type="audio/mpeg"/>`,
+		),
+	).toBeTruthy();
+	expect(xml).toContain("<itunes:duration>720</itunes:duration>");
+});
+
+test("a disabled language has no podcast feed", async ({ request }) => {
+	const response = await request.get("/de/podcast.xml");
+	expect(response.status()).toBe(404);
+});
+
+test("the committed podcast channel art is served", async ({ request }) => {
+	const response = await request.get("/podcast-art.png");
+	expect(response.status()).toBe(200);
+	expect(response.headers()["content-type"]).toBe("image/png");
+});

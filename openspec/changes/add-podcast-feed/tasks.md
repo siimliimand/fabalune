@@ -1,18 +1,18 @@
 ## 1. Pure foundations
 
-- [ ] 1.1 `src/lib/seo/podcast-feed.ts`: item entry types (title, slug, summary, pubDate, duration seconds, bytes, r2Key) and channel config (title, description, link, art URL, owner name/email, language, category), `podcastFeedXml()` — RSS 2.0 with the iTunes namespace, RFC-822 dates, escaped text, newest-first ordering; unit tests pin the XML shape, escaping, the empty feed, item mapping and the disclosure line in the description
-- [ ] 1.2 Query `listFeedItems(db, lang)` in `src/db/queries/content.ts`: published tales only (`type = 'tale'`, both statuses published, `visibleInMarket`), latest ready `audio_assets` version joined per tale; workers tests in `tests/workers/content-queries.test.ts` pin book/beta/draft/restricted exclusion and the version pick
+- [x] 1.1 `src/lib/seo/podcast-feed.ts`: item entry types (title, slug, summary, pubDate, duration seconds, bytes, r2Key) and channel config (title, description, link, art URL, owner name/email, language, category), `podcastFeedXml()` — RSS 2.0 with the iTunes namespace, RFC-822 dates, escaped text, newest-first ordering; unit tests pin the XML shape, escaping, the empty feed, item mapping and the disclosure line in the description
+- [x] 1.2 Query `listFeedItems(db, lang)` in `src/db/queries/content.ts`: published tales only (`type = 'tale'`, both statuses published, `visibleInMarket`), latest ready `audio_assets` version joined per tale; workers tests in `tests/workers/content-queries.test.ts` pin book/beta/draft/restricted exclusion and the version pick
 
 ## 2. Route, copy, art
 
-- [ ] 2.1 `src/app/[lang]/podcast.xml/route.ts`: `isLang` gate → 404, `force-dynamic`, `application/rss+xml`, origin via `getSiteUrl()`, item page links composed through `sectionPath`, enclosure URL composed from `PUBLIC_AUDIO_BASE_URL` only after r2-key validation, strings via explicit-locale `getTranslations`
-- [ ] 2.2 `feed` namespace in `src/messages/en.json`: channel title, show description carrying the AI-narration disclosure, episode description template (summary + site link)
-- [ ] 2.3 `scripts/generate-podcast-art.ts` (Playwright screenshot of a 1400×1400 template, og-default pattern) → committed `public/podcast-art.png` ≤ 512 kB; channel `<itunes:image>`, `<itunes:owner>`, category Kids & Family, `explicit false`, `episodic` type from the channel config
+- [x] 2.1 `src/app/[lang]/podcast.xml/route.ts`: `isLang` gate → 404, `force-dynamic`, `application/rss+xml`, origin via `getSiteUrl()`, item page links composed through `sectionPath`, enclosure URL composed from `PUBLIC_AUDIO_BASE_URL` only after r2-key validation, strings via explicit-locale `getTranslations`
+- [x] 2.2 `feed` namespace in `src/messages/en.json`: channel title, show description carrying the AI-narration disclosure, episode description template (summary + site link)
+- [x] 2.3 `scripts/generate-podcast-art.ts` (Playwright screenshot of a 1400×1400 template, og-default pattern) → committed `public/podcast-art.png` ≤ 512 kB; channel `<itunes:image>`, `<itunes:owner>`, category Kids & Family, `explicit false`, `episodic` type from the channel config
 
 ## 3. Local verification
 
-- [ ] 3.1 `e2e/seo.spec.ts` feed section: valid RSS root with both namespaces, one item per seeded tale (enclosure address, page link, duration), no books or beta/draft fixtures, disclosure string present in the served XML, `/de/podcast.xml` → 404, content-type header asserted
-- [ ] 3.2 `pnpm check` green; full unit + workers suites and the full e2e run pass; bundle budget unchanged
+- [x] 3.1 `e2e/seo.spec.ts` feed section: valid RSS root with both namespaces, one item per seeded tale (enclosure address, page link, duration), no books or beta/draft fixtures, disclosure string present in the served XML, `/de/podcast.xml` → 404, content-type header asserted
+- [x] 3.2 `pnpm check` green; full unit + workers suites and the full e2e run pass; bundle budget unchanged
 
 ## 4. Staging, production, close-out
 

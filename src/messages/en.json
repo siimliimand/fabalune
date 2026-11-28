@@ -136,5 +136,10 @@
 		"title": "This page does not exist",
 		"body": "The address may be mistyped, or the story may not be available in this language.",
 		"backHome": "Back to the stories"
+	},
+	"feed": {
+		"channelTitle": "Fabaluna — Classic Stories for Children",
+		"showDescription": "Classic public-domain tales, retold for children and narrated with AI voices under human editorial review. Every episode is one complete story, free to listen to. The full library of tales and chapter books lives at fabaluna.com.",
+		"episodeDescription": "{summary}\n\nRead the story and listen at {url}. Retold and narrated with AI voices, reviewed by a human editor."
 	}
 }
