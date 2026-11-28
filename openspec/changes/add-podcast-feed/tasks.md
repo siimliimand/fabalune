@@ -17,6 +17,6 @@
 ## 4. Staging, production, close-out
 
 - [x] 4.1 CI staging deploy green; sweep `https://staging.fabaluna.com/en/podcast.xml`: valid XML, seeded tales listed with enclosures, disclosure visible, no beta/draft rows, `/de/podcast.xml` 404, page and playback behaviour unchanged
-- [ ] 4.2 Manual production deploy: feed route live with a valid empty channel; health, noindex posture and isolation (0 content rows) re-verified; no production content published
+- [x] 4.2 Manual production deploy: feed route live with a valid empty channel; health, noindex posture and isolation (0 content rows) re-verified; no production content published
 - [x] 4.3 Runbook: feed section — per-language address, directory-submission checklist (Apple/Spotify requirements, AI disclosure in the show copy, the owner-updatable channel email, art regeneration command)
 - [x] 4.4 Close out: `openspec validate --strict` passes, all tasks checked, AGENTS.md current state updated (seo-discovery complete at 11 requirements)
