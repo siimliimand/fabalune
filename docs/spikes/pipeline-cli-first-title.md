@@ -136,3 +136,41 @@ a CORS policy on both public buckets (origins, GET/HEAD, `range`) — see
 `docs/owner-runbook.md` §Public-bucket CORS policy and the e2e guard
 `the audio element fetches media in CORS mode`. Any future audibility claim
 must come from a real play through the staging page, not HTTP status codes.
+
+## Model move — gpt-4.1 → GPT-6 (2026-11-28)
+
+The LLM choice moved to OpenAI's current family, with per-step models and an
+explicit reasoning effort (config `LLM_MODEL_RETELL`/`LLM_MODEL_LOCALIZE`/
+`LLM_MODEL_SCRIPT` + `LLM_REASONING_EFFORT`; the seam sends `reasoning_effort`
+only when set). Verified live against OpenRouter before the swap: both slugs
+resolve (`openai/gpt-6-luna`, `openai/gpt-6.2-sol`), `reasoning_effort: low`
+is accepted, `json_object` mode works, usage reports (tiny prompts, fractions
+of a cent).
+
+**Config:** retell + localize → `gpt-6.2-sol` (near-Astra prose/translation at
+$2/$10 per M), script → `gpt-6-luna` ($0.10/$0.50 — the mechanical step),
+effort `low` everywhere. Pricing table rates are per-model now
+(`priceLlmUsage`; exact-micro unit tests pin them), and the three LLM steps
+LEDGER their generation cost for the first time (`retell:generation`,
+`script:ch<N>:generation`, `localize:<lang>:generation` items) — previously
+LLM spend was invisible to `status`.
+
+**A/B on the pigs source, same gates** (fresh Sol draft vs the applied
+gpt-4.1 draft):
+
+| gate | gpt-4.1 raw draft | gpt-6.2 Sol draft (low) |
+| --- | --- | --- |
+| tale length | **722 → OUTSIDE 900–1400** (flag; owner expanded to 922) | **1038, within range on the first draft** |
+| similarity (≥8 words) | flagged (verbatim 14-word refrain; owner reworded) | clean, first draft |
+| about block | 141 words | 117 words |
+| ledgered cost | unledgered (est. ≈ $0.05–0.10/title) | **$0.021 ledgered** (manifest $1.3110 → $1.3310) |
+
+Reading: Sol's first draft passes both gates unattended — the two mandatory
+owner edits this title needed (length expansion, refrain rewording) no longer
+look forced. Prose QUALITY (calm tone, faithful retelling, the title itself —
+Sol chose "…and the House That Held") is still the owner's human pass; the
+gates only prove structure. The applied gpt-4.1 draft was restored untouched
+after the A/B; the staging manifest's +$0.021 is real, ledgered spend.
+
+Config seam: `LLM_MODEL` stays the fallback; a model swap is now three env
+lines, no code. Next title inherits the new models automatically.
