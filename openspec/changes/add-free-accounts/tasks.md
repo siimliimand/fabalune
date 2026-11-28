@@ -1,8 +1,8 @@
 ## 1. Foundations (schema, gates, pure logic)
 
 - [x] 1.1 Migration `drizzle/0005_*.sql` (additive): `favorites`, `progress`, `email_preferences` per design decision 7; schema file `src/db/schema/accounts-data.ts` + barrel export; applied locally
-- [ ] 1.2 `src/lib/auth/turnstile.ts`: the server-side verify decision function (missing token → refuse, injectable `fetch` against siteverify, `NEXTJS_ENV=development` skip, fail-closed on absent secret outside development); unit tests pin every branch with a fake fetch and no network
-- [ ] 1.3 `src/lib/player/progress-sync.ts` (pure, injectable fetch/clock): winner selection (newer `updatedAt` wins, server absent → device-local, corrupt payloads ignored) + eligibility via the existing resume constants; unit tests pin each combination
+- [x] 1.2 `src/lib/auth/turnstile.ts`: the server-side verify decision function (missing token → refuse, injectable `fetch` against siteverify, `NEXTJS_ENV=development` skip, fail-closed on absent secret outside development); unit tests pin every branch with a fake fetch and no network
+- [x] 1.3 `src/lib/player/progress-sync.ts` (pure, injectable fetch/clock): winner selection (newer `updatedAt` wins, server absent → device-local, corrupt payloads ignored) + eligibility via the existing resume constants; unit tests pin each combination
 
 ## 2. Endpoints and the auth wrapper
 
@@ -31,4 +31,4 @@
 - [x] 5.1 CI staging deploy green (migration + binding + dummy Turnstile keys); sweep: sign-in with the challenge, favorites roundtrip, cross-context progress, deletion, robots disallows, pages/ISR/playback unchanged — and NO manual `pnpm metrics rollup` until the C10 cron-probe automation has fired (probe re-planted 2026-11-28 15:36 UTC, checked 2026-11-29 03:40 UTC)
 - [x] 5.2 Manual production deploy: migration + binding live, tables empty, sign-in fail-closed posture unchanged (allowlist on, no real Turnstile keys yet), health/noindex/isolation re-verified
 - [x] 5.3 Runbook accounts section: architecture summary, the C13 launch steps (real Turnstile keys for production, allowlist removal, Google callback URIs still pending), deletion/data-stores reference, dummy-key posture on staging
-- [ ] 5.4 Close out: `openspec validate --strict` passes, all tasks checked, AGENTS.md current state updated (accounts complete at 9 requirements; player's offline-episodes scenario deferred to C15)
+- [x] 5.4 Close out: `openspec validate --strict` passes, all tasks checked, AGENTS.md current state updated (accounts complete at 9 requirements; player's offline-episodes scenario deferred to C15)

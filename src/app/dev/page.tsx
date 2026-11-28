@@ -34,7 +34,9 @@ export default async function DevPage() {
 			<main>
 				<h1>Dev</h1>
 				<p>You are signed out.</p>
-				<Link href="/signin">Go to sign-in</Link>
+				{/* The spike /signin page was removed in add-free-accounts (design
+				    decision 1); sign-in lives in the language tree now. */}
+				<Link href="/en/signin">Go to sign-in</Link>
 			</main>
 		);
 	}
