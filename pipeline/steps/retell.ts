@@ -16,8 +16,8 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import type { StoryKind } from "../../src/lib/pipeline/editorial";
 import { checkLength, estimateMinutes } from "../../src/lib/pipeline/editorial";
-import { checkSimilarity } from "../../src/lib/pipeline/similarity";
 import { priceLlmUsage } from "../../src/lib/pipeline/pricing";
+import { checkSimilarity } from "../../src/lib/pipeline/similarity";
 import type { PipelineIo } from "../context";
 import { getLlmFor } from "../context";
 import {

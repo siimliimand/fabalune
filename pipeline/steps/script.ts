@@ -10,12 +10,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { estimateMinutes } from "../../src/lib/pipeline/editorial";
+import { priceLlmUsage } from "../../src/lib/pipeline/pricing";
 import {
 	parseSpeakerScript,
 	type SpeakerScript,
 	validateScript,
 } from "../../src/lib/pipeline/script";
-import { priceLlmUsage } from "../../src/lib/pipeline/pricing";
 import type { PipelineIo } from "../context";
 import { getLlmFor } from "../context";
 import { inputHash, type Manifest, setStepState, upsertItem, writeManifest } from "../io/manifest";

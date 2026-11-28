@@ -7,7 +7,7 @@ import {
 	limitRefusalMessage,
 	usdToMicros,
 } from "../../src/lib/pipeline/cost";
-import { priceRequest } from "../../src/lib/pipeline/pricing";
+import { priceLlmUsage, priceRequest } from "../../src/lib/pipeline/pricing";
 
 describe("micro-dollar math", () => {
 	it("converts USD to integer micro-dollars", () => {
@@ -41,6 +41,38 @@ describe("estimateBatch", () => {
 
 	it("fails loudly on an unregistered rate key", () => {
 		expect(() => priceRequest("elevenlabs:typo", "x", 10)).toThrow(/no rate registered/);
+	});
+});
+
+describe("priceLlmUsage (per-model chat rates)", () => {
+	it("prices gpt-6.2 Sol at its verified rates ($2/M in, $10/M out)", () => {
+		const priced = priceLlmUsage("openai/gpt-6.2-sol", {
+			inputTokens: 1_000_000,
+			outputTokens: 1_000_000,
+		});
+		// $2 + $10 = $12 = 12,000,000 micro-dollars.
+		expect(priced.costMicros).toBe(12_000_000);
+	});
+
+	it("prices gpt-6 Luna at its verified rates ($0.10/M in, $0.50/M out)", () => {
+		const priced = priceLlmUsage("openai/gpt-6-luna", {
+			inputTokens: 1_000_000,
+			outputTokens: 1_000_000,
+		});
+		// $0.10 + $0.50 = $0.60 = 600,000 micro-dollars.
+		expect(priced.costMicros).toBe(600_000);
+	});
+
+	it("prices a realistic small call exactly (Sol retell-scale usage)", () => {
+		const priced = priceLlmUsage("openai/gpt-6.2-sol", { inputTokens: 6_000, outputTokens: 1_500 });
+		// 6000 × $0.000002 + 1500 × $0.00001 = $0.012 + $0.015 = $0.027.
+		expect(priced.costMicros).toBe(27_000);
+	});
+
+	it("fails loudly on an unregistered model", () => {
+		expect(() => priceLlmUsage("openai/gpt-99", { inputTokens: 1, outputTokens: 1 })).toThrow(
+			/no rate registered/,
+		);
 	});
 });
 

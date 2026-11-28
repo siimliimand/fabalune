@@ -11,8 +11,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { estimateMinutes } from "../../src/lib/pipeline/editorial";
-import { checkSimilarity } from "../../src/lib/pipeline/similarity";
 import { priceLlmUsage } from "../../src/lib/pipeline/pricing";
+import { checkSimilarity } from "../../src/lib/pipeline/similarity";
 import type { PipelineIo } from "../context";
 import { getLlmFor } from "../context";
 import {
