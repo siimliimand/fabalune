@@ -1,0 +1,323 @@
+{
+	"schemaVersion": 2,
+	"generatedAt": "2026-11-28T18:46:51Z",
+	"title": "Design System: Fabaluna",
+	"extensions": {
+		"colorMeta": {
+			"ink": {
+				"role": "primary",
+				"displayName": "Ink",
+				"canonical": "#171717",
+				"tonalRamp": [
+					"#171717",
+					"#404040",
+					"#525252",
+					"#737373",
+					"#a3a3a3",
+					"#d4d4d4",
+					"#e5e5e5",
+					"#f5f5f5"
+				]
+			},
+			"ink-secondary": {
+				"role": "primary",
+				"displayName": "Ink Secondary",
+				"canonical": "#404040"
+			},
+			"ink-muted": { "role": "primary", "displayName": "Ink Muted", "canonical": "#525252" },
+			"ink-soft": { "role": "neutral", "displayName": "Ink Soft", "canonical": "#737373" },
+			"ink-faint": { "role": "neutral", "displayName": "Ink Faint", "canonical": "#a3a3a3" },
+			"paper": {
+				"role": "neutral",
+				"displayName": "Paper",
+				"canonical": "#ffffff",
+				"tonalRamp": [
+					"#404040",
+					"#525252",
+					"#737373",
+					"#a3a3a3",
+					"#d4d4d4",
+					"#e5e5e5",
+					"#f5f5f5",
+					"#ffffff"
+				]
+			},
+			"paper-dim": { "role": "neutral", "displayName": "Paper Dim", "canonical": "#fafafa" },
+			"paper-tint": { "role": "neutral", "displayName": "Paper Tint", "canonical": "#f5f5f5" },
+			"hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#e5e5e5" },
+			"hairline-strong": {
+				"role": "neutral",
+				"displayName": "Hairline Strong",
+				"canonical": "#d4d4d4"
+			},
+			"amber-soft": {
+				"role": "secondary",
+				"displayName": "Ember Amber (soft)",
+				"canonical": "#fef3c7",
+				"tonalRamp": [
+					"#451a03",
+					"#78350f",
+					"#92400e",
+					"#b45309",
+					"#d97706",
+					"#fcd34d",
+					"#fef3c7",
+					"#fffbeb"
+				]
+			},
+			"amber": { "role": "secondary", "displayName": "Ember Amber", "canonical": "#92400e" },
+			"amber-deep": {
+				"role": "secondary",
+				"displayName": "Ember Amber (deep)",
+				"canonical": "#78350f"
+			},
+			"green-soft": {
+				"role": "tertiary",
+				"displayName": "Meadow Green (soft)",
+				"canonical": "#dcfce7",
+				"tonalRamp": [
+					"#052e16",
+					"#14532d",
+					"#166534",
+					"#15803d",
+					"#22c55e",
+					"#86efac",
+					"#dcfce7",
+					"#f0fdf4"
+				]
+			},
+			"green-deep": {
+				"role": "tertiary",
+				"displayName": "Meadow Green (deep)",
+				"canonical": "#14532d"
+			},
+			"heart-red": {
+				"role": "tertiary",
+				"displayName": "Heart Red",
+				"canonical": "#dc2626",
+				"tonalRamp": [
+					"#450a0a",
+					"#7f1d1d",
+					"#991b1b",
+					"#b91c1c",
+					"#dc2626",
+					"#ef4444",
+					"#fca5a5",
+					"#fee2e2"
+				]
+			},
+			"error-red": { "role": "tertiary", "displayName": "Error Red", "canonical": "#b91c1c" },
+			"bedtime-bg": {
+				"role": "neutral",
+				"displayName": "Bedtime Background",
+				"canonical": "#14110d",
+				"tonalRamp": [
+					"#0d0b08",
+					"#14110d",
+					"#1f1a15",
+					"#332e28",
+					"#3a342d",
+					"#8d8275",
+					"#a2978a",
+					"#b3a899"
+				]
+			},
+			"bedtime-text": { "role": "primary", "displayName": "Bedtime Text", "canonical": "#b3a899" },
+			"bedtime-text-strong": {
+				"role": "primary",
+				"displayName": "Bedtime Text Strong",
+				"canonical": "#c9beb0"
+			},
+			"bedtime-text-muted": {
+				"role": "neutral",
+				"displayName": "Bedtime Text Muted",
+				"canonical": "#8d8275"
+			},
+			"bedtime-border": {
+				"role": "neutral",
+				"displayName": "Bedtime Border",
+				"canonical": "#332e28"
+			}
+		},
+		"typographyMeta": {
+			"display": {
+				"displayName": "Display",
+				"purpose": "Page titles — story, collection, sign-in, account h1s. One per page."
+			},
+			"title": {
+				"displayName": "Title",
+				"purpose": "The catalog's h1 — a list page gets a quieter title than a story page."
+			},
+			"headline": {
+				"displayName": "Headline",
+				"purpose": "Section headings — Episodes, About this tale, account sections."
+			},
+			"reading": {
+				"displayName": "Reading",
+				"purpose": "The tale text column at leading-relaxed — the largest body size; reading is the product."
+			},
+			"body": {
+				"displayName": "Body",
+				"purpose": "Summaries, leads, default copy; long leads capped at max-w-prose (~65ch)."
+			},
+			"label": {
+				"displayName": "Label",
+				"purpose": "Buttons, navigation, metadata lines, filter labels — the working size."
+			},
+			"micro": {
+				"displayName": "Micro",
+				"purpose": "Disclosure, durations, badges, footer — legal-weight text."
+			},
+			"overline": {
+				"displayName": "Overline",
+				"purpose": "Section eyebrows — uppercase, tracked, Ink Soft."
+			}
+		},
+		"shadows": [],
+		"motion": [
+			{
+				"name": "hover-transition",
+				"value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+				"purpose": "transition-colors on interactive surfaces — the only motion in the system. No transforms, no translates."
+			}
+		],
+		"breakpoints": [{ "name": "sm", "value": "640px" }, { "name": "lg", "value": "1024px" }]
+	},
+	"components": [
+		{
+			"name": "Primary Button",
+			"kind": "button",
+			"refersTo": "button-primary",
+			"description": "The one committed action on a surface — solid ink block with paper text.",
+			"html": "<button class=\"ds-btn-primary\">Send sign-in link</button>",
+			"css": ".ds-btn-primary { background: #171717; color: #ffffff; padding: 6px 12px; font-size: 14px; line-height: 20px; font-weight: 500; border: none; border-radius: 4px; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-primary:hover { background: #404040; } .ds-btn-primary:disabled { opacity: 0.5; }"
+		},
+		{
+			"name": "Secondary Button",
+			"kind": "button",
+			"refersTo": "button-secondary",
+			"description": "Optional actions — transparent with a hairline-strong outline; hover washes Paper Tint.",
+			"html": "<button class=\"ds-btn-secondary\">Bedtime mode: off</button>",
+			"css": ".ds-btn-secondary { background: transparent; color: #171717; padding: 6px 12px; font-size: 14px; line-height: 20px; font-weight: 500; border: 1px solid #d4d4d4; border-radius: 4px; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-secondary:hover { background: #f5f5f5; } .ds-btn-secondary:disabled { opacity: 0.5; }"
+		},
+		{
+			"name": "Play Button",
+			"kind": "button",
+			"refersTo": "button-secondary",
+			"description": "The player's 40px circle — the only circle in the system, reserved for the control a sleepy parent taps by feel.",
+			"html": "<button class=\"ds-btn-icon\" aria-label=\"Play\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 5v14l11-7z\"/></svg></button>",
+			"css": ".ds-btn-icon { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: #171717; border: 1px solid #d4d4d4; border-radius: 9999px; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-icon:hover { background: #f5f5f5; }"
+		},
+		{
+			"name": "Story Card",
+			"kind": "card",
+			"refersTo": "card",
+			"description": "The catalog/home card — hairline rectangle on paper; hover deepens the border, never lifts.",
+			"html": "<article class=\"ds-card\"><h3 class=\"ds-card-title\"><a href=\"#\">The Sleepy Train</a></h3><p class=\"ds-card-meta\">Book · Ages 3–7 · ~2 min</p><p class=\"ds-card-summary\">A gentle train ride to Bedtime Lane: two short, sleepy chapters, both free.</p></article>",
+			"css": ".ds-card { border: 1px solid #e5e5e5; border-radius: 8px; padding: 16px; background: transparent; transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-card:hover { border-color: #a3a3a3; } .ds-card-title { margin: 0; font-size: 16px; font-weight: 600; } .ds-card-title a { color: inherit; text-decoration: none; } .ds-card-title a:hover { text-decoration: underline; } .ds-card-meta { margin: 4px 0 0; font-size: 14px; line-height: 20px; color: #737373; } .ds-card-summary { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: #404040; }"
+		},
+		{
+			"name": "Text Input",
+			"kind": "input",
+			"refersTo": "input",
+			"description": "Hairline-strong outline, 4px radius; focus stays on the platform ring — the system never restyles focus.",
+			"html": "<input class=\"ds-input\" type=\"email\" placeholder=\"you@example.com\" />",
+			"css": ".ds-input { background: #ffffff; color: #171717; border: 1px solid #d4d4d4; border-radius: 4px; padding: 6px 8px; font-size: 16px; font-family: inherit; }"
+		},
+		{
+			"name": "Free Badge",
+			"kind": "chip",
+			"refersTo": "badge-free",
+			"description": "Meadow Green marks a free episode; the paid badge uses the same chip in Hairline/Ink Secondary and reads quieter on purpose.",
+			"html": "<span class=\"ds-badge-free\">Free</span> <span class=\"ds-badge-paid\">Paid</span>",
+			"css": ".ds-badge-free { display: inline-block; background: #dcfce7; color: #14532d; font-size: 12px; line-height: 16px; font-weight: 500; padding: 2px 6px; border-radius: 4px; } .ds-badge-paid { display: inline-block; background: #e5e5e5; color: #404040; font-size: 12px; line-height: 16px; font-weight: 500; padding: 2px 6px; border-radius: 4px; }"
+		},
+		{
+			"name": "Beta Label",
+			"kind": "chip",
+			"refersTo": "badge-beta",
+			"description": "Ember Amber marks an unreviewed language version beside the page title — amber's only job.",
+			"html": "<span class=\"ds-badge-beta\">Beta</span>",
+			"css": ".ds-badge-beta { display: inline-block; background: #fef3c7; color: #78350f; font-size: 12px; line-height: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.025em; padding: 2px 8px; border-radius: 4px; vertical-align: middle; }"
+		},
+		{
+			"name": "Eyebrow Label",
+			"kind": "custom",
+			"refersTo": "eyebrow",
+			"description": "The librarian's card-catalog voice that opens every section — uppercase, tracked, Ink Soft.",
+			"html": "<h2 class=\"ds-eyebrow\">Tonight's story</h2>",
+			"css": ".ds-eyebrow { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.025em; color: #737373; }"
+		},
+		{
+			"name": "Locked Panel",
+			"kind": "card",
+			"refersTo": "card",
+			"description": "The paid-episode presentation — the system's one tonal lift (Paper Dim) inside a hairline border.",
+			"html": "<aside class=\"ds-locked\"><h2 class=\"ds-locked-title\">Listen to the whole book</h2><p class=\"ds-locked-body\">The first episode is free; the rest of the book is for members.</p><p class=\"ds-locked-note\">Prices at checkout. Cancel anytime.</p></aside>",
+			"css": ".ds-locked { border: 1px solid #e5e5e5; background: #fafafa; border-radius: 8px; padding: 16px; } .ds-locked-title { margin: 0; font-size: 16px; font-weight: 600; } .ds-locked-body { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: #525252; } .ds-locked-note { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #737373; }"
+		}
+	],
+	"narrative": {
+		"northStar": "The Night Shelf",
+		"overview": "Fabaluna looks like a small, well-kept shelf of bedtime books seen by lamplight. The interface is ink on paper — near-black text on a plain white field — with structure carried entirely by 1px hairlines and quiet tonal steps, never by shadows, imagery, or ornament. The system is deliberately quiet: the story text is the only thing allowed to be prominent, and every chrome element (headers, metadata, filters, badges) recedes a step below it in size or gray. Trust is the aesthetic: the restrained, almost administrative calm of the pages is what makes an AI-narrated product feel reviewed, safe, and dependable in the hands of a parent at bedtime.\n\nPersonality lives in two places only. First, in small editorial signals — the uppercase tracking-wide section eyebrows (\"Tonight's story\", \"More stories\"), the dot-separated metadata lines, the mandatory disclosure set in 12px gray — which read like a librarian's neat card catalog. Second, in the bedtime theme: a warm, low-lamp dark presentation ([data-bedtime=\"on\"]) whose palette sits deliberately below full white, dimming the whole content column a notch further so a returning listener never sees a light flash. Color is otherwise banned from decoration: amber, green, and red appear only when they mean something (beta, free, favorite/error).",
+		"keyCharacteristics": [
+			"Ink-on-paper monochrome; the accent is the near-black itself (solid-ink primary buttons)",
+			"Flat by default — zero box-shadows; hairline borders and tonal steps carry all structure",
+			"System font stack only, no webfonts; personality from weight, case, and tracking",
+			"Color is status-only: amber = beta, green = free, red = favorite/error",
+			"One centered reading column (max-w-3xl), airy but compact vertical rhythm",
+			"Bedtime mode is a first-class second presentation with its own warm palette and remap table",
+			"No imagery or illustration in content surfaces — text, hairlines, and tiny SVG glyphs"
+		],
+		"rules": [
+			{
+				"name": "The Color-Means-Something Rule",
+				"body": "Color never decorates. Amber = beta, green = free, red = favorite or error — each hue has exactly one job. A new color may only enter the system carrying a new meaning, never as ornament.",
+				"section": "colors"
+			},
+			{
+				"name": "The Bedtime Remap Rule",
+				"body": "Every color a new surface introduces must have a bedtime mapping in the remap table (globals.css, [data-bedtime=\"on\"] .bedtime-scope …). A surface that only works in daylight is broken.",
+				"section": "colors"
+			},
+			{
+				"name": "The System Voice Rule",
+				"body": "No webfonts. New surfaces express hierarchy with the eight roles above — never by introducing a face, and never with sizes outside the scale.",
+				"section": "typography"
+			},
+			{
+				"name": "The Receding Text Rule",
+				"body": "Each step away from the story drops one size or two gray steps. Metadata never matches body size; body never matches the reading size.",
+				"section": "typography"
+			},
+			{
+				"name": "The Hairline Rule",
+				"body": "Structure is drawn, not cast. If a design feels like it needs a shadow, it needs a border or a tonal step instead.",
+				"section": "elevation"
+			},
+			{
+				"name": "The Hover-Deepens Rule",
+				"body": "Hover responses deepen an existing edge (border #e5e5e5 → #a3a3a3) or tint a surface (#f5f5f5), via transition-colors. No transforms, no translate, no scale.",
+				"section": "elevation"
+			}
+		],
+		"dos": [
+			"Do give every new color a bedtime remap entry in globals.css (the Bedtime Remap Rule) — new surfaces ship dark-ready.",
+			"Do keep bedtime text below full white; the ceiling is #c9beb0 (strong text).",
+			"Do use the \" · \" dot separator for metadata lines, and 14px Ink Soft for them.",
+			"Do use overline eyebrows (14px semibold uppercase, tracked, Ink Soft) to open a section.",
+			"Do draw structure with 1px hairlines (#e5e5e5 surfaces, #d4d4d4 touchable) and Paper Dim tonal steps.",
+			"Do keep the disclosure line 12px Ink Soft on every page that plays audio — it is mandatory and part of the visual system.",
+			"Do use tabular-nums for any time or count that updates in place."
+		],
+		"donts": [
+			"Don't add box-shadows, gradients, transforms, or motion curves — hover deepens a border or tints a background, nothing else.",
+			"Don't introduce a webfont, a new type size, or colored text that isn't amber/green/red with its assigned meaning.",
+			"Don't brighten the bedtime palette or add full-white/near-white elements to it.",
+			"Don't build dark styling on prefers-color-scheme — bedtime mode, driven by the listener's persisted choice, is the sanctioned dark presentation.",
+			"Don't decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play, heart); the page is text on paper.",
+			"Don't widen the reading column beyond max-w-3xl or let prose exceed max-w-prose without a measured reason.",
+			"Don't put the free badge's green on anything but \"free\", or amber on anything but beta."
+		]
+	}
+}

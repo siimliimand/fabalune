@@ -1,0 +1,301 @@
+---
+
+name: Fabaluna
+description: Ink-on-paper bedtime classics — a quiet, trust-first monochrome UI where color only ever means something.
+colors:
+ink: "#171717"
+ink-secondary: "#404040"
+ink-muted: "#525252"
+ink-soft: "#737373"
+ink-faint: "#a3a3a3"
+paper: "#ffffff"
+paper-dim: "#fafafa"
+paper-tint: "#f5f5f5"
+hairline: "#e5e5e5"
+hairline-strong: "#d4d4d4"
+amber-soft: "#fef3c7"
+amber: "#92400e"
+amber-deep: "#78350f"
+green-soft: "#dcfce7"
+green-deep: "#14532d"
+heart-red: "#dc2626"
+error-red: "#b91c1c"
+bedtime-bg: "#14110d"
+bedtime-text: "#b3a899"
+bedtime-text-strong: "#c9beb0"
+bedtime-text-muted: "#8d8275"
+bedtime-border: "#332e28"
+typography:
+display:
+fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+fontSize: "30px"
+fontWeight: 600
+lineHeight: 1.2
+title:
+fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+fontSize: "24px"
+fontWeight: 600
+lineHeight: 1.33
+headline:
+fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+fontSize: "18px"
+fontWeight: 600
+lineHeight: 1.56
+reading:
+fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+fontSize: "18px"
+fontWeight: 400
+lineHeight: 1.625
+body:
+fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+fontSize: "16px"
+fontWeight: 400
+lineHeight: 1.5
+label:
+fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+fontSize: "14px"
+fontWeight: 500
+lineHeight: 1.43
+micro:
+fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+fontSize: "12px"
+fontWeight: 400
+lineHeight: 1.33
+overline:
+fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+fontSize: "14px"
+fontWeight: 600
+lineHeight: 1.43
+letterSpacing: "0.025em"
+rounded:
+default: "4px"
+lg: "8px"
+full: "9999px"
+spacing:
+1: "4px"
+2: "8px"
+3: "12px"
+4: "16px"
+6: "24px"
+8: "32px"
+components:
+button-primary:
+backgroundColor: "{colors.ink}"
+textColor: "{colors.paper}"
+typography: "{typography.label}"
+rounded: "{rounded.default}"
+padding: "6px 12px"
+button-primary-hover:
+backgroundColor: "{colors.ink-secondary}"
+button-secondary:
+backgroundColor: "transparent"
+textColor: "{colors.ink}"
+typography: "{typography.label}"
+rounded: "{rounded.default}"
+padding: "6px 12px"
+button-secondary-hover:
+backgroundColor: "{colors.paper-tint}"
+card:
+backgroundColor: "transparent"
+textColor: "{colors.ink}"
+rounded: "{rounded.lg}"
+padding: "16px"
+input:
+backgroundColor: "{colors.paper}"
+textColor: "{colors.ink}"
+typography: "{typography.body}"
+rounded: "{rounded.default}"
+padding: "6px 8px"
+badge-free:
+backgroundColor: "{colors.green-soft}"
+textColor: "{colors.green-deep}"
+typography: "{typography.micro}"
+rounded: "{rounded.default}"
+padding: "2px 6px"
+badge-paid:
+backgroundColor: "{colors.hairline}"
+textColor: "{colors.ink-secondary}"
+typography: "{typography.micro}"
+rounded: "{rounded.default}"
+padding: "2px 6px"
+badge-beta:
+backgroundColor: "{colors.amber-soft}"
+textColor: "{colors.amber-deep}"
+typography: "{typography.overline}"
+rounded: "{rounded.default}"
+padding: "2px 8px"
+eyebrow:
+textColor: "{colors.ink-soft}"
+typography: "{typography.overline}"
+---
+
+# Design System: Fabaluna
+
+## Overview
+
+**Creative North Star: "The Night Shelf"**
+
+Fabaluna looks like a small, well-kept shelf of bedtime books seen by lamplight. The interface is ink on paper — near-black text on a plain white field — with structure carried entirely by 1px hairlines and quiet tonal steps, never by shadows, imagery, or ornament. The system is deliberately quiet: the story text is the only thing allowed to be prominent, and every chrome element (headers, metadata, filters, badges) recedes a step below it in size or gray. Trust is the aesthetic: the restrained, almost administrative calm of the pages is what makes an AI-narrated product feel reviewed, safe, and dependable in the hands of a parent at bedtime.
+
+Personality lives in two places only. First, in small editorial signals — the uppercase tracking-wide section eyebrows ("Tonight's story", "More stories"), the dot-separated metadata lines, the mandatory disclosure set in 12px gray — which read like a librarian's neat card catalog. Second, in the bedtime theme: a warm, low-lamp dark presentation (`[data-bedtime="on"]`) whose palette sits deliberately below full white, dimming the whole content column a notch further so a returning listener never sees a light flash. Color is otherwise banned from decoration: amber, green, and red appear only when they mean something (beta, free, favorite/error).
+
+**Key Characteristics:**
+
+- Ink-on-paper monochrome; the accent is the near-black itself (solid-ink primary buttons)
+- Flat by default — zero box-shadows; hairline borders and tonal steps carry all structure
+- System font stack only, no webfonts; personality from weight, case, and tracking
+- Color is status-only: amber = beta, green = free, red = favorite/error
+- One centered reading column (`max-w-3xl`), airy but compact vertical rhythm
+- Bedtime mode is a first-class second presentation with its own warm palette and remap table
+- No imagery or illustration in content surfaces — text, hairlines, and tiny SVG glyphs
+
+## Colors
+
+A lamplit monochrome: warm near-black ink over white paper, slate-gray steps in between, and three functional hues — an ember amber, a meadow green, a heart red — each reserved for exactly one meaning.
+
+### Primary
+
+- **Ink** (#171717): the voice of the product. Body text, headings, and the solid primary button background (`bg-neutral-900`). The accent of this system is the near-black itself — primary actions are ink-solid blocks with white text, not colored buttons.
+- **Paper** (#ffffff): the page field (`--background`). Pure white, never tinted in the light theme; cards and panels sit directly on it without elevation.
+
+### Secondary
+
+- **Ember Amber** — soft #fef3c7 / base #92400e / deep #78350f: the beta signal. A soft amber chip (`bg-amber-100`, deep text) marks unreviewed language versions next to the title; the base tone colors the beta note line. Amber is the palette's one warm light in the day theme — it never decorates anything that isn't a beta caveat. In bedtime mode amber remaps to a dimmed lamp tone (#a98a56).
+
+### Tertiary
+
+- **Meadow Green** — soft #dcfce7 / deep #14532d: the free badge only. Soft background, deep text, tiny rounded chip at the end of an episode row.
+- **Heart Red** (#dc2626): the favorites heart's filled state, and nothing else. Error text uses **Error Red** (#b91c1c) on a soft red panel (bg `#fef2f2`, border #fca5a5) in forms.
+
+### Neutral
+
+The slate-gray ladder (Tailwind `neutral-*`, all load-bearing):
+
+- **Ink Secondary** (#404040): story summaries, about-block text; also the primary button's hover.
+- **Ink Muted** (#525252): page leads and secondary body copy.
+- **Ink Soft** (#737373): metadata lines, section eyebrows, disclosure, footer — everything that must inform but not compete.
+- **Ink Faint** (#a3a3a3): the idle (unfilled) favorites heart.
+- **Paper Dim** (#fafafa): the locked-panel background — the one tonal "lift" in the system.
+- **Paper Tint** (#f5f5f5): hover wash for secondary buttons and icon buttons.
+- **Hairline** (#e5e5e5): card borders, list dividers, footer rule; paid-badge background.
+- **Hairline Strong** (#d4d4d4): input and icon-button borders — one step stronger because fingers aim at them.
+
+### The Bedtime Palette
+
+The sanctioned dark presentation (`[data-bedtime="on"]`, applied pre-paint from the listener's persisted choice): **Bedtime Background** #14110d (warm near-black), **Bedtime Text** #b3a899 (warm parchment), strong text #c9beb0, muted #8d8275, borders #332e28 / #3a342d, hover wash #1f1a15. The whole `[lang]` content column additionally dims to 0.88 opacity. No bedtime text reaches full white — the palette sits deliberately below it.
+
+### Named Rules
+
+**The Color-Means-Something Rule.** Color never decorates. Amber = beta, green = free, red = favorite or error — each hue has exactly one job. A new color may only enter the system carrying a new meaning, never as ornament.
+
+**The Bedtime Remap Rule.** Every color a new surface introduces must have a bedtime mapping in the remap table (`globals.css`, `[data-bedtime="on"] .bedtime-scope …`). A surface that only works in daylight is broken.
+
+### Note on OS dark mode
+
+The `prefers-color-scheme: dark` block in `globals.css` (near-black page field) is a scaffold remnant, not a supported theme — content surfaces are authored light-first and their fixed-gray utilities assume Paper. The supported dark experience is bedtime mode, which is chosen, not inherited.
+
+## Typography
+
+**Display Font:** system-ui (with `-apple-system`, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif fallbacks)
+**Body Font:** the same system stack
+
+**Character:** No brand face, by design — the bedtime slot tolerates zero webfont weight, layout shift, or load failure, so the system voice _is_ the platform voice. All personality is typographic behavior, not typeface: weight steps (400/500/600), the uppercase tracked eyebrows, tabular numerals in the player's clock, and strict size discipline (nothing between 12px and 30px).
+
+### Hierarchy
+
+- **Display** (600, 30px/36px): page titles — story, collection, sign-in, account `<h1>`s. One per page.
+- **Title** (600, 24px/32px): the catalog's `<h1>` — a list page gets a quieter title than a story page.
+- **Headline** (600, 18px/28px): section headings — "Episodes", "About this tale", account sections.
+- **Reading** (400, 18px/1.625): the tale text column, `leading-relaxed`. The largest body size; reading is the product.
+- **Body** (400, 16px/24px): summaries, leads, default copy. Long leads are capped at `max-w-prose` (~65ch).
+- **Label** (500, 14px/20px): buttons, navigation, metadata lines, filter labels — the working size of the interface.
+- **Micro** (400–500, 12px/16px): disclosure, durations, badges, footer. Legal-weight text.
+- **Overline** (600, 14px, uppercase, +0.025em tracking, Ink Soft): section eyebrows — "Tonight's story", "More stories", "Related stories".
+
+### Named Rules
+
+**The System Voice Rule.** No webfonts. New surfaces express hierarchy with the eight roles above — never by introducing a face, and never with sizes outside the scale.
+
+**The Receding Text Rule.** Each step away from the story drops one size or two gray steps. Metadata never matches body size; body never matches the reading size.
+
+## Layout
+
+One centered reading column: `max-w-3xl` (48rem) with 16px side padding (`px-4`), everything inside `.bedtime-scope`. Content pages start at `py-4`; utility pages (sign-in, account) breathe at `py-8`. The column is the whole layout — there are no sidebars, heroes, or full-bleed bands.
+
+Vertical rhythm runs on the 4px scale: 4/8/12px inside components (title → meta → summary stacks), 16px card padding, 24–32px between sections (`mt-6`/`mt-8`), 40–48px before major breaks (`mt-10`/`mt-12`, the About block's ruled `my-8`). Grids are card lists: `gap-3` (12px), one column on phones, `sm:grid-cols-2` (640px) from small tablets up. The catalog filter form is the densest surface: `p-3`, two columns at `sm`, four at `lg` (1024px).
+
+Density is "airy but compact": generous between sections, snug inside cards. The page should feel like a well-set book page, not a dashboard.
+
+## Elevation & Depth
+
+Flat by default. There is not one `box-shadow` in the system. Depth is conveyed by hairlines and tonal steps: a card is a 1px Hairline (#e5e5e5) rounded rectangle on Paper; the locked panel gets one tonal lift (Paper Dim #fafafa); a footer is a 1px top rule. Hover deepens or warms — a card's border steps up to #a3a3a3, a button's background washes to Paper Tint — but nothing ever lifts, floats, or casts.
+
+### Named Rules
+
+**The Hairline Rule.** Structure is drawn, not cast. If a design feels like it needs a shadow, it needs a border or a tonal step instead.
+
+**The Hover-Deepens Rule.** Hover responses deepen an existing edge (border #e5e5e5 → #a3a3a3) or tint a surface (#f5f5f5), via `transition-colors`. No transforms, no translate, no scale.
+
+## Shapes
+
+Small radii on a hairline skeleton. Buttons, inputs, selects, and badges use the default 4px radius; cards, panels, and the filter form use 8px (`rounded-lg`). The only circle in the system is the player's 40px play/pause button (`rounded-full`, 1px Hairline Strong outline) — roundness is reserved for the one control a sleepy parent taps by feel. Badges are tiny rounded rectangles, never pills. Corners are the only geometry: no decorative shapes, no dividers thicker than 1px, no imagery. Icons are plain filled SVG glyphs (play/pause bars, heart) drawn in `currentColor`.
+
+## Components
+
+### Buttons
+
+- **Shape:** gently rounded rectangles (4px radius), quiet size — 14px medium text, 6px×12px padding.
+- **Primary:** solid Ink (#171717) with Paper text (`bg-neutral-900 text-white text-sm font-medium rounded px-3 py-1.5`); hover deepens to #404040; disabled fades to 50% opacity. Used for the one committed action on a surface ("Send sign-in link").
+- **Secondary / Ghost:** transparent with a 1px Hairline Strong border, same metrics; hover washes Paper Tint. Used for optional actions (bedtime toggle, Google sign-in).
+- **Icon button:** 40px circle (the play/pause button) — Hairline Strong outline, hover Paper Tint, 20px `currentColor` glyph, `aria-label` mandatory (it replaces browser media chrome).
+
+### Badges & Chips
+
+- **Free badge:** Meadow Green soft/deep chip, 12px medium, 2px×6px padding, 4px radius — end of an episode row.
+- **Paid badge:** Hairline background with Ink Secondary text, same chip — visually quieter than Free, on purpose.
+- **Beta label:** Ember Amber soft chip with deep amber overline-style text (uppercase, tracked, semibold) beside the page title, plus a base-amber note line below.
+
+### Cards / Containers
+
+- **Corner Style:** 8px radius.
+- **Background:** transparent on Paper (no fill); the locked panel is the exception at Paper Dim.
+- **Shadow Strategy:** none — see Elevation & Depth.
+- **Border:** 1px Hairline (#e5e5e5); hover steps to #a3a3a3 with `transition-colors`.
+- **Internal Padding:** 16px.
+- **Anatomy:** semibold 16px title (plain link, hover underline) → 14px Ink Soft meta line joined by " · " separators (type, ages, minutes) → 14px Ink Secondary summary.
+
+### Inputs / Fields
+
+- **Style:** 4px radius, 1px Hairline Strong (#d4d4d4) border, transparent or Paper background, 6px×8px padding; 14px text in dense rows, 16px in the filter grid.
+- **Focus:** the platform focus ring (no custom override — the system never restyles focus, accessibility beats styling).
+- **Error:** 14px Error Red (#b91c1c) line with `role="alert"`; the form-level error sits on a soft red panel with a red hairline border.
+
+### Navigation
+
+Header is a baseline-aligned row: the wordmark ("Fabaluna", 18px semibold) left, 14px links right with 16px gap and hover underline. Footer: 1px top Hairline, 12px Ink Soft, underlined links that lose the underline on hover. Breadcrumbs: 14px Ink Soft joined by "/" separators, current page plain.
+
+### Signature Component: the Bedtime Player
+
+Text-first — no bytes flow until play. One inline row: the 40px circular play/pause button, a tabular-numeral 12px clock in Ink Muted ("m:ss / m:ss", "–:––" before metadata), a full-width range slider (`accent-current`, so the seek bar inherits the text color), and a compact sleep-timer select styled like any input. Below, the 12px Ink Soft AI-narration disclosure. Beside it, the bedtime toggle — the only theme switch. On `[data-bedtime="on"]` the whole column dims (0.88 opacity) and every color rides the remap table.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** give every new color a bedtime remap entry in `globals.css` (the Bedtime Remap Rule) — new surfaces ship dark-ready.
+- **Do** keep bedtime text below full white; the ceiling is #c9beb0 (strong text).
+- **Do** use the " · " dot separator for metadata lines, and 14px Ink Soft for them.
+- **Do** use overline eyebrows (14px semibold uppercase, tracked, Ink Soft) to open a section.
+- **Do** draw structure with 1px hairlines (#e5e5e5 surfaces, #d4d4d4 touchable) and Paper Dim tonal steps.
+- **Do** keep the disclosure line 12px Ink Soft on every page that plays audio — it is mandatory and part of the visual system.
+- **Do** use `tabular-nums` for any time or count that updates in place.
+
+### Don't:
+
+- **Don't** add box-shadows, gradients, transforms, or motion curves — hover deepens a border or tints a background, nothing else.
+- **Don't** introduce a webfont, a new type size, or colored text that isn't amber/green/red with its assigned meaning.
+- **Don't** brighten the bedtime palette or add full-white/near-white elements to it.
+- **Don't** build dark styling on `prefers-color-scheme` — bedtime mode, driven by the listener's persisted choice, is the sanctioned dark presentation.
+- **Don't** decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play, heart); the page is text on paper.
+- **Don't** widen the reading column beyond `max-w-3xl` or let prose exceed `max-w-prose` without a measured reason.
+- **Don't** put the free badge's green on anything but "free", or amber on anything but beta.
