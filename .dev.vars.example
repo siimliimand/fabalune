@@ -18,9 +18,19 @@ REVALIDATE_TOKEN=dev-revalidate-token
 
 # Better Auth (design decision 9): local dev/preview values only; staging and
 # production set these with `wrangler secret put`. The allowlist includes
-# e2e@example.com, the address the Playwright e2e tests sign in with.
+# e2e@example.com (the address the sign-in and stream e2e suites sign in
+# with) and accounts-e2e@example.com (accounts.spec's DEDICATED address —
+# it wipes its own rows, which would pull the other suites' sessions out
+# from under them if they shared an address).
 BETTER_AUTH_SECRET=dev-better-auth-secret-not-real-32bytes-aaaaaaaa
-AUTH_ALLOWED_EMAILS=e2e@example.com,dev@example.com
+AUTH_ALLOWED_EMAILS=e2e@example.com,dev@example.com,accounts-e2e@example.com
+
+# Turnstile dummy pair (add-free-accounts design decision 2) — Cloudflare's
+# documented always-pass keys, so dev/e2e/staging render and auto-pass the
+# widget until C13 provisions production's real keys. The server gate itself
+# is SKIPPED in development; the site key only feeds the sign-in form.
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 
 # Public audio base URL for the free-chapter 302 redirect (design decision 11).
 # Local emulation has no public r2.dev URL, so this is a harmless placeholder;
