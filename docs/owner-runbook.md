@@ -475,8 +475,26 @@ The dry-run proves selection, not DELIVERY. Once: opt in your own address on sta
 #    fails at the binding if it is ever missing):
 wrangler r2 bucket info fabaluna-backups --jurisdiction=eu
 
-# 2. Real Turnstile for production (staging keeps the documented dummy pair):
-#    dashboard → Turnstile → add widget (fabaluna.com), then:
+# 2. Real Turnstile for production — DONE 2026-11-29 (widget "fabaluna.com (Spin)",
+#    managed; secrets TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY live on the
+#    production Worker; secret validated against siteverify, gate proven live:
+#    no token -> 400, garbage token -> 400 through the real siteverify call,
+#    widget renders with the real site key).
+#    TWO FOLLOW-UPS for you:
+#    a) ADD www.fabaluna.com to the widget's hostnames (dashboard -> Turnstile
+#       -> the widget -> Hostnames). It is MISSING (only fabaluna.com,
+#       localhost, 127.0.0.1 are registered) and sign-ins on
+#       https://www.fabaluna.com would fail until it is added. No API
+#       credential in this project carries Turnstile:Edit, so this edit is
+#       dashboard-only.
+#    b) One real-browser success check (the automated run hits the interactive
+#       challenge from this machine): open https://fabaluna.com/en/signin,
+#       solve the widget, send a link to a NON-allowlisted address — the
+#       neutral "check your inbox" state proves the success path (no email
+#       goes out). Or, from a desktop session:
+#         TW_HEADLESS=0 pnpm exec tsx scripts/validate-turnstile.ts https://fabaluna.com
+#       (click the challenge in the opened window; the script then asserts
+#       fresh-token 200 + replayed-token 400 itself).
 wrangler secret put TURNSTILE_SITE_KEY --env production
 wrangler secret put TURNSTILE_SECRET_KEY --env production
 #    Without these, production refuses every unchallenged sign-in send with
@@ -502,6 +520,12 @@ wrangler secret put CLOUDFLARE_WEB_ANALYTICS_TOKEN --env production
 #    Pages rendered BEFORE the token existed bake no beacon — trigger a full
 #    revalidation after setting it:
 curl -X POST "https://fabaluna.com/api/admin/revalidate" -H "Authorization: Bearer <REVALIDATE_TOKEN>"
+#    NOTE: the token must MATCH the Worker secret — on 2026-11-29 production's
+#    REVALIDATE_TOKEN drifted from the laptop's .env.pipeline value (every
+#    revalidate call 401'd); the Worker secret was re-set to the laptop value
+#    to restore the contract. A 401 after a future rotation means the same
+#    drift: re-run `pnpm exec wrangler secret put REVALIDATE_TOKEN --env
+#    production` with the .env.pipeline value (or update the file).
 
 # 7. Uptime monitor (any free external checker) on:
 #      https://fabaluna.com/api/health          # expect {"status":"ok",...}
