@@ -3,13 +3,13 @@
 - [x] 1.1 Pure backup logic in `src/lib/backup/`: table discovery over `sqlite_schema`, pagination plan, JSONL framing (meta line + `{table, row}` lines), key scheme `<env>/<utc-date>/d1.jsonl`, retention plan (newest 30 date keys per env prefix); unit tests pin framing, key scheme and retention
 - [x] 1.2 Migration `drizzle/0007_*.sql` (logical 0008, additive): `cron_heartbeats(job, day, outcome, finished_at)`, PK `(job, day)`; schema table + applied locally
 - [x] 1.3 Executor `runDatabaseBackup(env)` over the bindings (paginated reads → one put → prune) + the shared heartbeat upsert every scheduled branch calls; workers tests over local D1 + R2 pin the roundtrip, the retention prune and logged-not-thrown failure
-- [ ] 1.4 `worker.ts` third branch for `0 4 * * *` (backup) + heartbeat writes in all three branches; `wrangler.jsonc`: crons line + `BACKUPS_BUCKET` binding (top level + staging + production, bucket `fabaluna-backups`); typecheck green
+- [x] 1.4 `worker.ts` third branch for `0 4 * * *` (backup) + heartbeat writes in all three branches; `wrangler.jsonc`: crons line + `BACKUPS_BUCKET` binding (top level + staging + production, bucket `fabaluna-backups`); typecheck green
 
 ## 2. Open sign-in and the launch build
 
 - [x] 2.1 Allowlist posture: gates enforce `AUTH_ALLOWED_EMAILS` only while configured — magic-link sender + session-creation hooks together; unit + workers tests pin open and restricted postures; `.dev.vars`/e2e behaviour unchanged
 - [x] 2.2 `deploy:prod` prefixes the build with `ALLOW_INDEXING=true`; staging workflow confirmed flag-free (comment); module comments claiming "absent = always" updated to the launch posture
-- [ ] 2.3 Web Analytics beacon in the `[lang]` layout, only while `CLOUDFLARE_WEB_ANALYTICS_TOKEN` is present; unit/e2e pin beacon-absence by default; module comment records the cookieless / no-other-trackers posture
+- [x] 2.3 Web Analytics beacon in the `[lang]` layout, only while `CLOUDFLARE_WEB_ANALYTICS_TOKEN` is present; unit/e2e pin beacon-absence by default; module comment records the cookieless / no-other-trackers posture
 
 ## 3. Local verification
 

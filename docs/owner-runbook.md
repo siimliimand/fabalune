@@ -495,6 +495,7 @@ wrangler r2 bucket info fabaluna-backups --jurisdiction=eu
 #         TW_HEADLESS=0 pnpm exec tsx scripts/validate-turnstile.ts https://fabaluna.com
 #       (click the challenge in the opened window; the script then asserts
 #       fresh-token 200 + replayed-token 400 itself).
+#       -> CONFIRMED by the owner 2026-11-29 (real-browser check done).
 wrangler secret put TURNSTILE_SITE_KEY --env production
 wrangler secret put TURNSTILE_SECRET_KEY --env production
 #    Without these, production refuses every unchallenged sign-in send with
