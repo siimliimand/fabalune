@@ -271,3 +271,17 @@ test("the about and editorial-policy pages render from the message copy", async 
 	await expect(page.getByRole("heading", { name: "Editorial policy" })).toBeVisible();
 	await expect(page.getByText(/public-domain source/i).first()).toBeVisible();
 });
+
+test("no analytics beacon renders while its token is unconfigured (the pinned default)", async ({
+	page,
+}) => {
+	// launch-free-mvp task 2.3: the cookieless Web Analytics beacon renders
+	// ONLY while CLOUDFLARE_WEB_ANALYTICS_TOKEN is configured. Local/CI never
+	// sets it, so every page — home here, and the whole language tree shares
+	// the layout — must carry zero beacon script tags and make no request to
+	// the beacon hosts (the CSP whitelists the hosts, the component is the
+	// gate).
+	await page.goto("/en");
+	const beaconTags = await page.locator('script[src*="cloudflareinsights.com"]').count();
+	expect(beaconTags).toBe(0);
+});

@@ -22,8 +22,19 @@
 		{
 			"binding": "PRIVATE_BUCKET",
 			"bucket_name": "test-private"
+		},
+		{
+			// The database-backup tests (launch-free-mvp): Miniflare-emulated,
+			// same binding name as the real deployments.
+			"binding": "BACKUPS_BUCKET",
+			"bucket_name": "test-backups"
 		}
 	],
+	// The backup key prefix var (launch-free-mvp); tests pass their own
+	// deploymentEnv, this satisfies the generated env type.
+	"vars": {
+		"DEPLOYMENT_ENV": "test"
+	},
 	// The rate-limiting binding (add-free-accounts task 2.4): Miniflare
 	// emulates simple rate limiters, so the auth-guard tests exercise the
 	// real 30/60 s refusal. namespace_id must be a positive-integer string

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AnalyticsBeacon } from "@/components/analytics/AnalyticsBeacon";
+import { readAnalyticsToken } from "@/lib/analytics/web-beacon";
 import { isLang } from "@/lib/languages";
 import { BEDTIME_BOOTSTRAP_SCRIPT } from "@/lib/player/bedtime";
 import { sectionPath } from "@/lib/sections";
@@ -39,6 +41,11 @@ export default async function LangLayout({
 
 	const t = await getTranslations("nav");
 	const storiesHref = sectionPath(lang, "stories");
+	// Cookieless Web Analytics, ONLY while the token is configured
+	// (launch-free-mvp design decision 5): absent token renders nothing —
+	// the pinned default locally and in CI. See AnalyticsBeacon for the
+	// posture (the only client-side analytics the site carries, plan §7.8).
+	const analyticsToken = await readAnalyticsToken();
 
 	return (
 		<div className="bedtime-scope mx-auto flex min-h-screen max-w-3xl flex-col px-4">
@@ -67,6 +74,9 @@ export default async function LangLayout({
 				</nav>
 			</header>
 			<main className="flex-1">{children}</main>
+			{/* Cookieless Web Analytics beacon while its token is configured
+			    (launch-free-mvp design decision 5) — renders nothing otherwise. */}
+			<AnalyticsBeacon token={analyticsToken} />
 			<footer className="border-t border-neutral-200 py-6 text-xs text-neutral-500">
 				<p>{t("footerNote")}</p>
 				<p className="mt-2 flex gap-3">

@@ -41,3 +41,9 @@ PUBLIC_AUDIO_BASE_URL=http://localhost:8787
 # canonical links, og:url, the sitemap locs. Local value is the preview host;
 # staging/production set the real origin with `wrangler secret put SITE_URL`.
 SITE_URL=http://localhost:8787
+
+# Cookieless Web Analytics (launch-free-mvp design decision 5): deliberately
+# ABSENT here. The token is a wrangler secret (CLOUDFLARE_WEB_ANALYTICS_TOKEN)
+# and must never enter .dev.vars — keeping it unset locally pins the default
+# posture (zero beacon script tags) that the e2e suite asserts.
+# CLOUDFLARE_WEB_ANALYTICS_TOKEN=

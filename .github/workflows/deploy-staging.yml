@@ -15,6 +15,12 @@
 # The `staging` GitHub environment is referenced by the deploy job. Branch
 # protection and environment protection rules (e.g. required reviewers) are
 # configured owner-side: repo Settings → Environments → staging.
+#
+# INDEXING POSTURE (launch-free-mvp task 2.2): this workflow must NEVER set
+# ALLOW_INDEXING. Staging builds stay dark (global `X-Robots-Tag: noindex`,
+# disallow-all robots.txt) — the flag exists only on `pnpm deploy:prod`'s
+# build step, and the staging sweep asserts staging is still noindex. If a
+# future edit adds build env vars here, keep ALLOW_INDEXING out of them.
 name: Deploy staging
 
 on:

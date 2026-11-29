@@ -464,6 +464,118 @@ The dry-run proves selection, not DELIVERY. Once: opt in your own address on sta
 - Digest content strings are English-only by design (the digest is per language; new markets bring their own).
 - `pnpm email weekly` from the laptop uses the same D1 REST statements as the cron (the query layer's plan builders) — a dry-run result IS what the cron will do.
 
+## Launch (launch-free-mvp, 2026-11-29)
+
+**What shipped:** the three production-opening pieces of the free MVP — (1) a daily database export at 04:00 UTC to the `fabaluna-backups` R2 bucket (EU jurisdiction, `staging/` and `production/` prefixes, newest 30 days kept), (2) heartbeats: every scheduled job upserts a `cron_heartbeats` row (job, day, outcome, finish time), so the nightly rollup / weekly digest / backup are observable with one query instead of planted probes, (3) the launch build: `pnpm deploy:prod` prefixes its build with `ALLOW_INDEXING=true` — the ONLY place the flag is set — which drops the global `X-Robots-Tag: noindex` and flips robots.txt to the allow branch with the per-language sitemap references. Sign-in opens at launch: `AUTH_ALLOWED_EMAILS` is enforced only while its secret is configured; absent → any address may sign in, with the C11 protections (Turnstile fail-closed on the send paths + 30 POSTs/60 s per IP) unchanged. The cookieless Web Analytics beacon renders on pages only while `CLOUDFLARE_WEB_ANALYTICS_TOKEN` is set (zero script tags otherwise — the pinned default). Staging stays dark and allowlisted throughout.
+
+### Provisioning checklist (owner, before the launch deploy)
+
+```bash
+# 1. Backups bucket — DONE (created EU-jurisdiction 2026-11-29; the deploy
+#    fails at the binding if it is ever missing):
+wrangler r2 bucket info fabaluna-backups --jurisdiction=eu
+
+# 2. Real Turnstile for production (staging keeps the documented dummy pair):
+#    dashboard → Turnstile → add widget (fabaluna.com), then:
+wrangler secret put TURNSTILE_SITE_KEY --env production
+wrangler secret put TURNSTILE_SECRET_KEY --env production
+#    Without these, production refuses every unchallenged sign-in send with
+#    400 — sign-up cannot half-open: both this step and step 5 land together.
+
+# 3. Resend sending domain: add fabaluna.com in the Resend dashboard, add the
+#    DKIM/SPF DNS records it shows to the Cloudflare zone, wait for Verified.
+#    Then set the real From address for production:
+wrangler secret put EMAIL_FROM --env production        # e.g. Fabaluna <hello@fabaluna.com>
+
+# 4. Google OAuth callbacks for the custom domains: console.cloud.google.com
+#    → Credentials → the OAuth client → add BOTH redirect URIs:
+#      https://fabaluna.com/api/auth/callback/google
+#      https://www.fabaluna.com/api/auth/callback/google
+
+# 5. OPEN SIGN-IN (the launch decision): remove production's allowlist.
+wrangler secret delete AUTH_ALLOWED_EMAILS --env production
+#    Staging KEEPS its list (staging-critical: the sweep asserts the refusal).
+
+# 6. Web Analytics token: dashboard → Analytics & Logs → Web Analytics
+#    (copy the JS snippet token), then:
+wrangler secret put CLOUDFLARE_WEB_ANALYTICS_TOKEN --env production
+#    Pages rendered BEFORE the token existed bake no beacon — trigger a full
+#    revalidation after setting it:
+curl -X POST "https://fabaluna.com/api/admin/revalidate" -H "Authorization: Bearer <REVALIDATE_TOKEN>"
+
+# 7. Uptime monitor (any free external checker) on:
+#      https://fabaluna.com/api/health          # expect {"status":"ok",...}
+```
+
+### The launch sequence (after 12–15 tales + 2 books are published on production)
+
+```bash
+pnpm deploy:prod        # the flag build — the ONLY indexing-opening deploy
+```
+
+Then the sweep (below), Search Console + Bing registration, the Phase 5 device checklist against production. Post-launch, production deploys are ALWAYS `pnpm deploy:prod` from the laptop: a GitHub "Deploy production" workflow dispatch builds WITHOUT the flag and would silently re-close indexing (the workflow's header comment says the same; the robots.txt check below exposes the state either way — recrawl stops if you ever want it closed: rebuild without the flag or dispatch the workflow).
+
+### Launch sweep (production)
+
+```bash
+BASE=https://fabaluna.com
+curl -s "$BASE/robots.txt" | head -5       # allow branch: "Disallow:" lines only + Host/Sitemap refs
+curl -s "$BASE/robots.txt" | grep -i sitemap  # https://fabaluna.com/en/sitemap.xml
+curl -sI "$BASE/en" | grep -i x-robots     # (no output — header GONE on public pages)
+curl -s  "$BASE/en/sitemap.xml" | grep -c "<loc>"   # > 4: static pages + real content
+curl -sI "$BASE/en/account" | grep -i x-robots      # still noindex (private surface)
+curl -s  "$BASE/en/podcast.xml" | grep -c "<item>"  # the feed has the published tales
+# streams still gated:
+#   free chapter → 302 → audio/mpeg; paid chapter without a session → 401
+# backups + heartbeats after the next 04:00 UTC run:
+wrangler d1 execute fabaluna-db --env production --remote --command "SELECT * FROM cron_heartbeats ORDER BY day DESC LIMIT 10" -y
+wrangler r2 object get fabaluna-backups/production/$(date -u +%F)/d1.jsonl --file /tmp/prod-backup.jsonl 2>/dev/null && wc -l /tmp/prod-backup.jsonl
+# staging re-check: still noindex (X-Robots-Tag present), still allowlisted (secret listed):
+curl -sI https://staging.fabaluna.com/en | grep -i x-robots
+wrangler secret list --env staging | grep AUTH_ALLOWED_EMAILS
+```
+
+### Checking the scheduled jobs (replaces probe rows)
+
+```bash
+# What ran, when, and whether it passed (any environment):
+wrangler d1 execute fabaluna-db-staging --env staging --remote \
+  --command "SELECT * FROM cron_heartbeats ORDER BY day DESC LIMIT 10" -y
+# jobs: listen-rollup (03:00 UTC daily) · database-backup (04:00 UTC daily) · weekly-email (Fri 15:00 UTC)
+# The backup's own heartbeat rides inside each export, so the export carries
+# proof it ran even before you check anything.
+```
+
+### Restore from a JSONL export (account-level loss; Time Travel covers point-in-time)
+
+Each export is one JSONL object: line 1 is `{"meta":{...}}` (format `fabaluna-d1-export/1`, env, timestamp, per-table row counts); every following line is `{"table":"<name>","row":{...}}`. Restore order matters only in that MIGRATIONS come first (the export excludes the migration ledgers):
+
+```bash
+# 1. Provision/point at the target database and apply ALL migrations:
+wrangler d1 migrations apply fabaluna-db --env production --remote
+# 2. Get the newest export (see the sweep command above; list objects with
+#    the S3 API or `wrangler r2 object get fabaluna-backups/production/<date>/d1.jsonl`).
+# 3. Replay the rows (INSERT OR REPLACE; no FKs exist, so order is free):
+python3 - << 'PY'
+import json, sqlite3   # or pipe into wrangler d1 execute in batches
+lines = open("/tmp/prod-backup.jsonl").read().splitlines()
+meta = json.loads(lines[0])["meta"]; print("restoring", meta["env"], meta["at"], "tables:", len(meta["tables"]))
+rows = [json.loads(l) for l in lines[1:] if l]
+# group by table, then INSERT OR REPLACE INTO t (cols) VALUES (?) — every
+# column present in the row object, values bound, never string-interpolated.
+PY
+```
+
+### Rollback notes
+
+- **Recrawl must stop** → rebuild WITHOUT the flag: dispatch the GitHub "Deploy production" workflow (or run `opennextjs-cloudflare build && opennextjs-cloudflare deploy --env=production`); the noindex header and disallow-all robots.txt return immediately for crawlers that respect robots (Google re-removes within days). Sign-up re-closes with `wrangler secret put AUTH_ALLOWED_EMAILS --env production`.
+- **Code rollback** → `wrangler rollback --env production` (the Worker version prior to the launch deploy). The migration (`cron_heartbeats`) and the backup binding are additive and harmless to any earlier version.
+- **Backup cron misbehaving** → inert by design if the bucket binding is missing: failures are logged and heartbeated, nothing else changes. Remove the third entry in `wrangler.jsonc` `triggers.crons` to retire it.
+
+### The G1 clock
+
+The Stage 1 gate needs four weeks of unattended `pnpm metrics gates --lang en` data after launch (plan §10). Heartbeats are the standing evidence the nightly rollup actually ran on production every one of those nights; the backups are the standing evidence the catalog survives the dashboard. Record the launch date here when it happens: ____.
+
 ## Local e2e pitfalls (2026-11-28 design pass)
 
 Two traps cost real time during the first design pass — both are silent:

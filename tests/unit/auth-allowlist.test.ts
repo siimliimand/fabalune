@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { isAllowedEmail } from "../../src/lib/auth/allowlist";
 
 // Pure function: no mocking needed. Covers the behaviours the auth gates rely
-// on — allowed, refused and case-insensitive matching (task 7.4).
+// on — the launch posture (open while unconfigured), the restricted posture
+// (configured list), case-insensitive matching and refusal edges
+// (launch-free-mvp task 2.1).
 describe("isAllowedEmail", () => {
 	const list = "e2e@example.com,dev@example.com";
 
@@ -11,7 +13,7 @@ describe("isAllowedEmail", () => {
 		expect(isAllowedEmail("dev@example.com", list)).toBe(true);
 	});
 
-	it("refuses a non-allowlisted address", () => {
+	it("refuses a non-allowlisted address while the list is configured", () => {
 		expect(isAllowedEmail("stranger@example.com", list)).toBe(false);
 	});
 
@@ -40,16 +42,25 @@ describe("isAllowedEmail", () => {
 		expect(isAllowedEmail("a@one.test", "a@one.test,e2e@example.com,b@two.test")).toBe(true);
 	});
 
-	it("refuses when the list is undefined (fail-safe)", () => {
-		expect(isAllowedEmail("e2e@example.com", undefined)).toBe(false);
+	it("OPENS when the list is undefined — the launch posture (open sign-in at launch)", () => {
+		// The fail-safe default inverted at launch (design decision 2): with
+		// no allowlist secret configured — and ONLY then — every address may
+		// sign in. Staging/production keep their secrets until the launch
+		// deploy removes production's.
+		expect(isAllowedEmail("stranger@example.com", undefined)).toBe(true);
 	});
 
-	it("refuses when the list is empty (fail-safe)", () => {
-		expect(isAllowedEmail("e2e@example.com", "")).toBe(false);
-		expect(isAllowedEmail("e2e@example.com", "   ")).toBe(false);
+	it("OPENS when the list is empty or whitespace — unconfigured is unconfigured", () => {
+		expect(isAllowedEmail("stranger@example.com", "")).toBe(true);
+		expect(isAllowedEmail("stranger@example.com", "   ")).toBe(true);
 	});
 
-	it("refuses an empty address", () => {
+	it("still refuses an empty address in the open posture (not an address at all)", () => {
+		expect(isAllowedEmail("", undefined)).toBe(false);
+		expect(isAllowedEmail("   ", undefined)).toBe(false);
+	});
+
+	it("refuses an empty address while configured", () => {
 		expect(isAllowedEmail("", list)).toBe(false);
 	});
 

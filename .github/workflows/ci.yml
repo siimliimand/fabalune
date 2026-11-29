@@ -9,6 +9,11 @@
 # them on every push. They run in the production deploy workflow (task 10.5:
 # "manually started production deployment that runs the Playwright tests first")
 # and locally via `pnpm test:e2e`.
+#
+# INDEXING POSTURE (launch-free-mvp task 2.2): CI builds must NEVER set
+# ALLOW_INDEXING — CI only verifies checks, and the staging deploys this repo
+# gates must stay dark. The flag exists only on `pnpm deploy:prod`'s build
+# step (the owner-run launch build).
 name: CI
 
 on:

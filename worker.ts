@@ -37,7 +37,9 @@ export { DOQueueHandler } from "./.open-next/worker.js";
 import { createDb } from "./src/db/client";
 import { listNewStories, listOptedInUsers, stampEmailed } from "./src/db/queries/email";
 import { runNightlyRollup } from "./src/lib/analytics/rollup";
+import { runDatabaseBackup } from "./src/lib/backup/run";
 import { createDigestSender, runWeeklyEmail, type WeeklyEmailPorts } from "./src/lib/email/resend";
+import { HEARTBEAT_JOBS, runGuarded } from "./src/lib/jobs/heartbeat";
 import { ENABLED_LANGUAGES } from "./src/lib/languages";
 import { siteUrl } from "./src/lib/seo/site-url";
 
@@ -45,6 +47,8 @@ import { siteUrl } from "./src/lib/seo/site-url";
 const WEEKLY_EMAIL_CRON = "0 15 * * 5";
 /** The nightly rollup trigger: 03:00 UTC daily (add-listen-tracking). */
 const NIGHTLY_ROLLUP_CRON = "0 3 * * *";
+/** The database backup trigger: 04:00 UTC daily (launch-free-mvp). */
+const DATABASE_BACKUP_CRON = "0 4 * * *";
 
 /**
  * The orchestrator's Workers wiring (add-weekly-email design decision 4):
@@ -69,26 +73,36 @@ export default {
 	fetch: handler.fetch,
 
 	async scheduled(controller: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
-		// The triggers.crons array delivers BOTH expressions into this one
+		// The triggers.crons array delivers ALL THREE expressions into this one
 		// handler; the cron string discriminates them (add-weekly-email design
-		// decision 5). Failures are logged, never thrown (the C10 pattern):
-		// a cron error only marks the invocation failed in the dashboard.
+		// decision 5). Each branch runs under runGuarded: the job's failure is
+		// logged, never thrown, and a cron_heartbeats row records the outcome
+		// (launch-free-mvp design decision 4) — one `wrangler d1 execute`
+		// command in the runbook shows what ran and when.
 		if (controller.cron === WEEKLY_EMAIL_CRON) {
 			ctx.waitUntil(
-				runWeeklyEmail(env, weeklyEmailPorts(env)).catch((error: unknown) => {
-					console.error(
-						"[weekly-email] run crashed:",
-						error instanceof Error ? error.message : error,
-					);
-				}),
+				runGuarded(env.DB, HEARTBEAT_JOBS.weeklyEmail, () =>
+					runWeeklyEmail(env, weeklyEmailPorts(env)),
+				),
 			);
 			return;
 		}
 		if (controller.cron === NIGHTLY_ROLLUP_CRON) {
+			ctx.waitUntil(runGuarded(env.DB, HEARTBEAT_JOBS.rollup, () => runNightlyRollup(env.DB)));
+			return;
+		}
+		if (controller.cron === DATABASE_BACKUP_CRON) {
+			// Inert if the bucket binding is missing (design decision 3):
+			// runDatabaseBackup throws, runGuarded logs the failure and records
+			// the failed heartbeat, and nothing else changes.
 			ctx.waitUntil(
-				runNightlyRollup(env.DB).catch((error: unknown) => {
-					console.error("[listen-rollup] failed:", error instanceof Error ? error.message : error);
-				}),
+				runGuarded(env.DB, HEARTBEAT_JOBS.backup, () =>
+					runDatabaseBackup({
+						db: env.DB,
+						bucket: env.BACKUPS_BUCKET,
+						deploymentEnv: env.DEPLOYMENT_ENV,
+					}),
+				),
 			);
 			return;
 		}

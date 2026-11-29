@@ -40,10 +40,13 @@ export function createMagicLinkSender(
 	const { RESEND_API_KEY, EMAIL_FROM } = env as CloudflareEnv & SenderEnvBindings;
 
 	return async (data) => {
-		// 1. Allowlist gate FIRST (design decision 9): refuse silently, before
-		//    any other work. The plugin's HTTP response is identical whether or
-		//    not the link was sent, and it must stay that way — returning (not
-		//    throwing) keeps it identical. An unset/empty list refuses too.
+		// 1. Allowlist gate FIRST (launch-free-mvp design decision 2): enforced
+		//    only while AUTH_ALLOWED_EMAILS is configured — with the secret
+		//    absent (the launch posture) every address passes. Refusal is
+		//    silent by design: the plugin's HTTP response is identical whether
+		//    or not the link was sent, and it must stay that way — returning
+		//    (not throwing) keeps it identical, so the response never reveals
+		//    which addresses the (optional) list accepts.
 		if (!isAllowedEmail(data.email, env.AUTH_ALLOWED_EMAILS)) {
 			return;
 		}

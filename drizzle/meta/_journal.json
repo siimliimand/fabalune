@@ -50,6 +50,13 @@
       "when": 1795891136171,
       "tag": "0006_wide_owl",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795934167703,
+      "tag": "0007_steady_pulse",
+      "breakpoints": true
     }
   ]
 }

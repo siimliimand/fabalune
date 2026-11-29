@@ -68,11 +68,20 @@ const nextConfig: NextConfig = {
 			// paid played, free was silent). r2.dev is R2's official public
 			// access domain; the bucket id differs per environment, hence the
 			// single-label wildcard.
-			// connect-src 'self' for same-origin fetches only.
+			// connect-src 'self' plus https://cloudflareinsights.com: the
+			// cookieless Web Analytics beacon (launch-free-mvp design decision
+			// 5) POSTs page views to cloudflareinsights.com, and script-src
+			// loads its loader from static.cloudflareinsights.com. The HOSTS are
+			// allowed unconditionally because CSP headers are baked at build
+			// time while the beacon token is a runtime secret — the GATE is the
+			// AnalyticsBeacon component, which renders no script tag (and no
+			// request is ever made to these hosts) until the owner configures
+			// the token. It is the only client-side analytics the site carries
+			// (plan §7.8), cookieless by Cloudflare's design (plan §9).
 			{
 				key: "Content-Security-Policy",
 				value:
-					"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://*.r2.dev; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+					"default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://*.r2.dev; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
 			},
 		];
 
@@ -99,7 +108,7 @@ const nextConfig: NextConfig = {
 				{
 					key: "Content-Security-Policy",
 					value:
-						"default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://*.r2.dev; connect-src 'self'; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+						"default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://*.r2.dev; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
 				},
 			],
 		});

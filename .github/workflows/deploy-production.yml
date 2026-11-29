@@ -2,10 +2,14 @@
 # (workflow_dispatch) and run the Playwright e2e tests before anything touches
 # production (design decision 16: "production deploy started manually").
 #
-# ALLOW_INDEXING stays UNSET in production (design decision 13): the site stays
-# `noindex` as a fail-safe, and only the launch-free-mvp change may set it. This
-# workflow intentionally sets no build-time env vars beyond the Cloudflare
-# credentials.
+# INDEXING POSTURE (launch-free-mvp task 2.2, updating the pre-launch note
+# here): the LAUNCH build is `pnpm deploy:prod` from the laptop — its build
+# step is the only place ALLOW_INDEXING=true is set. THIS workflow's build
+# intentionally sets no build-time env vars, so a workflow dispatch deploys a
+# DARK production (global `X-Robots-Tag: noindex`, disallow-all robots.txt).
+# After launch, production deploys are the laptop's `pnpm deploy:prod`; a
+# workflow dispatch is for pre-launch use or an emergency re-close of
+# indexing (the launch sweep's robots.txt check exposes the state either way).
 #
 # REPOSITORY SECRETS the owner must create before this workflow can succeed
 # (same pair as deploy-staging.yml; blocked on task 1.x):

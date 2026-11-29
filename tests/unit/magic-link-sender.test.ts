@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 describe("createMagicLinkSender", () => {
-	it("returns without calling fetch for a non-allowlisted address (the gate runs first)", async () => {
+	it("returns without calling fetch for a non-allowlisted address while configured", async () => {
 		const fetchMock = stubFetch();
 		const send = createMagicLinkSender(makeEnv());
 		// Refusal is silent by design (see magic-link.ts): resolves, no throw,
@@ -44,6 +44,28 @@ describe("createMagicLinkSender", () => {
 			send({ email: "stranger@example.com", url: VERIFY_URL, token: "t" }),
 		).resolves.toBeUndefined();
 		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("SENDS for a stranger when no allowlist is configured — the launch posture", async () => {
+		// Open sign-in at launch (launch-free-mvp): with AUTH_ALLOWED_EMAILS
+		// absent the gate passes every address, so a stranger's magic link
+		// really leaves the worker. The env carries Resend credentials so the
+		// real-send branch is what runs.
+		const fetchMock = stubFetch();
+		const send = createMagicLinkSender(
+			makeEnv({
+				AUTH_ALLOWED_EMAILS: undefined,
+				RESEND_API_KEY: "re_test_key",
+				EMAIL_FROM: "Fabaluna <sign-in@fabaluna.com>",
+			}),
+		);
+		await send({ email: "stranger@example.com", url: VERIFY_URL, token: "t" });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+		const body = JSON.parse(init.body as string) as {
+			to: string;
+		};
+		expect(body.to).toBe("stranger@example.com");
 	});
 
 	it("matches the allowlist case-insensitively (uppercase list, lowercase email)", async () => {
