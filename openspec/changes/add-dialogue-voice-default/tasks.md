@@ -25,9 +25,9 @@
 
 ## 6. German dialogue-mode sample (unpublished, noindex)
 
-- [ ] 6.1 `localize the-three-little-pigs --lang de` → sheet + translation draft; owner quick pass; `--apply` writes the de draft (separate de manifest/namespace — the en title is untouched; nothing publishes)
+- [x] 6.1 `localize the-three-little-pigs --lang de` → sheet + translation draft; owner quick pass; `--apply` writes the de draft (separate de manifest/namespace — the en title is untouched; nothing publishes)
 - [ ] 6.2 `script --lang de` → owner reviews/edits → `--apply` (calm-tone/cast validation on the German script)
-- [ ] 6.3 German cast: `cast set-voice` rows with `--lang de` (same provider voice IDs) + `cast set` per character
+- [x] 6.3 German cast: `cast set-voice` rows with `--lang de` (same provider voice IDs) + `cast set` per character
 - [ ] 6.4 `voice` (new dialogue default) → `master` → `qa` on the de episode; owner listens — the first German dialogue-mode audio, the `launch-german` production risk retired
 
 ## 7. Docs and validation
