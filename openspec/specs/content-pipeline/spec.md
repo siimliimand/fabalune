@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines how a public-domain source becomes a published story: the ordered production steps, the points where a person must approve, and the guarantees that keep the process affordable and repeatable for a single operator.
-
 ## Requirements
-
 ### Requirement: Ordered steps with approvals
 
 The pipeline SHALL produce a story through these steps in order: source, retelling, localization, speaker script, voice generation, mastering, automatic quality check, human sign-off, publication. Localization and audio steps MUST NOT run before the English master text is approved.
@@ -47,10 +45,15 @@ Because generated speech is not deterministic, the pipeline MUST NOT regenerate 
 - **WHEN** a voice step is re-run for an episode whose segments already exist
 - **THEN** the existing segments are kept and no generation cost is incurred
 
-#### Scenario: Explicit redo
+#### Scenario: Explicit redo in dialogue mode
 
-- **WHEN** regeneration of a specific line is explicitly requested
-- **THEN** only that line is regenerated
+- **WHEN** regeneration is explicitly requested for an episode whose completed mode is dialogue
+- **THEN** that episode's dialogue segment(s) are regenerated and no other episode's audio is touched
+
+#### Scenario: Explicit line redo
+
+- **WHEN** a single script line's regeneration is explicitly requested in line-by-line mode
+- **THEN** only that line's segment is regenerated
 
 ### Requirement: Retry of transient failures
 
@@ -115,3 +118,28 @@ The pipeline SHALL report, for every story and language in progress, the furthes
 
 - **WHEN** the owner asks for pipeline status while no story is in progress
 - **THEN** the report says so and lists no waiting work and no costs
+
+### Requirement: Continuous narration default
+
+Voice generation SHALL render an episode as one continuous narration performance by default, requesting it from the provider as a single request whenever the script fits the provider's per-request budget. The line-by-line mode SHALL remain selectable per episode for targeted per-line repair. Mastering SHALL build an episode's master from the segments of the voice mode its voice step completed with.
+
+#### Scenario: Tale voiced with defaults
+
+- **WHEN** a tale episode's voice step runs with defaults and its script fits the provider's per-request budget
+- **THEN** the episode's audio is one segment from a single provider request, and the state records dialogue as the completed voice mode
+
+#### Scenario: Script over the per-request budget
+
+- **WHEN** an episode's script exceeds the configured per-request budget
+- **THEN** it is rendered as the fewest sequential segments the budget requires, and the step remains resumable per segment
+
+#### Scenario: Line-by-line repair mode
+
+- **WHEN** line-by-line mode is requested for an episode
+- **THEN** each script line is generated as its own segment and individual lines can be explicitly redone
+
+#### Scenario: Master follows the completed mode
+
+- **WHEN** mastering runs for an episode whose voice step completed in dialogue mode while line segments from an earlier state also exist
+- **THEN** the master is built from the dialogue segment(s), and the line segments are ignored
+
