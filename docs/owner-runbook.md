@@ -217,6 +217,7 @@ The staging secret was set during the add-seo-base verification sweep; productio
    | `ELEVENLABS_API_KEY`                         | elevenlabs.io → avatar → Profile → API keys → Create. **Subscribe Creator tier** (see "Picking the ElevenLabs plan" below) — Creator is the minimum for `mp3_44100_192` segments, and your pipeline generates exactly that                                                                                                                                                                                                                                                                                                                                                                         |
    | `ELEVENLABS_EU_HOST`                         | Keep **false** — EU data residency is an **Enterprise-only** feature (verified 2026-11-27); the `eu.residency` host rejects Creator/Pro keys. Flip to `true` only on an Enterprise workspace with its own key                                                                                                                                                                                                                                                                                                                                                                                      |
    | `ELEVENLABS_MODEL`                           | `eleven_v4` default since 2026-11-28 (owner quality decision — live-smoked through the seam: line TTS + dialogue both accept it with our output format and voice settings; 100k-char API limit). v4 honours pronunciation-dictionary **phoneme** tags — `multilingual_v2` skipped them (alias-only), and non-English IPA **requires** v4-class models, so translated titles get real name control. Caveat: v4 interprets `[bracketed]` inline audio tags (`[pause]`, `[whispers]`) — keep brackets out of script text. Switch between runs to compare models (the comparison report collects this) |
+   | `ELEVENLABS_DIALOGUE_CHUNK_CHARS`            | The dialogue per-request budget in characters. **Leave empty** (default): derived from the dialogue model — `eleven_v4` → 100,000 (a whole episode in ONE continuous request), any other model → 2,000 (the conservative fallback). Set an explicit value only to force re-chunking (provider limit change, an oversized script); a budget change re-renders the affected segments                                                                                                                                                                                                                 |
    | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | Any OpenAI-compatible chat endpoint (the retell/localize/script steps). Since 2026-11-28: `LLM_MODEL=openai/gpt-6-luna` (fallback), `LLM_MODEL_RETELL=openai/gpt-6.2-sol` + `LLM_MODEL_LOCALIZE=openai/gpt-6.2-sol` (prose/translation quality), script stays on the fallback; `LLM_REASONING_EFFORT=low` — the GPT-6 family DEFAULTS to medium and bills thinking tokens as output, so pin it (empty = don't send, for non-reasoning models). Rates live in `src/lib/pipeline/pricing.ts`; per-title LLM cost is now pennies (see the first-title spike's model-move section)                     |
    | `PIPELINE_COST_LIMIT_USD`                    | The per-batch refusal ceiling (default 25). **Provider spending alerts stay on** (plan §12) — the limit is a seatbelt, not the alarm                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
@@ -261,10 +262,17 @@ pnpm pipeline retell $SLUG --lang en --apply --edited-by "Your Name"
 pnpm pipeline script $SLUG --lang en --chapter 1
 pnpm pipeline script $SLUG --lang en --chapter 1 --apply
 
-# 5. Voice: line-by-line TTS (default). --redo is the ONLY regeneration path.
+# 5. Voice: dialogue mode (DEFAULT since add-dialogue-voice-default) — the
+#    episode renders as ONE continuous Text-to-Dialogue performance when the
+#    script fits the per-request budget (eleven_v4 → 100k chars, so any
+#    realistic episode is one request; the state records the completed mode).
 pnpm pipeline voice $SLUG --lang en --chapter 1
-#    Redo one line: --redo 7 · all: --redo all
-#    Compare modes for the report: --mode dialogue
+#    Repair loop: QA names offending lines → re-roll the episode:
+#    --redo all (≈$0.40, the dialogue-mode fix — a re-roll is a new
+#    performance; re-run master+qa after) · surgical: --mode line --redo 7
+#    regenerates ONE line (≈$0.01) · budget: ELEVENLABS_DIALOGUE_CHUNK_CHARS
+#    (empty = model-derived — see .env.pipeline.example; a budget change
+#    re-renders instead of silently skipping)
 
 # 6. Master: pauses + gain → two-pass loudnorm (−16 LUFS) → fade → MP3 96k mono
 pnpm pipeline master $SLUG --lang en --chapter 1

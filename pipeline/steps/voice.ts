@@ -1,19 +1,24 @@
-// The `voice` step (tasks 3.1 + 3.2): TTS → segments in the private bucket.
+// The `voice` step (tasks 3.1 + 3.2, add-dialogue-voice-default):
 //
-// Line-by-line (default, the unejutumaa.ee-proven mode): ONE TTS request
-// per line, §7.7's retry policy (3 attempts, 2 s apart), each segment kept
-// so a single line can be redone and the episode re-merged.
+// Dialogue mode (THE DEFAULT since add-dialogue-voice-default — the owner's
+// 2026-11-30 listen verdict): the episode is ONE continuous Text-to-Dialogue
+// performance when the script fits the resolved per-request budget
+// (dialogueChunkChars: eleven_v4 → 100k chars; other models → the legacy
+// 2000). An over-budget script splits into the fewest sequential chunks,
+// each conditioning on the last ≤ 3 request ids for prosodic continuity.
 //
-// `--mode dialogue` (task 3.2, Text-to-Dialogue): lines are grouped into
-// chunks of ≤ 2000 characters (≤ 10 distinct voices per request), and each
-// chunk conditions on the last ≤ 3 request ids for prosodic continuity.
-// Both modes share the retry/resume/cost machinery, so the first-title run
-// (task 6.3) compares them fairly — the C02 evidence.
+// `--mode line` (the repair mode): ONE TTS request per line, §7.7's retry
+// policy (3 attempts, 2 s apart), each segment kept so a single line can be
+// redone and the episode re-merged — the cheap escape hatch when QA names a
+// single offending line.
+//
+// Both modes share the retry/resume/cost machinery and record their
+// completed mode in the manifest's voice step state (master reads it).
 //
 // Rules the tests pin:
 // - resumable: items whose input hash is unchanged are skipped;
 // - no silent regeneration: audio is NEVER regenerated for a done item —
-//   only `--redo <line>|all` re-runs it (non-deterministic speech);
+//   only `--redo all|<line>` re-runs it (non-deterministic speech);
 // - cost: the batch estimate is checked against PIPELINE_COST_LIMIT_USD
 //   BEFORE any request; each request's cost lands in the manifest.
 
@@ -21,7 +26,7 @@ import { z } from "zod";
 import { checkBatchLimit, limitRefusalMessage } from "../../src/lib/pipeline/cost";
 import { priceRequest } from "../../src/lib/pipeline/pricing";
 import { parseSpeakerScript, type SpeakerScript } from "../../src/lib/pipeline/script";
-import { costLimitMicros } from "../config";
+import { costLimitMicros, dialogueChunkChars } from "../config";
 import type { PipelineIo } from "../context";
 import { getElevenlabs } from "../context";
 import {
@@ -34,8 +39,8 @@ import {
 } from "../io/manifest";
 import type { DialogueInput, SpeechProvider } from "../providers/elevenlabs";
 import {
-	DIALOGUE_CHUNK_CHARS,
 	DIALOGUE_MAX_PREVIOUS_REQUEST_IDS,
+	DIALOGUE_MAX_VOICES,
 	RETRY_DELAY_MS,
 	TTS_ATTEMPTS,
 } from "../providers/elevenlabs";
@@ -45,6 +50,10 @@ const scriptRowSchema = z.object({ script_json: z.string().nullish() });
 
 export type VoiceMode = "line" | "dialogue";
 
+/** The default voice mode (add-dialogue-voice-default decision 1): the
+ * continuous dialogue performance; `--mode line` opts into per-line repair. */
+export const DEFAULT_VOICE_MODE: VoiceMode = "dialogue";
+
 export type VoiceOptions = {
 	chapterNumber: number;
 	mode: VoiceMode;
@@ -52,6 +61,15 @@ export type VoiceOptions = {
 	redo: number | "all" | null;
 	retry?: { attempts: number; delayMs: number };
 };
+
+/** One script line grouped into a dialogue request. */
+export type DialogueChunkItem = {
+	index: number;
+	speaker: string;
+	text: string;
+	voiceId: string;
+};
+export type DialogueChunk = DialogueChunkItem[];
 
 /** The audio generation gate (content-pipeline ordered steps). */
 async function requireAudioAllowed(io: PipelineIo, manifest: Manifest): Promise<void> {
@@ -117,14 +135,16 @@ export async function withRetry<T>(
 	throw new Error(`${label} failed after ${options.attempts} attempts: ${String(lastError)}`);
 }
 
-/** Group script lines into Text-to-Dialogue chunks (≤ 2000 chars, ≤ 10 voices). */
+/** Group script lines into Text-to-Dialogue chunks (≤ budgetChars per
+ * request — the resolved dialogue budget, ≤ DIALOGUE_MAX_VOICES distinct
+ * voices). Greedy packing: the fewest sequential segments the budget needs. */
 export function chunkLines(
 	lines: SpeakerScript["lines"],
 	cast: ReadonlyMap<string, ScriptCastMember>,
-): Array<Array<{ index: number; speaker: string; text: string; voiceId: string }>> {
-	const chunks: Array<Array<{ index: number; speaker: string; text: string; voiceId: string }>> =
-		[];
-	let current: Array<{ index: number; speaker: string; text: string; voiceId: string }> = [];
+	budgetChars: number,
+): DialogueChunk[] {
+	const chunks: DialogueChunk[] = [];
+	let current: DialogueChunk = [];
 	let chars = 0;
 	let voices = new Set<string>();
 	for (const [index, line] of lines.entries()) {
@@ -136,7 +156,7 @@ export function chunkLines(
 		const voiceAdded = !voices.has(member.providerVoiceId);
 		if (
 			current.length > 0 &&
-			(chars + lineChars > DIALOGUE_CHUNK_CHARS || (voiceAdded && voices.size >= 10))
+			(chars + lineChars > budgetChars || (voiceAdded && voices.size >= DIALOGUE_MAX_VOICES))
 		) {
 			chunks.push(current);
 			current = [];
@@ -184,6 +204,14 @@ export async function runVoice(
 	manifest: Manifest,
 	options: VoiceOptions,
 ): Promise<VoiceRun> {
+	// No silent no-ops: a per-line redo is a LINE-mode concept — in dialogue
+	// mode there are no per-line segments, so fail loudly (the CLI guards
+	// this too; the function guard keeps direct API callers honest).
+	if (options.mode === "dialogue" && options.redo !== null && options.redo !== "all") {
+		throw new Error(
+			`--redo <line-number> only applies to --mode line — in dialogue mode re-roll the episode's segment(s) with \`--redo all\`, or switch to --mode line for a per-line redo`,
+		);
+	}
 	await requireAudioAllowed(io, manifest);
 	const provider: SpeechProvider = io.elevenlabs ?? getElevenlabs(io);
 	const retry = options.retry ?? { attempts: TTS_ATTEMPTS, delayMs: RETRY_DELAY_MS };
@@ -194,7 +222,25 @@ export async function runVoice(
 	const castBySpeaker = new Map(cast.map((member) => [member.character, member]));
 	const dictionaries = await loadDictionaryLocator(io, manifest);
 
-	// Which items need generating? Done items skip; redo widens the set.
+	// The dialogue plan (chunking is budget-dependent): null outside
+	// dialogue mode.
+	const chunks: DialogueChunk[] =
+		options.mode === "dialogue"
+			? chunkLines(script.lines, castBySpeaker, dialogueChunkChars(io.config))
+			: [];
+	// The dialogue item hash INCLUDES the resolved budget: a budget change
+	// re-renders instead of silently skipping (add-dialogue-voice-default).
+	const chunkHashFor = (chunk: DialogueChunk): string =>
+		inputHash(
+			chunk.map((entry) => `${entry.index}:${entry.speaker}:${entry.text}`).join("|"),
+			"dialogue",
+			io.config.ELEVENLABS_DIALOGUE_MODEL,
+			String(dialogueChunkChars(io.config)),
+		);
+
+	// Which items need generating? Done items skip; redo widens the set
+	// (line mode: per-line items — the dialogue execution branch decides
+	// per chunk from its budget-aware hashes).
 	const pending = new Set<number>();
 	for (let index = 1; index <= script.lines.length; index++) {
 		const item = getItem(manifest, `voice:ch${chapterNumber}:line:${index}`);
@@ -204,15 +250,36 @@ export async function runVoice(
 		}
 	}
 
-	// The cost gate BEFORE the batch (estimate only covers what will run).
+	// The cost gate BEFORE the batch (estimate only covers what will run):
+	// line mode estimates its pending lines; dialogue mode estimates the
+	// chunks that will actually re-render.
 	let estimate = 0;
-	for (const index of pending) {
-		const rateKey = options.mode === "dialogue" ? "elevenlabs:dialogue" : "elevenlabs:tts";
-		estimate += priceRequest(
-			rateKey,
-			`line ${index}`,
-			script.lines[index - 1].text.length,
-		).costMicros;
+	if (options.mode === "line") {
+		for (const index of pending) {
+			estimate += priceRequest(
+				"elevenlabs:tts",
+				`line ${index}`,
+				script.lines[index - 1].text.length,
+			).costMicros;
+		}
+	} else {
+		for (const [chunkIndex, chunk] of chunks.entries()) {
+			const item = getItem(manifest, `voice:ch${chapterNumber}:chunk:${chunkIndex + 1}`);
+			const willRun =
+				options.redo === "all" ||
+				!item ||
+				item.status !== "done" ||
+				item.inputHash !== chunkHashFor(chunk);
+			if (!willRun) {
+				continue;
+			}
+			const totalChars = chunk.reduce((sum, entry) => sum + entry.text.length, 0);
+			estimate += priceRequest(
+				"elevenlabs:dialogue",
+				`dialogue chunk ${chunkIndex + 1}`,
+				totalChars,
+			).costMicros;
+		}
 	}
 	const limitCheck = checkBatchLimit(estimate, costLimitMicros(io.config));
 	if (!limitCheck.ok) {
@@ -283,17 +350,13 @@ export async function runVoice(
 			}
 		}
 	} else {
-		// Text-to-Dialogue: chunks with previous_request_ids continuity.
-		const chunks = chunkLines(script.lines, castBySpeaker);
+		// Text-to-Dialogue: the precomputed chunks, previous_request_ids
+		// continuity, budget-aware hashes.
 		const previous: string[] = [];
 		for (const [chunkIndex, chunk] of chunks.entries()) {
 			const itemKey = `voice:ch${chapterNumber}:chunk:${chunkIndex + 1}`;
 			const item = getItem(updated, itemKey);
-			const chunkHash = inputHash(
-				chunk.map((entry) => `${entry.index}:${entry.speaker}:${entry.text}`).join("|"),
-				"dialogue",
-				io.config.ELEVENLABS_DIALOGUE_MODEL,
-			);
+			const chunkHash = chunkHashFor(chunk);
 			const mustRedo = options.redo === "all";
 			if (!mustRedo && item?.status === "done" && item.inputHash === chunkHash) {
 				continue;
@@ -354,19 +417,19 @@ export async function runVoice(
 	}
 
 	// The step is done when every line/chunk has a segment; a failure keeps
-	// the step open (resumable later).
+	// the step open (resumable later). The completed mode is RECORDED
+	// (decision 3) — master's segment-plan selection reads it.
 	const allKeys =
 		options.mode === "line"
 			? script.lines.map((_, i) => `voice:ch${chapterNumber}:line:${i + 1}`)
-			: chunkLines(script.lines, castBySpeaker).map(
-					(_, i) => `voice:ch${chapterNumber}:chunk:${i + 1}`,
-				);
+			: chunks.map((_, i) => `voice:ch${chapterNumber}:chunk:${i + 1}`);
 	const complete = allKeys.every((key) => getItem(updated, key)?.status === "done");
 	updated = setStepState(updated, "voice", {
 		done: complete,
 		blocked: complete
 			? undefined
 			: `${failed} segment(s) failed — resume with \`pnpm pipeline voice\``,
+		mode: options.mode,
 	});
 	await writeManifest(io.state, updated);
 

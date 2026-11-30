@@ -42,10 +42,14 @@ const itemStateSchema = z.object({
 });
 export type ItemState = z.infer<typeof itemStateSchema>;
 
-/** Per-step completion, with an optional recorded blocker (the status report). */
+/** Per-step completion, with an optional recorded blocker (the status report).
+ * The voice step also records its completed mode (add-dialogue-voice-default
+ * decision 3): master's segment-plan selection reads it, and an ABSENT mode
+ * (every archived manifest) keeps the legacy behavior. */
 const stepStateSchema = z.object({
 	doneAt: z.string().nullish(),
 	blocked: z.string().nullish(),
+	mode: z.enum(["line", "dialogue"]).nullish(),
 });
 export type StepState = z.infer<typeof stepStateSchema>;
 
@@ -228,16 +232,19 @@ export function getItem(manifest: Manifest, itemKey: string): ItemState | null {
 	return manifest.items[itemKey] ?? null;
 }
 
-/** Mark a step done (or blocked, with the reason the status report shows). */
+/** Mark a step done (or blocked, with the reason the status report shows).
+ * `mode` sticks once recorded: the voice step passes its completed mode on
+ * every run, the other steps never touch it. */
 export function setStepState(
 	manifest: Manifest,
 	step: AllStepName,
-	state: { done?: boolean; blocked?: string },
+	state: { done?: boolean; blocked?: string; mode?: "line" | "dialogue" },
 ): Manifest {
 	const next = clone(manifest);
 	next.steps[step] = {
 		doneAt: state.done === false ? null : new Date().toISOString(),
 		blocked: state.blocked ?? null,
+		mode: state.mode ?? next.steps[step]?.mode ?? null,
 	};
 	return next;
 }

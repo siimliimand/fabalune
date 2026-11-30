@@ -118,11 +118,40 @@ function parseLoudnormMeasurements(log: string): {
 }
 
 /**
- * Build the segment plan from the voice step's manifest items: line mode has
- * per-line segments with the script's pause_after_ms (capped 5 s); dialogue
- * mode has per-chunk segments whose pauses are already spoken (gap 0).
+ * Build the segment plan from the voice step's manifest items, reading the
+ * voice step's RECORDED mode (add-dialogue-voice-default decision 4):
+ *
+ *   - mode "dialogue" → ONLY chunk items build the plan (a stray done line
+ *     item from an earlier state must never silently master over the
+ *     dialogue render);
+ *   - mode "line" → ONLY line items;
+ *   - absent mode (every archived manifest, e.g. the staged pigs) → the
+ *     legacy lines-first heuristic, exactly the pre-mode behavior.
+ *
+ * Line mode plans carry the script's pause_after_ms (capped 5 s); dialogue
+ * chunks carry gap 0 — their pauses are already spoken.
  */
 export function buildSegmentPlan(
+	manifest: Manifest,
+	chapterNumber: number,
+	script: {
+		lines: ReadonlyArray<{ speaker: string; pause_after_ms: number }>;
+	},
+): SegmentPlanEntry[] {
+	const voiceMode = manifest.steps.voice?.mode;
+	const lineEntries = lineSegmentEntries(manifest, chapterNumber, script);
+	if (voiceMode === "dialogue") {
+		return chunkSegmentEntries(manifest, chapterNumber);
+	}
+	if (voiceMode === "line" || lineEntries.length > 0) {
+		return lineEntries;
+	}
+	// Legacy fallback (no recorded mode, no line items): dialogue chunks.
+	return chunkSegmentEntries(manifest, chapterNumber);
+}
+
+/** Per-line plan entries over consecutive done `voice:chN:line:i` items. */
+function lineSegmentEntries(
 	manifest: Manifest,
 	chapterNumber: number,
 	script: {
@@ -145,10 +174,12 @@ export function buildSegmentPlan(
 			gainDb: 0,
 		});
 	}
-	if (entries.length > 0) {
-		return entries;
-	}
-	// Dialogue mode: chunk items carry their line mapping.
+	return entries;
+}
+
+/** Per-chunk plan entries over consecutive done `voice:chN:chunk:i` items. */
+function chunkSegmentEntries(manifest: Manifest, chapterNumber: number): SegmentPlanEntry[] {
+	const entries: SegmentPlanEntry[] = [];
 	for (let chunk = 1; ; chunk++) {
 		const item = getItem(manifest, `voice:ch${chapterNumber}:chunk:${chunk}`);
 		if (item?.status !== "done") {

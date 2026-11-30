@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { DIALOGUE_CHUNK_CHARS, ELEVEN_V4_DIALOGUE_LIMIT } from "./providers/elevenlabs";
 
 /** The environment a command runs against (`--env staging|production`). */
 export type PipelineEnv = "staging" | "production";
@@ -98,6 +99,20 @@ export const pipelineFileSchema = z.object({
 	 * dialogue endpoint too (live-verified 2026-11-28).
 	 */
 	ELEVENLABS_DIALOGUE_MODEL: z.string().default("eleven_v4"),
+	/**
+	 * The Text-to-Dialogue per-request chunk budget in characters. Empty
+	 * (default) → derived from the dialogue model (see dialogueChunkChars):
+	 * eleven_v4's documented limit is 100,000 so a realistic episode renders
+	 * as ONE continuous request; any other model keeps the conservative
+	 * 2,000-char budget. An explicit value always wins — the escape hatch
+	 * when a provider limit tightens or an oversized script must re-chunk.
+	 */
+	ELEVENLABS_DIALOGUE_CHUNK_CHARS: z
+		.string()
+		.refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) > 0), {
+			message: "must be empty or a positive integer (characters per dialogue request)",
+		})
+		.default(""),
 	LLM_API_KEY: z.string().default(""),
 	LLM_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
 	LLM_MODEL: z.string().default(""),
@@ -225,4 +240,24 @@ export function elevenlabsBaseUrl(config: PipelineConfig): string {
 /** The configured cost limit in micro-dollars (the cost module's unit). */
 export function costLimitMicros(config: PipelineConfig): number {
 	return Math.round(config.PIPELINE_COST_LIMIT_USD * 1_000_000);
+}
+
+/**
+ * The resolved dialogue chunk budget in characters per request
+ * (add-dialogue-voice-default decision 2): an explicit
+ * ELEVENLABS_DIALOGUE_CHUNK_CHARS wins; the empty default derives from the
+ * dialogue model — eleven_v4 → 100,000 (its documented per-request limit,
+ * so a realistic episode is ONE request; chapters are ≤ ~15k chars), any
+ * other model → DIALOGUE_CHUNK_CHARS (the conservative legacy budget). The
+ * voice step consumes this for chunking AND its item input hashes, so a
+ * budget change re-renders instead of silently skipping.
+ */
+export function dialogueChunkChars(config: PipelineConfig): number {
+	const explicit = config.ELEVENLABS_DIALOGUE_CHUNK_CHARS;
+	if (explicit.length > 0) {
+		return Number.parseInt(explicit, 10);
+	}
+	return config.ELEVENLABS_DIALOGUE_MODEL === "eleven_v4"
+		? ELEVEN_V4_DIALOGUE_LIMIT
+		: DIALOGUE_CHUNK_CHARS;
 }

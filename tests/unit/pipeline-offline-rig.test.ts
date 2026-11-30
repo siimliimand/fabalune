@@ -9,7 +9,7 @@ import type { StateStore } from "../../pipeline/io/store";
 import type { ScribeResponse, SpeechProvider } from "../../pipeline/providers/elevenlabs";
 import { runMaster } from "../../pipeline/steps/master";
 import { runQa } from "../../pipeline/steps/qa";
-import { runVoice } from "../../pipeline/steps/voice";
+import { DEFAULT_VOICE_MODE, runVoice } from "../../pipeline/steps/voice";
 
 // ---------------------------------------------------------------------------
 // The offline rig: fake TTS/STT providers, an in-memory object store, an
@@ -387,6 +387,8 @@ describe("voice (offline rig)", () => {
 			retry: { attempts: 3, delayMs: 1 },
 		});
 		expect(speech.ttsCalls).toBe(3); // 2 + exactly one redo
+		const afterRedo = await state();
+		expect(afterRedo.steps.voice?.mode).toBe("line");
 	});
 
 	it("a line that fails 3 attempts is marked failed and the other lines are kept", async () => {
@@ -471,6 +473,156 @@ describe("voice (offline rig)", () => {
 		expect(result.requestIds).toHaveLength(1);
 		const updated = await state();
 		expect(updated.items["voice:ch1:chunk:1"]?.output?.lineIndexes).toEqual([1, 2]);
+		expect(updated.steps.voice?.mode).toBe("dialogue");
+	});
+
+	it("THE DEFAULT: a fitting script renders ONE chunk and records mode dialogue", async () => {
+		// The default budget resolves from the rig config: ELEVENLABS_DIALOGUE_MODEL
+		// is eleven_v4 → 100,000 chars → the two-line rig script is one request.
+		expect(DEFAULT_VOICE_MODE).toBe("dialogue");
+		const manifest = await state();
+		const result = await runVoice(io, manifest, {
+			chapterNumber: 1,
+			mode: DEFAULT_VOICE_MODE,
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(result.generated).toBe(1);
+		expect(result.costMicrosUsd).toBeGreaterThan(0);
+		const updated = await state();
+		expect(updated.items["voice:ch1:chunk:1"]?.output?.lineIndexes).toEqual([1, 2]);
+		expect(updated.steps.voice?.mode).toBe("dialogue");
+		expect(updated.steps.voice?.doneAt).not.toBeNull();
+	});
+
+	it("an over-budget script splits into the fewest chunks and resumes per segment", async () => {
+		// Explicit 60-char budget: line 1 (38 chars) + line 2 (53) = 91 > 60,
+		// so greedy packing yields exactly two chunks. Chunk 2 (the wolf
+		// line) fails on this first pass; chunk 1 is kept.
+		io = buildIo({ config: config({ ELEVENLABS_DIALOGUE_CHUNK_CHARS: "60" }) });
+		await seedScriptState(io);
+		const tone = await audibleTone();
+		io.elevenlabs = {
+			...(speech as unknown as SpeechProvider),
+			dialogueChunk: async (params: { inputs: Array<{ text: string }> }) => {
+				if (params.inputs.some((input) => input.text.includes("wolf"))) {
+					throw new Error("down");
+				}
+				return { audio: tone, requestId: "req-chunk1" };
+			},
+		} as SpeechProvider;
+		const failed = await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(failed.failed).toBe(1);
+		expect(failed.generated).toBe(1);
+		const afterFailure = await state();
+		expect(afterFailure.items["voice:ch1:chunk:1"]?.status).toBe("done");
+		expect(afterFailure.items["voice:ch1:chunk:1"]?.output?.lineIndexes).toEqual([1]);
+		expect(afterFailure.items["voice:ch1:chunk:2"]?.status).toBe("failed");
+		expect(afterFailure.steps.voice?.blocked).toContain("failed");
+
+		// Provider recovers: the resume re-renders ONLY chunk 2 (the failed
+		// segment) — per-segment resumability.
+		io.elevenlabs = speech;
+		const recovered = await runVoice(io, afterFailure, {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(recovered.generated).toBe(1);
+		expect(speech.ttsCalls).toBe(1); // only chunk 2
+		const recovered1 = await state();
+		expect(recovered1.items["voice:ch1:chunk:2"]?.output?.lineIndexes).toEqual([2]);
+		expect(recovered1.steps.voice?.mode).toBe("dialogue");
+
+		// Fully done now: a further resume skips everything.
+		const resume = await runVoice(io, recovered1, {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(resume.generated).toBe(0);
+		expect(resume.skipped).toBe(2);
+		expect(speech.ttsCalls).toBe(1);
+	});
+
+	it("a dialogue budget change re-renders instead of silently skipping", async () => {
+		const manifest = await state();
+		await runVoice(io, manifest, {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(speech.ttsCalls).toBe(1); // one chunk at the derived 100k budget
+
+		// Shrink the budget: the re-chunked plan hashes differ → both chunks
+		// re-render (the hash covers the resolved budget).
+		io = buildIo({ config: config({ ELEVENLABS_DIALOGUE_CHUNK_CHARS: "60" }) });
+		io.elevenlabs = speech;
+		await seedScriptState(io);
+		const result = await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(result.generated).toBe(2);
+		expect(speech.ttsCalls).toBe(3);
+	});
+
+	it("a dialogue-mode per-line redo number fails loudly (no silent no-op)", async () => {
+		const manifest = await state();
+		await expect(
+			runVoice(io, manifest, {
+				chapterNumber: 1,
+				mode: "dialogue",
+				redo: 2,
+				retry: { attempts: 3, delayMs: 1 },
+			}),
+		).rejects.toThrow(/--mode line/);
+		expect(speech.ttsCalls).toBe(0);
+	});
+
+	it("explicit dialogue redo (--redo all) re-rolls exactly the episode's segment(s)", async () => {
+		const manifest = await state();
+		await runVoice(io, manifest, {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		const after = await state();
+		const result = await runVoice(io, after, {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: "all",
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(result.generated).toBe(1);
+		expect(speech.ttsCalls).toBe(2);
+	});
+
+	it("refuses a dialogue batch BEFORE any request when the estimate exceeds the cost limit", async () => {
+		io = buildIo({ config: config({ PIPELINE_COST_LIMIT_USD: 0.000001 }) });
+		io.elevenlabs = speech;
+		await seedScriptState(io);
+		const manifest = await state();
+		await expect(
+			runVoice(io, manifest, {
+				chapterNumber: 1,
+				mode: "dialogue",
+				redo: null,
+				retry: { attempts: 3, delayMs: 1 },
+			}),
+		).rejects.toThrow(/exceeds the configured limit/);
+		expect(speech.ttsCalls).toBe(0);
 	});
 });
 

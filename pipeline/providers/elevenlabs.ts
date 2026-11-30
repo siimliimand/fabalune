@@ -27,6 +27,9 @@ export const RETRY_DELAY_MS = 2000;
 
 /** Text-to-Dialogue chunk budget (characters per request). */
 export const DIALOGUE_CHUNK_CHARS = 2000;
+/** eleven_v4's documented per-request limit — the model-derived dialogue
+ * budget (pipeline/config's dialogueChunkChars resolves explicit vs derived). */
+export const ELEVEN_V4_DIALOGUE_LIMIT = 100_000;
 /** Max distinct voices per dialogue request (the documented limit). */
 export const DIALOGUE_MAX_VOICES = 10;
 /** Max previous_request_ids per dialogue request (the documented limit). */

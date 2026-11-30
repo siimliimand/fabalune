@@ -29,7 +29,7 @@ import { runRetell } from "./steps/retell";
 import { runScript } from "./steps/script";
 import { runSource } from "./steps/source";
 import { formatStatus, runStatus } from "./steps/status";
-import { runVoice } from "./steps/voice";
+import { DEFAULT_VOICE_MODE, runVoice } from "./steps/voice";
 
 const program = new Command();
 
@@ -277,14 +277,16 @@ program
 
 program
 	.command("voice")
-	.description("TTS → segments (line-by-line default; --mode dialogue for Text-to-Dialogue)")
+	.description(
+		"TTS → segments (dialogue default: one continuous performance; --mode line for per-line repair)",
+	)
 	.argument("<slug>", "the story's URL slug")
 	.requiredOption("--lang <lang>", "the language")
 	.option("--chapter <n>", "the chapter number", "1")
-	.option("--mode <mode>", "line or dialogue", "line")
+	.option("--mode <mode>", "dialogue or line", DEFAULT_VOICE_MODE)
 	.option(
 		"--redo <line|all>",
-		"regenerate one line number or all (audio never regenerates silently)",
+		"regenerate all segments (dialogue) or one line number (line mode only; audio never regenerates silently)",
 	)
 	.action(
 		async (
@@ -294,11 +296,27 @@ program
 			try {
 				const io = context();
 				io.elevenlabs = getElevenlabs(io);
+				const mode =
+					options.mode === "dialogue" ? "dialogue" : options.mode === "line" ? "line" : null;
+				if (!mode) {
+					throw new Error(`--mode must be dialogue or line, got "${options.mode}"`);
+				}
+				const redo = options.redo === "all" ? "all" : options.redo ? Number(options.redo) : null;
+				if (typeof redo === "number" && Number.isNaN(redo)) {
+					throw new Error(`--redo expects a line number or "all", got "${options.redo}"`);
+				}
+				// No silent no-ops: a per-line redo is meaningless in dialogue
+				// mode (there are no per-line segments) — name the fix instead.
+				if (mode === "dialogue" && redo !== null && redo !== "all") {
+					throw new Error(
+						`--redo <line-number> only applies to --mode line — in dialogue mode re-roll the episode with \`pnpm pipeline voice ${slug} --lang ${options.lang} --redo all\`, or pass --mode line for a per-line redo`,
+					);
+				}
 				const manifest = await requireManifest(io, slug, options.lang);
 				const result = await runVoice(io, manifest, {
 					chapterNumber: Number(options.chapter),
-					mode: options.mode === "dialogue" ? "dialogue" : "line",
-					redo: options.redo === "all" ? "all" : options.redo ? Number(options.redo) : null,
+					mode,
+					redo,
 				});
 				console.log(
 					`voice: ${result.generated} generated, ${result.skipped} skipped (unchanged), ${result.failed} failed — cost $${(result.costMicrosUsd / 1_000_000).toFixed(6)}`,

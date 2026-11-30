@@ -187,3 +187,22 @@ script text must not contain brackets. The plan's open question about v4's
 per-request character limit is answered: 100,000 via the API. Config defaults
 and `.env.pipeline.example` updated; the pigs staging audio above was produced
 by `multilingual_v2` and stays until the owner chooses to re-voice it.
+
+**Postscript (2026-11-30): the listen experiment and the dialogue default.**
+Four renders of the same pigs script — line vs dialogue mode across
+v2/v3/v4 — were produced for the owner's blind listen (total experiment cost
+$0.7952; durations comparable on v4: 5:29 line vs 5:36 dialogue). The
+verdict: the **single-request Text-to-Dialogue render on `eleven_v4`**
+(4,970 chars, one request, first try, $0.3976) is the best-sounding
+narration — dialogue mode is one continuous performed scene, which per-line
+generation cannot reproduce. Staging was restored to its pre-experiment
+state afterwards, sha256-verified; the byte-exact experiment backup (its
+manifest carries the 3-chunk 2,000-budget dialogue render whose
+per-character cost matches the single-request render exactly) lives at
+`~/fabaluna-ab-archive-2026-11-30/` and the listen files at
+`/tmp/fabaluna-listen-v4/`. That verdict became
+`add-dialogue-voice-default`: dialogue is now the `voice` step's default,
+the chunk budget is configuration (`ELEVENLABS_DIALOGUE_CHUNK_CHARS`), and
+the staged verification of the new default (including the first dialogue-mode
+QA pass and its true-peak lesson) is recorded in
+`docs/spikes/dialogue-default-verification.md`.
