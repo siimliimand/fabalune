@@ -95,7 +95,15 @@
 			// standing evidence the branch works. Private bucket posture: no
 			// public access; restore is a runbook procedure over the JSONL.
 			"binding": "BACKUPS_BUCKET",
-			"bucket_name": "fabaluna-backups"
+			"bucket_name": "fabaluna-backups",
+			// EU-jurisdiction pin (REQUIRED): without this field the binding
+			// resolves the DEFAULT jurisdiction — not the EU bucket the
+			// provisioning checklist created. A same-named stray WNAM bucket
+			// existed here for a day (deleted 2026-11-30, see the runbook
+			// gotcha); with the pin the export always targets the EU bucket
+			// regardless. The 2026-11-30 export failure itself was a different
+			// bug (D1's internal _cf_ tables, fixed in bcd63ff).
+			"jurisdiction": "eu"
 		}
 	],
 	// Plain vars are per-deployment identifiers for runtime code (the backup
@@ -198,7 +206,8 @@
 					// Same physical bucket as production, distinct key prefix (see
 					// the top-level BACKUPS_BUCKET note).
 					"binding": "BACKUPS_BUCKET",
-					"bucket_name": "fabaluna-backups"
+					"bucket_name": "fabaluna-backups",
+					"jurisdiction": "eu"
 				}
 			],
 			"vars": {
@@ -284,7 +293,8 @@
 					// Same physical bucket as staging, distinct key prefix (see the
 					// top-level BACKUPS_BUCKET note).
 					"binding": "BACKUPS_BUCKET",
-					"bucket_name": "fabaluna-backups"
+					"bucket_name": "fabaluna-backups",
+					"jurisdiction": "eu"
 				}
 			],
 			"vars": {

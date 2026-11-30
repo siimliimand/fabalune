@@ -475,6 +475,22 @@ The dry-run proves selection, not DELIVERY. Once: opt in your own address on sta
 #    fails at the binding if it is ever missing):
 wrangler r2 bucket info fabaluna-backups --jurisdiction=eu
 
+#    GOTCHA (learned 2026-11-30, first nightly run): the export failed in
+#    BOTH environments with a `failed` heartbeat. TWO independent issues:
+#      1) the real root cause: remote D1 refuses reads of its internal
+#         `_cf_KV` table (SQLITE_AUTH 7500) while local miniflare reads it
+#         fine — fixed in commit bcd63ff (the `_cf_` prefix is excluded in
+#         src/lib/backup/plan.ts).
+#      2) a same-named stray DEFAULT-jurisdiction (WNAM) bucket existed
+#         alongside the EU one, and the binding carried no "jurisdiction"
+#         field — so it resolved the WRONG bucket. Fix: every BACKUPS_BUCKET
+#         binding in wrangler.jsonc pins "jurisdiction": "eu" (REQUIRED for
+#         non-default-jurisdiction buckets), and the stray was deleted:
+#         wrangler r2 bucket delete fabaluna-backups
+#         (run WITHOUT --jurisdiction — verify first with `bucket info`
+#         WITHOUT the flag: location WNAM + object_count 0 = the stray;
+#         the EEUR bucket is the one to KEEP).
+
 # 2. Real Turnstile for production — DONE 2026-11-29 (widget "fabaluna.com (Spin)",
 #    managed; secrets TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY live on the
 #    production Worker; secret validated against siteverify, gate proven live:
