@@ -36,6 +36,14 @@ describe("backup plan", () => {
 				applicationTables([{ name: "d1_migrations" }, { name: "__drizzle_migrations" }]),
 			).toEqual([]);
 		});
+
+		it("excludes D1's internal _cf_ tables (remote D1 refuses to serve them)", () => {
+			// The first staging run (2026-11-30) failed reading `_cf_KV` —
+			// remote D1 answers SQLITE_AUTH (7500) while local miniflare reads
+			// it fine, so tests alone did not catch it. It sorts first, so one
+			// unfiltered row kills the whole export.
+			expect(applicationTables([{ name: "_cf_KV" }, { name: "user" }])).toEqual(["user"]);
+		});
 	});
 
 	describe("backupKey", () => {

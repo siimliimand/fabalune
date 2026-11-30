@@ -33,6 +33,10 @@ export const BACKUP_FORMAT = "fabaluna-d1-export/1";
 /**
  * Tables excluded from the export — bookkeeping, not application data:
  *   - `sqlite_%`: SQLite internals (e.g. `sqlite_sequence`).
+ *   - `_cf_%`: D1's internal tables (e.g. `_cf_KV`). Remote D1 refuses to
+ *     serve reads of these with `SQLITE_AUTH` (code 7500) while the local
+ *     miniflare runtime reads them fine — the first staging run (2026-11-30)
+ *     failed exactly there, so the prefix is excluded outright.
  *   - `d1_migrations`: wrangler's migration ledger (a restore applies
  *     migrations FIRST, then replays data — the ledger must not be restored
  *     as if it were data, or wrangler would skip migrations it thinks ran).
@@ -54,7 +58,10 @@ const INTERNAL_TABLE_NAMES = new Set(["d1_migrations", "__drizzle_migrations"]);
 export function applicationTables(rows: Array<{ name: string }>): string[] {
 	return rows
 		.map((row) => row.name)
-		.filter((name) => !name.startsWith("sqlite_") && !INTERNAL_TABLE_NAMES.has(name))
+		.filter(
+			(name) =>
+				!name.startsWith("sqlite_") && !name.startsWith("_cf_") && !INTERNAL_TABLE_NAMES.has(name),
+		)
 		.sort();
 }
 
