@@ -84,3 +84,40 @@ pre-existing line-mode behavior and out of this change's scope).
   `pipeline/verify-dialogue-default/` and
   `/tmp/opencode/dialogue-verify-state/` — the archived pigs state stayed
   untouched throughout.
+
+## German dialogue-mode sample (tasks 6.1–6.4, 2026-11-30, owner-approved)
+
+The `launch-german` production risk retired: the first German dialogue-mode
+render passed every gate on the FIRST try.
+
+| step                  | result                                                                                   |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| `localize --apply`    | de draft written to D1 (story_i18n + chapter_i18n, `draft`, noindex — nothing publishes) |
+| de cast               | `story_cast` rows Narrator/Pig/Wolf → George/Laura/Roger (same provider voice ids)       |
+| `script --lang de`    | 49 lines, cast-valid, calm tones (`gentle`/`warm`/`sleepy`), applied as text_version 2   |
+| `voice` (new default) | ONE continuous dialogue request, $0.431680 (5,396 chars)                                 |
+| `master`              | 352.56 s (5:53), 4132 KiB, 0 line timings (dialogue plan)                                |
+| `qa`                  | **PASSED first try** — WER 0.8% (German Scribe), 0 missing, −16.8 LUFS, −1.54 dBTP ✓     |
+
+The owner listened to both renders (EN verification + DE sample) and
+approved. Cleanup done: the throwaway prefix is deleted (2 keys), the de
+sample state stays at `pipeline/the-three-little-pigs/de/` (manifest, script
+v2, segment, master), the en pigs state untouched (56 objects).
+
+### Design observations (recorded for launch-german)
+
+1. **`setVoice` upserts by (provider, provider_voice_id)** — `cast set-voice
+   --lang de` does NOT create per-language voice rows; it OVERWRITES the
+   existing row's `lang`. The schema's real key is one `voices` row per
+   provider voice; per-language assignment lives in `story_cast` (keyed
+   story+lang). Task 6.3's wording ("rows with `--lang de`") does not match
+   the code's key. (The three pigs rows were briefly flipped to `de` and
+   restored to `en` the same hour; settings identical.)
+2. **`applyLocalization` does not create the target-language manifest** —
+   `script`/`cast set` for the translation need a (story, lang) manifest
+   (`requireManifest`), but localize only writes D1 rows + the `localize:de`
+   item into the EN manifest. The de manifest was created as a one-off:
+   clone of the en manifest with `lang: "de"`, verbatim `rowIds` (the SAME
+   predetermined ids applyLocalization used), only the `localize` step/item
+   carried over, fresh cost ledger. A follow-up change should make localize
+   create it.

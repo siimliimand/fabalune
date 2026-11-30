@@ -273,6 +273,11 @@ pnpm pipeline voice $SLUG --lang en --chapter 1
 #    regenerates ONE line (≈$0.01) · budget: ELEVENLABS_DIALOGUE_CHUNK_CHARS
 #    (empty = model-derived — see .env.pipeline.example; a budget change
 #    re-renders instead of silently skipping)
+#    German-sample outcome (2026-11-30): the first dialogue-mode German
+#    render (the pigs, de draft) passed QA FIRST TRY — WER 0.8% (Scribe v3
+#    handles German), −16.8 LUFS, −1.54 dBTP, one $0.43 request. The
+#    `launch-german` audio risk is retired; evidence:
+#    docs/spikes/dialogue-default-verification.md
 
 # 6. Master: pauses + gain → two-pass loudnorm (−16 LUFS) → fade → MP3 96k mono
 pnpm pipeline master $SLUG --lang en --chapter 1

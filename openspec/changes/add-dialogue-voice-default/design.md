@@ -56,3 +56,8 @@ Laptop-side only — the pipeline never ships in the Worker bundle, so there is 
 
 - Whether to re-voice the staged pigs title with the new default is the owner's listen decision — the rendered v4 dialogue master from the experiment already sits at `/tmp/fabaluna-listen-v4/` for that purpose. Not a task of this change.
 - Whether books (multi-chapter, per-chapter episodes) should ever prefer line mode for character-heavy chapters is deferred until the first book goes through production; the per-episode default applies to chapters the same as tales.
+
+## Amendments (2026-11-30, from the staged verification + German sample)
+
+1. **Voice rows are per PROVIDER VOICE, not per language.** `setVoice` upserts by (provider, provider_voice_id) — decision 7's "`cast set-voice` rows with `--lang de`" is impossible through the CLI and would silently overwrite the existing row's `lang`. The schema's actual model: one `voices` row per provider voice (`voices.lang` informational), per-language assignment in `story_cast` (story+lang). The German cast therefore reuses the English voice rows via `story_cast` de entries. A `launch-german` change should decide whether true per-language voice rows (e.g. a German-native narrator voice) need a CLI/schema extension.
+2. **`applyLocalization` does not create the target-language manifest**, although `script`/`cast set` for a translation require one (`requireManifest(slug, lang)`). The de manifest was created as a one-off clone (verbatim `rowIds`, `localize` step/item carried over). A follow-up change should have localize create it.
