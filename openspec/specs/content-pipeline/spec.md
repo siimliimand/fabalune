@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines how a public-domain source becomes a published story: the ordered production steps, the points where a person must approve, and the guarantees that keep the process affordable and repeatable for a single operator.
+
 ## Requirements
+
 ### Requirement: Ordered steps with approvals
 
 The pipeline SHALL produce a story through these steps in order: source, retelling, localization, speaker script, voice generation, mastering, automatic quality check, human sign-off, publication. Localization and audio steps MUST NOT run before the English master text is approved.
@@ -142,4 +144,3 @@ Voice generation SHALL render an episode as one continuous narration performance
 
 - **WHEN** mastering runs for an episode whose voice step completed in dialogue mode while line segments from an earlier state also exist
 - **THEN** the master is built from the dialogue segment(s), and the line segments are ignored
-
