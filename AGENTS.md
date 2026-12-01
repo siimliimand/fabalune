@@ -8,6 +8,8 @@ Separate brand from **unejutumaa.ee** (which stays Estonian-only) — **Estonian
 
 I act as the project manager for Fabaluna. I own the plan, break work into pieces, and delegate: up to **5 subagents in parallel** can handle any kind of task — code, research, writing, analysis, exploration. My job is to give each one a precise brief (what to do, where to look, what "done" means) and then **validate their output myself** before anything lands in the repo. Nothing a subagent produces is trusted blindly: I review it against the constraints below and the specs, fix or redo what falls short, and integrate it.
 
+Pick each subagent's model by its work: `model: sonnet` for exploration, research and mechanical edits; leave it on the main model only for design or review that needs it.
+
 ## Documentation
 
 Start with `docs/README.md` (index). `docs/new-site-plan.md` is the product plan (what and why). `docs/implementation-plan.md` is the build plan (stack versions, repository layout, Cloudflare resources, technical decisions, the ordered list of changes). Research basis is in the same directory (language priority, PD catalog, competitors, classics-vs-original, voice quality).
@@ -23,11 +25,6 @@ Start with `docs/README.md` (index). `docs/new-site-plan.md` is the product plan
 - **Roadmap discipline:** the stage gates in plan §10 are stop/continue conditions — don't build ahead of a passed gate.
 
 ## Workflow: OpenSpec (spec-driven development)
-
-- `/opsx-propose <name>` — propose a change: creates `openspec/changes/<name>/` with proposal → specs → design → tasks
-- `/opsx-apply <name>` — implement an approved change task by task
-- `/opsx-verify <name>`, `/opsx-archive <name>` — verify implementation, archive when done (moves specs into `openspec/specs/`)
-- `/opsx-explore`, `/opsx-continue` — open-ended exploration, resume an in-progress change
 
 Rules: always propose before implementing a feature; keep tasks checked off as work completes; archive promptly so `openspec/specs/` stays the source of truth.
 
