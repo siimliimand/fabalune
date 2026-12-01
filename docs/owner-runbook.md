@@ -563,9 +563,10 @@ curl -X POST "https://fabaluna.com/api/admin/revalidate" -H "Authorization: Bear
 # 8. LEGAL PAGES (add-legal-pages; REQUIRED before the Paddle LIVE
 #    application — Paddle's compliance review reads them):
 #    a) Fill the imprint placeholders — DONE 2026-12-01 (SeoWeb OÜ,
-#       registry code 12629973 in the Estonian Commercial Register, VAT
-#       EE102203190, Saadjärve tee 5 address; the intro note identifies
-#       the company and no longer mentions placeholders). Re-verify after
+#       board member Siim Liimand, registry code 12629973 in the
+#       Estonian Commercial Register, VAT EE102203190, Saadjärve tee 5
+#       address, hello@fabaluna.com, +372 5647 1230; the intro note
+#       identifies the company and no longer mentions placeholders). Re-verify after
 #       any deploy:
 #         curl -s https://fabaluna.com/en/imprint | grep -c "\["   # expect 0
 #    b) Review the four pages of copy (terms/privacy/refund/imprint) —

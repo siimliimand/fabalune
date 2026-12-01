@@ -322,6 +322,8 @@ test("the four legal pages render from the message copy (add-legal-pages)", asyn
 	// field visibly bracketed).
 	await expect(page.getByText("SeoWeb OÜ").first()).toBeVisible();
 	await expect(page.getByText(/12629973/)).toBeVisible();
+	await expect(page.getByText("Siim Liimand")).toBeVisible();
+	await expect(page.getByText("+372 5647 1230")).toBeVisible();
 	await expect(page.getByText("hello@fabaluna.com").first()).toBeVisible();
 });
 

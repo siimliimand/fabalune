@@ -380,6 +380,7 @@
 			"heading": "Operator",
 			"fields": [
 				{ "label": "Legal name", "value": "SeoWeb OÜ" },
+				{ "label": "Board member", "value": "Siim Liimand" },
 				{ "label": "Registry code", "value": "12629973 (Estonian Commercial Register)" },
 				{ "label": "VAT number", "value": "EE102203190" },
 				{
@@ -387,7 +388,8 @@
 					"value": "Saadjärve tee 5, Saadjärve küla, Tartu vald, Tartu maakond 60524, Estonia"
 				},
 				{ "label": "Country of establishment", "value": "Estonia" },
-				{ "label": "Contact", "value": "hello@fabaluna.com" }
+				{ "label": "Contact", "value": "hello@fabaluna.com" },
+				{ "label": "Phone", "value": "+372 5647 1230" }
 			]
 		},
 		"sections": [
