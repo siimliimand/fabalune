@@ -88,7 +88,7 @@ function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 /**
- * Mint the one-step unsubscribe link path segment for a user: the token to
+ * Mint the unsubscribe link token for a user: the value to append to
  * append to `/{lang}/unsubscribe?token=…`. An empty key throws — callers
  * pre-flight their configuration and a silently unsigned token would be a
  * forgeable link.

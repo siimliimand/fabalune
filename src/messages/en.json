@@ -207,6 +207,9 @@
 		"episodeDescription": "{summary}\n\nRead the story and listen at {url}. Retold and narrated with AI voices, reviewed by a human editor."
 	},
 	"unsubscribe": {
+		"confirmTitle": "Confirm unsubscribe",
+		"confirmBody": "Stop the weekly story email? You can turn it back on anytime on your account page.",
+		"confirmButton": "Yes, unsubscribe",
 		"confirmedTitle": "You are unsubscribed",
 		"confirmedBody": "You will no longer receive the weekly story email. Changed your mind? The same toggle is on your account page.",
 		"invalidTitle": "This link is not valid",

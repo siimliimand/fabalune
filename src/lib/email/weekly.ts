@@ -10,9 +10,9 @@
  *
  * Privacy exact (plan §9): plain links only — no tracking pixels, no
  * click-tracking, no remote images. Every footer carries the AI-narration
- * disclosure (EU AI Act Art. 50) and the one-step unsubscribe link; the
- * RFC 8058 headers let mailbox one-click buttons do the same without
- * opening the email.
+ * disclosure (EU AI Act Art. 50) and the unsubscribe link — one click for
+ * mailbox clients (the RFC 8058 headers) and a confirmation page in the
+ * browser.
  */
 
 import { siteUrl } from "../seo/site-url";
