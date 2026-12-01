@@ -25,7 +25,7 @@ The canonical project documents live in this `docs/` directory. Copies of the or
 
 Requirements are not kept in this directory. They live in OpenSpec:
 
-- `../openspec/specs/` — the product contract: 15 capabilities written before the code (list and mapping to changes in `implementation-plan.md` §9.2).
+- `../openspec/specs/` — the product contract: 16 capabilities written before the code (list and mapping to changes in `implementation-plan.md` §9.2).
 - `../openspec/changes/` — proposed and active changes. Active: `launch-free-mvp` (the Stage 1 gate change — 12/17 tasks; the rest is the owner-gated content gate, launch deploy, sweep and close-out) and `add-subscription-checkout` (Stage 2 early draft, implementation blocked on G1 + Paddle live approval). Eleven changes are archived under `../openspec/changes/archive/`.
 
 ## Decisions A–G — confirmed 2026-11-26/27
