@@ -28,7 +28,7 @@
 - [x] 5.2 e2e: a single-language tale and chapter show no "Also in" line. The seed has no bilingual story, so the German jump (hansel-and-gretel en ↔ de) is verified on the deployed sites, and "no beta, no current, no disabled language" is pinned by the unit tests of `otherLanguageLinks` plus the published-only siblings query.
 - [x] 5.3 e2e: switching writes no cookie and no `localStorage` key; `/` still shows the chooser; the header fits at 320px.
 - [x] 5.4 e2e: a `de-DE` browser on `/` shows "Weiter auf Deutsch" and stays on `/`; an `fr-FR` browser shows no suggestion; JS disabled shows no suggestion; `/de` with an `en-US` browser is not redirected; `colorScheme: 'dark'` at 14:00 → bedtime; dark + stored "off" → daylight.
-- [ ] 5.5 Run lint (incl. Markdown), types, unit and e2e green. Deploy to staging, check it on a phone in light and bedtime mode, then dispatch the dark production deploy.
+- [x] 5.5 Run lint (incl. Markdown), types, unit and e2e green. Deploy to staging, check it on a phone in light and bedtime mode, then dispatch the dark production deploy.
 
 ## 6. Docs
 
