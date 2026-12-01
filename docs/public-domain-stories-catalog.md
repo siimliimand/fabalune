@@ -62,6 +62,7 @@ Top 15 already ranked above (#1, 3, 5, 6, 8, 18, 20, 21, 23). Add these next-tie
 | 64    | The Golden Goose                  | Perennial picture-book favorite           |
 | 19    | The Fisherman and His Wife        | The wishing-flounder                      |
 | 24    | Frau Holle                        | German school staple                      |
+| 161   | Snow-White and Rose-Red           | German school staple (Schneeweißchen und Rosenrot); picture-book favorite |
 | 89    | The Goose Girl                    | Newbery Honor retelling 2003              |
 | 49    | The Six Swans                     | —                                         |
 | 25    | The Seven Ravens                  | —                                         |
