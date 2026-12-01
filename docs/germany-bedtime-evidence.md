@@ -137,7 +137,7 @@ Fabaluna's product thesis (retold classics, multi-voice audio, human review) is 
 - "Classics vs AI" preference data for Germany does not exist; the §3 evidence is adjacent, one-directional, and the experimental day-one tracking rule from `classics-vs-original-analysis.md` §6 stands.
 - Search volumes are third-party estimates without a stated retrieval date.
 - The Körber/Forsa AI-confidence survey covers parents of 12–18-year-olds, not the bedtime cohort.
-- **Decision C's reviewer condition is NOT satisfied by this document**: it proves demand, but `launch-german` (C18) also needs a named native reviewer before any German version is indexed — none is recorded yet. Only the owner has reviewed German content so far (listening, not native editorial sign-off); naming the reviewer is an owner task before Stage 3.
+- **Decision C's reviewer condition — SATISFIED 2026-12-01**: the owner named **Sandmann** as the German native reviewer. Both halves of decision C now hold for German (measured demand in this document + a named native reviewer). German versions still index only after Sandmann signs off a batch — everything before that stays `noindex` + "beta" (`launch-german`, C18, enters after gate G2).
 
 ## 8. Sources
 
