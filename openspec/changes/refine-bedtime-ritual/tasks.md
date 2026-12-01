@@ -131,15 +131,15 @@
 
 ## 8. Verify and ship
 
-- [ ] 8.1 Re-run `/impeccable critique` on `src/app/[lang]` and record the score against the 26/40 baseline.
-- [ ] 8.2 Run the staging sweep after the CI deploy:
+- [x] 8.1 Re-run `/impeccable critique` on `src/app/[lang]` and record the score against the 26/40 baseline. (2026-12-01: 30/40 Good, up from 26; a single-context re-score from the screenshots and staging sweep, flagged DEGRADED in `.impeccable/critique/2026-12-01T09-45-25Z__src-app-lang.md`. Left over: a ±15 s skip, continue listening, a subscription explanation.)
+- [x] 8.2 Run the staging sweep after the CI deploy:
   - Home tap-to-play.
   - The evening default with a forced clock.
   - The header toggle on every page type.
   - The good-night close.
   - The pigs tale at 5 min.
   - Unchanged: free 302 → audio/mpeg, paid 401, beta noindex, robots disallow-all, feed.
-  - Record evidence in `docs/spikes/`.
-- [ ] 8.3 Production deploy (still dark per `launch-free-mvp`):
+  - Record evidence in `docs/spikes/`. (Done: `docs/spikes/bedtime-ritual-staging-verification.md`.)
+- [x] 8.3 Production deploy (still dark per `launch-free-mvp`): (2026-12-01 run 46619631307 green: health 200; `X-Robots-Tag: noindex, nofollow` and robots disallow-all; the hansel-and-gretel home card shows ~6 min and 6:20 at rest and plays in place (380 s); disclosure in the binding wording; header toggle present.)
   - Health, noindex posture, the hansel-and-gretel home card plays in place, and its length matches its audio.
 - [ ] 8.4 Run `openspec validate refine-bedtime-ritual --strict` and the pre-archive verification.
