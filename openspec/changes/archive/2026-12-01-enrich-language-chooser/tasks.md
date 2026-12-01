@@ -20,7 +20,7 @@
 
 - [x] 4.1 e2e: `/` lists the enabled languages, each with its own-language lead and `lang` attribute; the points include the AI-voices disclosure; the footer's legal links resolve (200); and JSON-LD parses with WebSite + Organization.
 - [x] 4.2 e2e: `/` makes no analytics request and does not redirect under `Accept-Language: de`; the first language row is in view at 375×667; the bedtime mode styles the new surfaces.
-- [ ] 4.3 Run `pnpm lint`, the type check, unit tests and e2e green. Deploy to staging and check `staging.fabaluna.com/` in light and bedtime mode on a phone.
+- [x] 4.3 Run `pnpm lint`, the type check, unit tests and e2e green. Deploy to staging and check `staging.fabaluna.com/` in light and bedtime mode on a phone.
 
 ## 5. Docs
 
