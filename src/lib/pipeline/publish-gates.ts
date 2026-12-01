@@ -41,6 +41,11 @@ export type PublishFacts = {
 	audio: ReadonlyArray<{
 		chapterNumber: number;
 		qaPassed: boolean;
+		/**
+		 * The QA verdict was on different bytes than the current master (a
+		 * re-master after QA, or a QA from before the content-digest binding).
+		 */
+		qaStale?: boolean;
 		approvedBy: string | null;
 	}> | null;
 };
@@ -140,7 +145,12 @@ export function evaluatePublishGates(facts: PublishFacts): GateRefusal[] {
 	//    "Human sign-off"). QA failures also keep the episode out.
 	if (facts.audio !== null) {
 		for (const asset of facts.audio) {
-			if (!asset.qaPassed) {
+			if (asset.qaStale) {
+				refusals.push({
+					gate: "audio-qa",
+					detail: `chapter ${asset.chapterNumber}'s quality check does not match its current master (re-mastered after qa, or qa predates the digest binding) — re-run \`pnpm pipeline qa\``,
+				});
+			} else if (!asset.qaPassed) {
 				refusals.push({
 					gate: "audio-qa",
 					detail: `chapter ${asset.chapterNumber} has not passed the automatic quality check — it cannot publish with audio`,

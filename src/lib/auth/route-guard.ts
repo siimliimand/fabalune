@@ -22,6 +22,7 @@
  * in-workerd resolver ignores tsconfig paths).
  */
 
+import { jsonError } from "../http/json-error";
 import { TURNSTILE_PROTECTED_PATHS, turnstileDecision, verifyTurnstile } from "./turnstile";
 
 /** The Workers rate-limiting binding's shape (simple mode). */
@@ -48,17 +49,6 @@ export type AuthGuardDeps = {
 /** The visitor IP for both the limiter key and siteverify's remoteip. */
 function clientIp(request: Request): string {
 	return request.headers.get("CF-Connecting-IP") ?? "unknown";
-}
-
-function jsonError(
-	message: string,
-	status: number,
-	headers: Record<string, string> = {},
-): Response {
-	return new Response(JSON.stringify({ error: message }), {
-		status,
-		headers: { "content-type": "application/json", ...headers },
-	});
 }
 
 /**
@@ -103,6 +93,7 @@ export async function handleAuthPost(request: Request, deps: AuthGuardDeps): Pro
 				token: token as string,
 				ip: clientIp(request),
 				fetchImpl: deps.fetchImpl,
+				expectedHostname: url.hostname,
 			});
 			if (!ok) {
 				return jsonError("challenge failed", 400);

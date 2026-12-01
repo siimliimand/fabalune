@@ -1,6 +1,8 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { devSurfaceEnabled } from "@/lib/auth/dev-surface";
 import { getAuth } from "@/lib/auth/server";
 import { SignOutButton } from "./sign-out-button";
 
@@ -20,7 +22,12 @@ export const dynamic = "force-dynamic";
 export default async function DevPage() {
 	// Same per-request auth construction as the API route (design decision 9):
 	// sync request context is valid during dynamic rendering.
-	const auth = getAuth(getCloudflareContext().env);
+	const { env } = getCloudflareContext();
+	// Not reachable in production (harden-review-findings 2.6).
+	if (!devSurfaceEnabled(env)) {
+		notFound();
+	}
+	const auth = getAuth(env);
 	const session = await auth.api.getSession({ headers: await headers() });
 
 	if (!session) {

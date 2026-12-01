@@ -93,6 +93,14 @@ export function getAuth(env: CloudflareEnv) {
 		plugins: [
 			magicLink({
 				sendMagicLink: createMagicLinkSender(env),
+				// Store only a SHA-256 digest of the token in verification.identifier
+				// (better-auth 1.7.28 magic-link `storeToken: "hashed"`, hashed with
+				// defaultKeyHasher on both create and verify), so a database read —
+				// a backup, a support query — never yields a usable sign-in link.
+				// Development keeps "plain": the e2e suites (e2e/signin, accounts,
+				// stream) read the token out of the local verification table to
+				// complete sign-in without a mailbox.
+				storeToken: env.NEXTJS_ENV === "development" ? "plain" : "hashed",
 				// Dev-only headroom for the e2e budget: the plugin rate-limits its
 				// paths per client IP + path (better-auth's rate limiter keys with
 				// `createRateLimitKey(ip, path)` — not per email), so every

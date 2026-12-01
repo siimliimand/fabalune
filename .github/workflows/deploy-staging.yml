@@ -49,17 +49,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # Latest major versions as of 2026-11 (verified against the actions'
-      # release pages): actions/checkout v7, actions/setup-node v7,
-      # pnpm/action-setup v6.
-      - uses: actions/checkout@v7
+      # Pinned by commit SHA (harden-review-findings 5.1); the trailing comment
+      # names the release. Bump SHA and comment together (Dependabot can do it):
+      # actions/checkout v7, pnpm/action-setup v6, actions/setup-node v7.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Installs the pnpm version declared in package.json "packageManager"
       # (pnpm@9.15.9); no version input, the manifest decides.
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       # `cache: pnpm` needs pnpm on PATH first — keep this step order.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: pnpm
@@ -85,6 +85,13 @@ jobs:
       - name: Check
         run: pnpm check
 
+      # Migration drift gate, same as ci.yml (harden-review-findings 5.1): the
+      # deploy job applies drizzle/ to staging, so it must match src/db/schema.
+      - name: Verify migrations are in sync with the schema
+        run: |
+          pnpm exec drizzle-kit generate
+          git diff --exit-code -- drizzle/
+
   deploy:
     name: Migrate and deploy to staging
     needs: checks
@@ -95,17 +102,17 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      # Latest major versions as of 2026-11 (verified against the actions'
-      # release pages): actions/checkout v7, actions/setup-node v7,
-      # pnpm/action-setup v6.
-      - uses: actions/checkout@v7
+      # Pinned by commit SHA (harden-review-findings 5.1); the trailing comment
+      # names the release. Bump SHA and comment together (Dependabot can do it):
+      # actions/checkout v7, pnpm/action-setup v6, actions/setup-node v7.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Installs the pnpm version declared in package.json "packageManager"
       # (pnpm@9.15.9); no version input, the manifest decides.
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       # `cache: pnpm` needs pnpm on PATH first — keep this step order.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: pnpm

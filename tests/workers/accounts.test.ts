@@ -8,6 +8,7 @@ import * as schema from "../../src/db/schema";
 import { deleteAccountData, handleDeleteAccount } from "../../src/lib/accounts/delete-account";
 import { handleFavoritesList, handleFavoriteToggle } from "../../src/lib/accounts/favorites";
 import { handleProgressLoad, handleProgressSave } from "../../src/lib/accounts/progress";
+import { purgeExpiredVerifications } from "../../src/lib/auth/purge-verification";
 
 // The parsed contents of ./drizzle, injected by vitest.config.ts as a
 // test-only JSON binding (the content-queries recipe). Every test file gets
@@ -329,8 +330,9 @@ describe("account deletion (POST /api/account/delete)", () => {
 		expect((await handleDeleteAccount(anonymous())).status).toBe(401);
 	});
 
-	it("refuses with 409 cancel-first while a subscription is active/trialing/past_due", async () => {
-		for (const status of ["active", "trialing", "past_due"]) {
+	it("refuses with 409 cancel-first while a subscription is active/trialing/past_due/paused", async () => {
+		// `paused` resumes into charges at the provider (harden-review-findings 2.4).
+		for (const status of ["active", "trialing", "past_due", "paused"]) {
 			await cleanup();
 			const id = `accounts-del-${status}`;
 			const email = `${id}@example.com`;
@@ -345,8 +347,8 @@ describe("account deletion (POST /api/account/delete)", () => {
 		}
 	});
 
-	it("deletes only when the subscription is not money-holding (canceled/paused/none)", async () => {
-		for (const subscription of ["canceled", "paused", undefined]) {
+	it("deletes only when the subscription is not money-holding (canceled/none)", async () => {
+		for (const subscription of ["canceled", undefined]) {
 			await cleanup();
 			const id = `accounts-del-ok-${subscription ?? "none"}`;
 			const email = `${id}@example.com`;
@@ -355,8 +357,38 @@ describe("account deletion (POST /api/account/delete)", () => {
 			expect(response.status).toBe(204);
 			const users = await db.select().from(schema.user).where(eq(schema.user.id, id));
 			expect(users).toHaveLength(0);
+			if (subscription) {
+				// The ended subscription row stays for bookkeeping, unlinked.
+				const subs = await db
+					.select()
+					.from(schema.subscriptions)
+					.where(eq(schema.subscriptions.id, `${id}-sub`));
+				expect(subs).toHaveLength(1);
+				expect(subs[0].userId).toBeNull();
+			}
 			await cleanup();
 		}
+	});
+
+	it("wipes verification rows whose stored address differs from the user's only in case", async () => {
+		await cleanup();
+		const id = "accounts-del-case";
+		const email = `${id}@example.com`;
+		await seedUserFootprint(id, email);
+		// The magic-link plugin stores the address AS TYPED.
+		await db.insert(schema.verification).values({
+			id: `${id}-verification-upper`,
+			identifier: "accounts-test-verification-upper",
+			value: JSON.stringify({ type: "magic-link", email: email.toUpperCase() }),
+			expiresAt: new Date(Date.now() + 300_000),
+		});
+		await deleteAccountData(db, id);
+		const left = await db
+			.select()
+			.from(schema.verification)
+			.where(like(schema.verification.id, `${id}-%`));
+		expect(left).toHaveLength(0);
+		await cleanup();
 	});
 
 	it("wipes every per-user store in the one transaction, nulling listen_events.user_id", async () => {
@@ -454,5 +486,38 @@ describe("account deletion (POST /api/account/delete)", () => {
 		await seedUserFootprint(USER.id, USER.email);
 		await deleteAccountData(db, USER.id);
 		expect((await db.select().from(schema.user).where(eq(schema.user.id, USER.id))).length).toBe(0);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// harden-review-findings 2.5 — nightly purge of expired verification rows
+// ---------------------------------------------------------------------------
+
+describe("purgeExpiredVerifications", () => {
+	it("deletes expired rows and keeps live ones", async () => {
+		await cleanup();
+		const now = Date.now();
+		await db.insert(schema.verification).values([
+			{
+				id: "accounts-purge-expired",
+				identifier: "accounts-purge",
+				value: "{}",
+				expiresAt: new Date(now - 1_000),
+			},
+			{
+				id: "accounts-purge-live",
+				identifier: "accounts-purge",
+				value: "{}",
+				expiresAt: new Date(now + 300_000),
+			},
+		]);
+		const removed = await purgeExpiredVerifications(env.DB, now);
+		expect(removed).toBeGreaterThanOrEqual(1);
+		const left = await db
+			.select({ id: schema.verification.id })
+			.from(schema.verification)
+			.where(eq(schema.verification.identifier, "accounts-purge"));
+		expect(left.map((row) => row.id)).toEqual(["accounts-purge-live"]);
+		await cleanup();
 	});
 });

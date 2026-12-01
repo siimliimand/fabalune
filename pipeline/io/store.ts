@@ -6,7 +6,7 @@
 // identical on both.
 
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import type { R2Client } from "./r2-s3";
 
 export interface StateStore {
@@ -53,10 +53,15 @@ export function dirStateStore(root: string): StateStore {
 			const entries = await readdir(rootDir, { recursive: true, withFileTypes: true }).catch(
 				() => [],
 			);
-			return entries
-				.filter((entry) => entry.isFile())
-				.map((entry) => `${prefix}${entry.parentPath ? `${entry.parentPath}/` : ""}${entry.name}`)
-				.sort();
+			return (
+				entries
+					.filter((entry) => entry.isFile())
+					// Dirent.parentPath is the FULL directory path (root included),
+					// so the key is the path relative to the store root — joining it
+					// onto the prefix doubled the key and every lookup missed.
+					.map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join("/"))
+					.sort()
+			);
 		},
 	};
 }

@@ -186,6 +186,7 @@ export function loadPipelineConfig(
 				: String(error);
 		throw new Error(`Invalid .env.pipeline: ${detail}`);
 	}
+	assertEnvironmentsDistinct(parsed);
 	const resolved: ResolvedEnv =
 		env === "staging"
 			? {
@@ -205,6 +206,25 @@ export function loadPipelineConfig(
 					revalidateToken: parsed.REVALIDATE_TOKEN_PRODUCTION,
 				};
 	return { ...parsed, resolved };
+}
+
+/**
+ * Staging and production must never resolve to the same database or bucket:
+ * a copy-paste slip in `.env.pipeline` would make every "staging" run write
+ * production (the wrangler name-resolution gotcha in AGENTS.md, in .env form).
+ */
+export function assertEnvironmentsDistinct(config: PipelineFileConfig): void {
+	const pairs: Array<[string, string, string]> = [
+		["D1_DATABASE_ID", config.D1_DATABASE_ID_STAGING, config.D1_DATABASE_ID_PRODUCTION],
+		["R2_PUBLIC_BUCKET", config.R2_PUBLIC_BUCKET_STAGING, config.R2_PUBLIC_BUCKET_PRODUCTION],
+		["R2_PRIVATE_BUCKET", config.R2_PRIVATE_BUCKET_STAGING, config.R2_PRIVATE_BUCKET_PRODUCTION],
+	];
+	const same = pairs.filter(([, staging, production]) => staging.trim() === production.trim());
+	if (same.length > 0) {
+		throw new Error(
+			`.env.pipeline: ${same.map(([name]) => `${name}_STAGING equals ${name}_PRODUCTION`).join("; ")} — staging and production must be different resources`,
+		);
+	}
 }
 
 /**

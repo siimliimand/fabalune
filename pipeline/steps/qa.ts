@@ -31,12 +31,15 @@ import type { PipelineIo } from "../context";
 import { getElevenlabs } from "../context";
 import { getItem, type Manifest, setStepState, upsertItem, writeManifest } from "../io/manifest";
 import type { SpeechProvider } from "../providers/elevenlabs";
+import { sha256Hex } from "./master";
 
 const masterItemSchema = z.object({
 	lufs: z.number(),
 	truePeakDbtp: z.number(),
 	durationS: z.number(),
 	masterKey: z.string(),
+	/** The master content digest (absent on masters from before the binding). */
+	masterDigest: z.string().nullish(),
 });
 
 export type QaOptions = {
@@ -165,6 +168,20 @@ export async function runQa(
 	let costMicrosUsd: number | null = null;
 	try {
 		const audio = await io.privateStore.get(masterParsed.data.masterKey);
+		// QA binds to the bytes it actually heard: the stored object's digest
+		// must equal the master step's record (a re-master under the same key
+		// changes it), and the verdict records it for publish to compare.
+		const heardDigest = sha256Hex(audio);
+		if (!masterParsed.data.masterDigest) {
+			throw new Error(
+				`chapter ${options.chapterNumber}'s master predates the content-digest binding — re-run \`pnpm pipeline master\` (it backfills the digest without re-encoding), then qa`,
+			);
+		}
+		if (masterParsed.data.masterDigest !== heardDigest) {
+			throw new Error(
+				`the stored master for chapter ${options.chapterNumber} does not match the master step's record (digest mismatch) — re-run \`pnpm pipeline master\`, then qa`,
+			);
+		}
 		const local = join(workDir, "master.mp3");
 		await writeFile(local, audio);
 		const scribe = await provider.transcribe({ file: audio, languageCode: manifest.lang });
@@ -221,11 +238,12 @@ export async function runQa(
 		const passed = failures.length === 0;
 		let updated = upsertItem(manifest, `qa:ch${options.chapterNumber}`, {
 			status: passed ? "done" : "failed",
-			inputHash: masterParsed.data.masterKey,
+			inputHash: heardDigest,
 			costMicrosUsd,
 			output: {
 				passed,
 				failures,
+				masterDigest: heardDigest,
 				werRate: wer.rate,
 				missingSentenceCount: missing.length,
 				alignmentEdits: edits,

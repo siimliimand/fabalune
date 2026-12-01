@@ -21,4 +21,15 @@ describe("placement (audio-delivery private storage)", () => {
 		// free_chapters defaults to 1; a tale is chapter 1.
 		expect(placement(1, 1)).toBe("public+private");
 	});
+
+	it("a tale is always public+private, even with free_chapters 0 (access-model)", () => {
+		expect(placement(0, 1, "tale")).toBe("public+private");
+		expect(placement(0, 2, "tale")).toBe("public+private");
+	});
+
+	it("a book chapter follows free_chapters", () => {
+		expect(placement(0, 1, "book")).toBe("private-only");
+		expect(placement(1, 1, "book")).toBe("public+private");
+		expect(placement(1, 2, "book")).toBe("private-only");
+	});
 });

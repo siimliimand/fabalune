@@ -29,6 +29,7 @@
 
 import { and, asc, eq } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { type Db, getDbAsync } from "@/db/client";
 import {
 	type CatalogEntry,
@@ -40,7 +41,10 @@ import {
 	type ListedCollection,
 	listCatalog,
 	listCatalogWithCollections,
+	listCollectionMemberIds,
 	listCollections,
+	listCollectionVersionLangs,
+	listStoryChapterLangs,
 	listStoryVersionLangs,
 	type StoryVersionLang,
 } from "@/db/queries/content";
@@ -91,6 +95,12 @@ export type StoryPage = {
 	 */
 	siblings: StoryVersionLang[];
 	/**
+	 * Books only (empty for a tale): the chapter numbers that exist per
+	 * language, so an episode page advertises a sibling only where that
+	 * sibling has the same episode.
+	 */
+	siblingChapters: Record<string, number[]>;
+	/**
 	 * The story's collection memberships in this language (id for the
 	 * related-stories query, slug/name for the hub links).
 	 */
@@ -138,10 +148,22 @@ export async function getStoryPage(lang: string, slug: string): Promise<StoryPag
 			// publishing a sibling version purges this entry too, and a story
 			// joining a collection refreshes these lists at the story's next
 			// revalidation (the C05 publish step purges both tags anyway).
-			const [siblings, memberships] = await Promise.all([
+			const [siblings, memberships, chapterLangs] = await Promise.all([
 				listStoryVersionLangs(db, fresh.story.id),
 				dbStoryCollections(db, fresh.story.id, lang),
+				fresh.story.type === "book"
+					? listStoryChapterLangs(db, fresh.story.id)
+					: Promise.resolve([]),
 			]);
+			const siblingChapters: Record<string, number[]> = {};
+			for (const { lang: chapterLang, number } of chapterLangs) {
+				const list = siblingChapters[chapterLang];
+				if (list) {
+					list.push(number);
+				} else {
+					siblingChapters[chapterLang] = [number];
+				}
+			}
 			const related = await relatedStories(db, lang, fresh.story.id, memberships);
 			return {
 				story: fresh.story,
@@ -153,6 +175,7 @@ export async function getStoryPage(lang: string, slug: string): Promise<StoryPag
 					isFree,
 				})),
 				siblings,
+				siblingChapters,
 				collections: memberships,
 				related,
 			};
@@ -296,24 +319,29 @@ export type CollectionPage = {
 	collection: Collection;
 	i18n: CollectionI18n;
 	stories: CatalogEntry[];
+	/**
+	 * The hub's language versions that are indexable (at least one listed
+	 * member in that language) — its hreflang cluster, per-language slugs.
+	 */
+	siblings: Array<{ lang: string; slug: string }>;
 };
 
 /**
  * Cached hub for a collection's per-language slug. The uncached prelude
- * resolves the collection AND its current members (the member story ids are
- * part of the tag set); the cached function re-resolves both.
+ * resolves the collection AND its current member ids (part of the tag set —
+ * an id-only query, not the full listing); the cached function re-resolves
+ * everything. Wrapped in React `cache()` so generateMetadata and the page
+ * share one prelude per request.
  */
-export async function getCollectionPage(
-	lang: string,
-	slug: string,
-): Promise<CollectionPage | null> {
+export const getCollectionPage = cache(loadCollectionPage);
+
+async function loadCollectionPage(lang: string, slug: string): Promise<CollectionPage | null> {
 	const db = await getDbAsync();
 	const found = await getCollectionBySlug(db, lang, slug);
 	if (!found) {
 		return null;
 	}
-	const members = await getCollectionStories(db, found.collection.id, lang);
-	const memberIds = members.map((entry) => entry.story.id);
+	const memberIds = await listCollectionMemberIds(db, found.collection.id, lang);
 	const getCachedCollectionPage = unstable_cache(
 		async (): Promise<CollectionPage | null> => {
 			const freshDb = await getDbAsync();
@@ -321,11 +349,11 @@ export async function getCollectionPage(
 			if (!fresh) {
 				return null;
 			}
-			return {
-				collection: fresh.collection,
-				i18n: fresh.i18n,
-				stories: await getCollectionStories(freshDb, fresh.collection.id, lang),
-			};
+			const [stories, siblings] = await Promise.all([
+				getCollectionStories(freshDb, fresh.collection.id, lang),
+				listCollectionVersionLangs(freshDb, fresh.collection.id),
+			]);
+			return { collection: fresh.collection, i18n: fresh.i18n, stories, siblings };
 		},
 		["collection-page", lang, slug],
 		{ tags: collectionTags(lang, memberIds) },

@@ -1,6 +1,9 @@
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type PipelineConfig, pipelineFileSchema, type ResolvedEnv } from "../../pipeline/config";
 import type { D1Database, ObjectStore, PipelineIo } from "../../pipeline/context";
 import type { Manifest } from "../../pipeline/io/manifest";
@@ -9,7 +12,7 @@ import type { StateStore } from "../../pipeline/io/store";
 import type { ScribeResponse, SpeechProvider } from "../../pipeline/providers/elevenlabs";
 import { runMaster } from "../../pipeline/steps/master";
 import { runQa } from "../../pipeline/steps/qa";
-import { DEFAULT_VOICE_MODE, runVoice } from "../../pipeline/steps/voice";
+import { DEFAULT_VOICE_MODE, isSafeToRetry, runVoice } from "../../pipeline/steps/voice";
 
 // ---------------------------------------------------------------------------
 // The offline rig: fake TTS/STT providers, an in-memory object store, an
@@ -159,7 +162,8 @@ function fakeSpeech(
 			provider.ttsCalls += 1;
 			if (failures > 0) {
 				failures -= 1;
-				throw new Error("transient provider failure");
+				// A retry-SAFE failure: the provider answered 503 before any body.
+				throw Object.assign(new Error("transient provider failure"), { statusCode: 503 });
 			}
 			return new Uint8Array(await tonePromise);
 		},
@@ -404,6 +408,7 @@ describe("voice (offline rig)", () => {
 			retry: { attempts: 3, delayMs: 1 },
 		});
 		expect(result.failed).toBe(2);
+		expect((io.elevenlabs as ReturnType<typeof fakeSpeech>).ttsCalls).toBe(6); // 2 lines × 3
 		const updated = await state();
 		expect(updated.items["voice:ch1:line:1"]?.status).toBe("failed");
 		expect(updated.items["voice:ch1:line:1"]?.attempts).toBe(3);
@@ -657,6 +662,155 @@ describe("voice (offline rig)", () => {
 	});
 });
 
+describe("voice hardening (offline rig)", () => {
+	let rescueDir: string;
+	beforeEach(async () => {
+		rescueDir = await mkdtemp(join(tmpdir(), "fabaluna-rescue-"));
+	});
+	afterEach(async () => {
+		await rm(rescueDir, { recursive: true, force: true });
+	});
+
+	it("classifies only unbilled failures as retry-safe", () => {
+		expect(isSafeToRetry(Object.assign(new Error("x"), { statusCode: 429 }))).toBe(true);
+		expect(isSafeToRetry(Object.assign(new Error("x"), { statusCode: 502 }))).toBe(true);
+		expect(isSafeToRetry(Object.assign(new Error("x"), { statusCode: 400 }))).toBe(false);
+		const timeout = new Error("timed out");
+		timeout.name = "ElevenLabsTimeoutError";
+		expect(isSafeToRetry(timeout)).toBe(false);
+		const refused = new Error("fetch failed", {
+			cause: Object.assign(new Error("connect"), { code: "ECONNREFUSED" }),
+		});
+		expect(isSafeToRetry(new Error("sdk", { cause: refused }))).toBe(true);
+		const reset = new Error("fetch failed", {
+			cause: Object.assign(new Error("reset"), { code: "ECONNRESET" }),
+		});
+		expect(isSafeToRetry(reset)).toBe(false);
+		expect(isSafeToRetry(new Error("stream broke mid-body"))).toBe(false);
+	});
+
+	it("an unsafe provider failure is NOT retried (no double billing)", async () => {
+		io.elevenlabs = {
+			...(speech as unknown as SpeechProvider),
+			ttsLine: async () => {
+				speech.ttsCalls += 1;
+				throw new Error("stream broke mid-body");
+			},
+		} as SpeechProvider;
+		const result = await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "line",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+			rescueDir,
+		});
+		expect(result.failed).toBe(2);
+		expect(speech.ttsCalls).toBe(2); // one attempt per line
+		expect((await state()).items["voice:ch1:line:1"]?.error).toMatch(/not retried/);
+	});
+
+	it("persists the manifest after every generated item", async () => {
+		const tone = await audibleTone();
+		let seenLine1Done = false;
+		io.elevenlabs = {
+			...(speech as unknown as SpeechProvider),
+			ttsLine: async (params) => {
+				if (params.text.includes("wolf")) {
+					seenLine1Done = (await state()).items["voice:ch1:line:1"]?.status === "done";
+				}
+				return new Uint8Array(tone);
+			},
+		} as SpeechProvider;
+		await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "line",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+			rescueDir,
+		});
+		expect(seenLine1Done).toBe(true);
+	});
+
+	it("a failed store put keeps the paid audio and the next run uploads it without regenerating", async () => {
+		const realPut = io.privateStore.put;
+		let failPuts = true;
+		(io.privateStore as { put: ObjectStore["put"] }).put = async (key, body, type) => {
+			if (failPuts && key.includes("/segments/")) {
+				throw new Error("R2 503");
+			}
+			return realPut(key, body, type);
+		};
+		const first = await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 2, delayMs: 1 },
+			rescueDir,
+		});
+		expect(first.failed).toBe(1);
+		expect(speech.ttsCalls).toBe(1);
+		const afterFailure = await state();
+		const item = afterFailure.items["voice:ch1:chunk:1"];
+		expect(item?.status).toBe("failed");
+		expect(item?.costMicrosUsd).toBeGreaterThan(0); // the spend is recorded
+		const rescuePath = String(item?.output?.rescuePath);
+		expect(existsSync(rescuePath)).toBe(true);
+
+		failPuts = false;
+		const second = await runVoice(io, afterFailure, {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 2, delayMs: 1 },
+			rescueDir,
+		});
+		expect(second.recovered).toBe(1);
+		expect(second.generated).toBe(0);
+		expect(speech.ttsCalls).toBe(1); // no new paid request
+		const recovered = await state();
+		expect(recovered.items["voice:ch1:chunk:1"]?.status).toBe("done");
+		expect(recovered.costs.totalMicrosUsd).toBe(afterFailure.costs.totalMicrosUsd);
+		expect(existsSync(rescuePath)).toBe(false);
+	});
+
+	it("line mode refuses a done line whose inputs changed unless --redo is passed", async () => {
+		await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "line",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+			rescueDir,
+		});
+		const voiced = await state();
+		// A model change makes both finished lines stale.
+		const changed = buildIo({
+			config: config({ ELEVENLABS_MODEL: "another-model" }),
+			state: io.state,
+			privateStore: io.privateStore,
+		});
+		changed.elevenlabs = speech;
+		await expect(
+			runVoice(changed, voiced, {
+				chapterNumber: 1,
+				mode: "line",
+				redo: null,
+				retry: { attempts: 3, delayMs: 1 },
+				rescueDir,
+			}),
+		).rejects.toThrow(/line\(s\) 1, 2 .*different inputs/);
+		expect(speech.ttsCalls).toBe(2);
+		const redone = await runVoice(changed, voiced, {
+			chapterNumber: 1,
+			mode: "line",
+			redo: "all",
+			retry: { attempts: 3, delayMs: 1 },
+			rescueDir,
+		});
+		expect(redone.generated).toBe(2);
+		expect((await state()).items["voice:ch1:line:1"]?.output?.model).toBe("another-model");
+	});
+});
+
 describe("master (offline rig, real ffmpeg)", () => {
 	it("concatenates with pauses, encodes 96k mono MP3 and records the measurement + timings", async () => {
 		const manifest = await state();
@@ -750,6 +904,39 @@ describe("qa (offline rig)", () => {
 		expect(result.costMicrosUsd).toBeGreaterThan(0);
 		const updated = await state();
 		expect(updated.items["qa:ch1"]?.status).toBe("done");
+		// The verdict is bound to the bytes QA heard (the master digest).
+		const digest = createHash("sha256")
+			.update(await io.privateStore.get(String(updated.items["master:ch1"]?.output?.masterKey)))
+			.digest("hex");
+		expect(updated.items["master:ch1"]?.output?.masterDigest).toBe(digest);
+		expect(updated.items["qa:ch1"]?.output?.masterDigest).toBe(digest);
+		expect(updated.items["qa:ch1"]?.inputHash).toBe(digest);
+	});
+
+	it("a re-master clears the chapter's QA verdict", async () => {
+		io.elevenlabs = fakeSpeech({
+			transcript:
+				"The first pig built a house of straw. The wolf huffed and puffed, and the pig stayed safe.",
+		});
+		const manifest = await voicedManifest();
+		await runQa(io, manifest, { chapterNumber: 1 });
+		expect((await state()).items["qa:ch1"]?.status).toBe("done");
+
+		const segmentKey = "pipeline/rig-story/en/segments/ch1/line-001.mp3";
+		const tweaked = Uint8Array.from(await io.privateStore.get(segmentKey));
+		tweaked[Math.floor(tweaked.length * 0.75)] ^= 0x7f;
+		await io.privateStore.put(segmentKey, tweaked, "audio/mpeg");
+		await runMaster(io, await state(), { chapterNumber: 1 });
+		const remastered = await state();
+		expect(remastered.items["qa:ch1"]).toBeUndefined();
+		expect(remastered.steps.qa?.doneAt ?? null).toBeNull();
+	});
+
+	it("refuses to QA a stored master that differs from the master record", async () => {
+		const manifest = await voicedManifest();
+		const masterKey = String(manifest.items["master:ch1"]?.output?.masterKey);
+		await io.privateStore.put(masterKey, new Uint8Array([1, 2, 3]), "audio/mpeg");
+		await expect(runQa(io, manifest, { chapterNumber: 1 })).rejects.toThrow(/digest mismatch/);
 	});
 
 	it("a garbled transcript fails with the word error rate named", async () => {

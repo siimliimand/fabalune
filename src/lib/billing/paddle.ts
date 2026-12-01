@@ -65,7 +65,8 @@ import type { BillingEvent, BillingProvider, BillingSubscriptionStatus } from ".
  * - **Strictness.** Paddle-owned objects (`data` and friends) are parsed with
  *   `z.looseObject`: Paddle evolves its payloads additively and a webhook must
  *   not break because a future field appears. `custom_data` is *our* payload
- *   (set by our checkout), so it is parsed strictly to catch our own bugs.
+ *   (set by our checkout); it must carry `userId` but tolerates extra keys —
+ *   a strict parse would drop a paid subscription over a harmless key.
  *   Anything genuinely malformed throws `z.ZodError`.
  */
 
@@ -207,8 +208,14 @@ const paddleSubscriptionStatuses = [
 
 const subscriptionStatusSchema = z.enum(paddleSubscriptionStatuses);
 
-/** Our own checkout payload — strict, to catch our own bugs. */
-const customDataSchema = z.strictObject({
+/**
+ * Our own checkout payload. Loose (unknown keys pass through): a stray key —
+ * added by a future checkout version or by Paddle tooling — must not throw,
+ * because a schema rejection is acknowledged 200 "rejected" and the paid
+ * subscription would be dropped for good (harden-review-findings 1.2).
+ * `userId` stays required whenever `custom_data` is present.
+ */
+const customDataSchema = z.looseObject({
 	userId: z.string().min(1),
 });
 

@@ -9,7 +9,6 @@
 
 import { readFileSync } from "node:fs";
 import { Command } from "commander";
-import { PIPELINE_ENVS, type PipelineEnv } from "./config";
 import {
 	buildContext,
 	buildOfflineContext,
@@ -17,6 +16,7 @@ import {
 	type PipelineIo,
 	requireManifest,
 } from "./context";
+import { confirmMutation, fail, parseSlugArg, resolveEnv } from "./env";
 import { readManifest } from "./io/manifest";
 import { dirStateStore } from "./io/store";
 import { listCast, listVoices, setCastMember, setVoice } from "./steps/cast";
@@ -42,15 +42,11 @@ program
 	.option(
 		"--state-dir <dir>",
 		"read/write manifests in a local directory instead of the private bucket (offline runs, the dry-run demo)",
+	)
+	.option(
+		"--yes",
+		"confirm a mutating command against --env production when stdin is not a terminal (a terminal always asks you to type the environment name)",
 	);
-
-function resolveEnv(globalEnv: string): PipelineEnv {
-	const env = globalEnv as PipelineEnv;
-	if (!PIPELINE_ENVS.includes(env)) {
-		throw new Error(`--env must be one of ${PIPELINE_ENVS.join("|")}, got "${globalEnv}"`);
-	}
-	return env;
-}
 
 function context(): PipelineIo {
 	const env = resolveEnv(program.opts().env as string);
@@ -62,9 +58,13 @@ function context(): PipelineIo {
 	return io;
 }
 
-function fail(error: unknown): never {
-	console.error(`error: ${error instanceof Error ? error.message : String(error)}`);
-	process.exit(1);
+/**
+ * Production safety: every MUTATING command confirms a production target
+ * (type "production" in a terminal, or --yes when not interactive).
+ */
+async function confirmTarget(action: string): Promise<void> {
+	const env = resolveEnv(program.opts().env as string);
+	await confirmMutation(env, action, { yes: Boolean(program.opts().yes) });
 }
 
 // ---------------------------------------------------------------------------
@@ -88,7 +88,7 @@ function parseRestrictions(values: readonly string[]): Array<{ lang: string; unt
 program
 	.command("source")
 	.description("fetch the PD source text, record the reference, create the story draft")
-	.argument("<slug>", "the story's URL slug")
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.option("--url <url>", "the public-domain source URL to fetch")
 	.option(
 		"--file <path>",
@@ -118,6 +118,7 @@ program
 			if (!options.url && !options.file) {
 				throw new Error("source needs --url <pd-url> or --file <path> (one of them)");
 			}
+			await confirmTarget(`source ${slug}`);
 			const io = context();
 			const [ageMin, ageMax] = String(options.ages).split("-").map(Number);
 			const manifest = await runSource(io, {
@@ -153,7 +154,7 @@ program
 	.description(
 		"LLM retelling to the story bible → local draft; --apply lands the owner-edited draft",
 	)
-	.argument("<slug>", "the story's URL slug")
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.option("--lang <lang>", "the language to retell (the origin language)", "en")
 	.option("--apply", "apply the edited draft to D1 (the similarity gate runs here)")
 	.option(
@@ -162,6 +163,7 @@ program
 	)
 	.action(async (slug: string, options: { lang: string; apply?: boolean; editedBy?: string }) => {
 		try {
+			await confirmTarget(`retell ${slug}`);
 			const io = context();
 			const manifest = await requireManifest(io, slug, options.lang);
 			const result = await runRetell(io, manifest, {
@@ -201,11 +203,12 @@ program
 program
 	.command("localize")
 	.description("localization sheet + translation draft; --apply writes the draft story_i18n")
-	.argument("<slug>", "the story's URL slug")
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.requiredOption("--lang <lang>", "the target language")
 	.option("--apply", "apply the edited translation draft to D1")
 	.action(async (slug: string, options: { lang: string; apply?: boolean }) => {
 		try {
+			await confirmTarget(`localize ${slug} --lang ${options.lang}`);
 			const io = context();
 			const manifest = await requireManifest(io, slug, "en");
 			const result = await runLocalize(io, manifest, {
@@ -234,12 +237,13 @@ program
 program
 	.command("script")
 	.description("speaker script from the final text + cast sheet; --apply validates and writes it")
-	.argument("<slug>", "the story's URL slug")
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.requiredOption("--lang <lang>", "the language")
 	.option("--chapter <n>", "the chapter number", "1")
 	.option("--apply", "apply the edited script draft")
 	.action(async (slug: string, options: { lang: string; chapter: string; apply?: boolean }) => {
 		try {
+			await confirmTarget(`script ${slug} --lang ${options.lang}`);
 			const io = context();
 			const manifest = await requireManifest(io, slug, options.lang);
 			const chapterNumber = Number(options.chapter);
@@ -280,13 +284,13 @@ program
 	.description(
 		"TTS → segments (dialogue default: one continuous performance; --mode line for per-line repair)",
 	)
-	.argument("<slug>", "the story's URL slug")
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.requiredOption("--lang <lang>", "the language")
 	.option("--chapter <n>", "the chapter number", "1")
 	.option("--mode <mode>", "dialogue or line", DEFAULT_VOICE_MODE)
 	.option(
 		"--redo <line|all>",
-		"regenerate all segments (dialogue) or one line number (line mode only; audio never regenerates silently)",
+		"regenerate all segments, or one line number (line mode only). Audio never regenerates silently: a line-mode run with stale finished lines stops and asks for --redo",
 	)
 	.action(
 		async (
@@ -294,6 +298,7 @@ program
 			options: { lang: string; chapter: string; mode: string; redo?: string },
 		) => {
 			try {
+				await confirmTarget(`voice ${slug} --lang ${options.lang} (paid generation)`);
 				const io = context();
 				io.elevenlabs = getElevenlabs(io);
 				const mode =
@@ -319,7 +324,7 @@ program
 					redo,
 				});
 				console.log(
-					`voice: ${result.generated} generated, ${result.skipped} skipped (unchanged), ${result.failed} failed — cost $${(result.costMicrosUsd / 1_000_000).toFixed(6)}`,
+					`voice: ${result.generated} generated, ${result.recovered} recovered (rescued uploads), ${result.skipped} skipped (unchanged), ${result.failed} failed — cost $${(result.costMicrosUsd / 1_000_000).toFixed(6)}`,
 				);
 				if (result.failed > 0) {
 					process.exitCode = 1;
@@ -337,11 +342,12 @@ program
 program
 	.command("master")
 	.description("merge, loudness, encode: pauses + gain → two-pass loudnorm → fade → MP3 96k mono")
-	.argument("<slug>", "the story's URL slug")
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.requiredOption("--lang <lang>", "the language")
 	.option("--chapter <n>", "the chapter number", "1")
 	.action(async (slug: string, options: { lang: string; chapter: string }) => {
 		try {
+			await confirmTarget(`master ${slug} --lang ${options.lang}`);
 			const io = context();
 			const manifest = await requireManifest(io, slug, options.lang);
 			const result = await runMaster(io, manifest, { chapterNumber: Number(options.chapter) });
@@ -361,11 +367,12 @@ program
 program
 	.command("qa")
 	.description("Scribe transcription vs script, loudness and duration re-checks")
-	.argument("<slug>", "the story's URL slug")
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.requiredOption("--lang <lang>", "the language")
 	.option("--chapter <n>", "the chapter number", "1")
 	.action(async (slug: string, options: { lang: string; chapter: string }) => {
 		try {
+			await confirmTarget(`qa ${slug} --lang ${options.lang} (paid transcription)`);
 			const io = context();
 			io.elevenlabs = getElevenlabs(io);
 			const manifest = await requireManifest(io, slug, options.lang);
@@ -395,10 +402,14 @@ program
 	.description(
 		"gates → D1 writes → R2 placement → revalidate; --dry-run evaluates the gates and writes nothing",
 	)
-	.argument("<slug>", "the story's URL slug")
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.requiredOption("--lang <lang>", "the language")
 	.option("--edited-by <name>", "record the about-block editor")
 	.option("--approved-by <name>", "record the audio listener approval")
+	.option(
+		"--reviewed-by <name>",
+		"record the native reviewer's sign-off (reviewed_by/at) → the version publishes as indexable `published`; without it (and without an earlier recorded review) it publishes as `beta` (noindex)",
+	)
 	.option("--allow-out-of-range", "record the length override (editorial-format out-of-range)")
 	.option("--dry-run", "evaluate the publish gates without writing")
 	.action(
@@ -408,17 +419,22 @@ program
 				lang: string;
 				editedBy?: string;
 				approvedBy?: string;
+				reviewedBy?: string;
 				allowOutOfRange?: boolean;
 				dryRun?: boolean;
 			},
 		) => {
 			try {
+				if (!options.dryRun) {
+					await confirmTarget(`publish ${slug} --lang ${options.lang}`);
+				}
 				const io = context();
 				const manifest = await requireManifest(io, slug, options.lang);
 				const result = await runPublish(io, manifest, {
 					lang: options.lang,
 					editedBy: options.editedBy ?? null,
 					approvedBy: options.approvedBy ?? null,
+					reviewedBy: options.reviewedBy ?? null,
 					allowOutOfRange: options.allowOutOfRange ?? false,
 					dryRun: options.dryRun ?? false,
 				});
@@ -430,12 +446,22 @@ program
 					process.exitCode = 1;
 					return;
 				}
+				const statusLine =
+					result.versionStatus === "published"
+						? `published (reviewed by ${result.reviewedBy})`
+						: "BETA — noindex, beta label, out of sitemap/feed/alternates (no reviewer sign-off recorded; pass --reviewed-by <name> once the native reviewer approves)";
+				if (result.pendingAudioChapters.length > 0) {
+					console.warn(
+						`  note: chapter(s) ${result.pendingAudioChapters.join(", ")} are mastered but have no QA verdict — published without new audio (run qa, then publish again)`,
+					);
+				}
 				if (options.dryRun) {
 					console.log(
-						`publish (dry run): all gates pass — no writes performed (${result.mode} mode).`,
+						`publish (dry run): all gates pass — no writes performed (${result.mode} mode); the version would be ${statusLine}.`,
 					);
 					return;
 				}
+				console.log(`publish: ${options.lang} version is ${statusLine}.`);
 				console.log(
 					`publish: done (${result.mode}) — ${result.assetRows.length} audio asset(s), ${result.purgedTags.length} cache tags, sitemap rides the dynamic route.`,
 				);
@@ -488,6 +514,7 @@ cast
 	)
 	.action(async (options: Record<string, string | null>) => {
 		try {
+			await confirmTarget("cast set-voice");
 			const io = context();
 			const result = await setVoice(io, {
 				provider: String(options.provider),
@@ -526,12 +553,13 @@ cast
 cast
 	.command("set")
 	.description("assign a story character to a voice for one language")
-	.argument("<slug>", "the story's URL slug")
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.requiredOption("--lang <lang>", "the language")
 	.requiredOption("--character <name>", "the speaker label the script uses")
 	.requiredOption("--voice-id <id>", "the voices.id (see `cast list-voices`)")
 	.action(async (slug: string, options: { lang: string; character: string; voiceId: string }) => {
 		try {
+			await confirmTarget(`cast set ${slug}`);
 			const io = context();
 			const manifest = await readManifest(io.state, slug, options.lang);
 			const storyId = manifest?.storyId;
@@ -556,7 +584,7 @@ cast
 cast
 	.command("list")
 	.description("list a story's cast for a language")
-	.argument("<slug>", "the story's URL slug")
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.requiredOption("--lang <lang>", "the language")
 	.action(async (slug: string, options: { lang: string }) => {
 		try {
@@ -591,6 +619,7 @@ program
 	.option("--name <name>", "a name for the dictionary (defaults to fabaluna-<lang>)")
 	.action(async (file: string, options: { lang: string; name?: string }) => {
 		try {
+			await confirmTarget(`dictionary --lang ${options.lang}`);
 			const io = context();
 			io.elevenlabs = getElevenlabs(io);
 			const result = await uploadDictionary(io, {

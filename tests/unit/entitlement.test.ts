@@ -3,6 +3,7 @@ import {
 	type ChapterForEntitlement,
 	GRACE_PERIOD_MS,
 	isEntitled,
+	isEntitledByAny,
 	isFreeChapter,
 	type StoryForEntitlement,
 	type SubscriptionForEntitlement,
@@ -145,5 +146,30 @@ describe("isEntitled", () => {
 
 	it("uses the documented default grace of 24 h", () => {
 		expect(GRACE_PERIOD_MS).toBe(86_400_000);
+	});
+});
+
+describe("isEntitledByAny", () => {
+	it("is false for no subscriptions", () => {
+		expect(isEntitledByAny([], NOW)).toBe(false);
+	});
+
+	it("is true when any subscription is entitled, regardless of order", () => {
+		const canceled = subscription({ status: "canceled" });
+		const active = subscription({ status: "active" });
+		expect(isEntitledByAny([canceled, active], NOW)).toBe(true);
+		expect(isEntitledByAny([active, canceled], NOW)).toBe(true);
+	});
+
+	it("is false when none is entitled", () => {
+		expect(
+			isEntitledByAny(
+				[
+					subscription({ status: "paused" }),
+					subscription({ status: "active", currentPeriodEnd: null }),
+				],
+				NOW,
+			),
+		).toBe(false);
 	});
 });

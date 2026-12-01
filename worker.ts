@@ -37,6 +37,10 @@ export { DOQueueHandler } from "./.open-next/worker.js";
 import { createDb } from "./src/db/client";
 import { listNewStories, listOptedInUsers, stampEmailed } from "./src/db/queries/email";
 import { runNightlyRollup } from "./src/lib/analytics/rollup";
+import {
+	purgeExpiredVerifications,
+	VERIFICATION_PURGE_JOB,
+} from "./src/lib/auth/purge-verification";
 import { runDatabaseBackup } from "./src/lib/backup/run";
 import { createDigestSender, runWeeklyEmail, type WeeklyEmailPorts } from "./src/lib/email/resend";
 import { HEARTBEAT_JOBS, runGuarded } from "./src/lib/jobs/heartbeat";
@@ -88,7 +92,15 @@ export default {
 			return;
 		}
 		if (controller.cron === NIGHTLY_ROLLUP_CRON) {
-			ctx.waitUntil(runGuarded(env.DB, HEARTBEAT_JOBS.rollup, () => runNightlyRollup(env.DB)));
+			ctx.waitUntil(
+				(async () => {
+					await runGuarded(env.DB, HEARTBEAT_JOBS.rollup, () => runNightlyRollup(env.DB));
+					// Expired magic-link/OAuth verification rows (each carries an
+					// address as typed) — its own guarded step and heartbeat, so a
+					// purge failure never marks the rollup failed.
+					await runGuarded(env.DB, VERIFICATION_PURGE_JOB, () => purgeExpiredVerifications(env.DB));
+				})(),
+			);
 			return;
 		}
 		if (controller.cron === DATABASE_BACKUP_CRON) {

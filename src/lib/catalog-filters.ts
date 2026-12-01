@@ -8,14 +8,15 @@
  * deliberately mirror the query layer's SQL filters
  * (src/db/queries/content.ts): age matches by overlap of the story's
  * recommended bracket with the requested window, length buckets use the
- * query layer's thresholds, and stories without an estimate never match a
+ * shared thresholds (src/lib/length-buckets.ts — a pure module, so this
+ * client-bundled file never imports the query layer), and stories without an estimate never match a
  * length bucket. The unit tests pin this client-side behaviour against the
  * same constants, so the two sides cannot drift.
  */
 
-import { LENGTH_BUCKET_THRESHOLDS, type LengthBucket } from "../db/queries/content";
+import { LENGTH_BUCKET_THRESHOLDS, type LengthBucket } from "./length-buckets";
 
-export { LENGTH_BUCKET_THRESHOLDS };
+export { LENGTH_BUCKET_THRESHOLDS, type LengthBucket };
 
 export type StoryTypeFilter = "tale" | "book";
 

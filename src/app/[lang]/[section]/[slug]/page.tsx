@@ -20,7 +20,7 @@ import { getPublicAudioBaseUrl, resolveCoverOgUrl } from "@/lib/player/artwork-s
 import { getPlayerStrings } from "@/lib/player/page-strings";
 import { resolveSection, sectionPath } from "@/lib/sections";
 import { audiobookNode, breadcrumbNode } from "@/lib/seo/jsonld";
-import { socialMetadata, storyVersionPaths } from "@/lib/seo/page-metadata";
+import { collectionVersionPaths, socialMetadata, storyVersionPaths } from "@/lib/seo/page-metadata";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 import { getCollectionPage, getStoryPage } from "@/lib/stories";
 
@@ -81,7 +81,7 @@ export async function generateMetadata({
 		}
 		const origin = await getSiteUrl();
 		const title = `${page.i18n.name} — Fabaluna`;
-		return {
+		const metadata: Metadata = {
 			title,
 			description: page.i18n.name,
 			...socialMetadata({
@@ -90,8 +90,17 @@ export async function generateMetadata({
 				title,
 				description: page.i18n.name,
 				lang,
+				// The hub's own per-language slugs, only where that hub has a
+				// listed member (a sibling without one is not indexable).
+				versions: collectionVersionPaths(page.siblings),
 			}),
 		};
+		if (page.stories.length === 0) {
+			// An empty hub is not an indexable page (it is also absent from
+			// the sitemap).
+			metadata.robots = { index: false, follow: true };
+		}
+		return metadata;
 	}
 	return {};
 }
@@ -362,7 +371,7 @@ async function CollectionHub({ lang, slug }: { lang: Lang; slug: string }) {
 			<Breadcrumbs
 				items={[
 					{ label: t("breadcrumbHome"), href: `/${lang}` },
-					{ label: page.i18n.name, href: `/${lang}/collections/${slug}` },
+					{ label: page.i18n.name, href: `${sectionPath(lang, "collections")}/${slug}` },
 				]}
 			/>
 			<h1 className="mt-3 text-3xl font-semibold">{page.i18n.name}</h1>

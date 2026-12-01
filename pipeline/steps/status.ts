@@ -11,6 +11,7 @@ import { evaluatePublishGates } from "../../src/lib/pipeline/publish-gates";
 import { type Blocker, furthestIncomplete } from "../../src/lib/pipeline/status-ladder";
 import type { PipelineIo } from "../context";
 import { listManifests, type Manifest, stepReports } from "../io/manifest";
+import { readRecaps, recapForGate } from "../io/recaps";
 
 const storyRowSchema = z.object({ type: z.string(), id: z.string() });
 const i18nRowSchema = z.object({
@@ -98,6 +99,7 @@ async function publishGateBlockers(io: PipelineIo, manifest: Manifest): Promise<
 			},
 			englishRowSchema,
 		);
+		const recaps = await readRecaps(io.state, manifest.storySlug, manifest.lang);
 		return evaluatePublishGates({
 			storySlug: manifest.storySlug,
 			lang: manifest.lang,
@@ -111,7 +113,7 @@ async function publishGateBlockers(io: PipelineIo, manifest: Manifest): Promise<
 				chapterNumber: chapter.number,
 				text: chapter.text_md,
 				similarityFlag: chapter.similarity_flag === 1,
-				recap: null,
+				recap: recapForGate(recaps, chapter.number, chapter.text_md),
 			})),
 			storyKind: story.type === "book" ? "book" : "tale",
 			lengthOverride: manifest.overrides.length,

@@ -2,7 +2,7 @@
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { BACKUP_RETENTION_DAYS } from "../../src/lib/backup/plan";
+import { BACKUP_PAGE_SIZE, BACKUP_RETENTION_DAYS } from "../../src/lib/backup/plan";
 import { runDatabaseBackup } from "../../src/lib/backup/run";
 import { HEARTBEAT_JOBS, runGuarded } from "../../src/lib/jobs/heartbeat";
 
@@ -147,9 +147,99 @@ describe("runDatabaseBackup (scheduled export)", () => {
 	});
 });
 
+describe("runDatabaseBackup privacy and paging", () => {
+	it("omits session/verification, redacts OAuth tokens and pages every row once", async () => {
+		await env.DB.prepare(
+			"INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES (?, ?, ?, ?, ?, ?)",
+		)
+			.bind("backup-session-1", NOW + 1000, "secret-session-token", NOW, NOW, "backup-user-1")
+			.run();
+		await env.DB.prepare(
+			"INSERT INTO verification (id, identifier, value, expires_at) VALUES (?, ?, ?, ?)",
+		)
+			.bind("backup-verification-1", "magic-link-token", "{}", NOW + 1000)
+			.run();
+		await env.DB.prepare(
+			"INSERT INTO account (id, account_id, provider_id, user_id, access_token, refresh_token, id_token, scope, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		)
+			.bind(
+				"backup-account-1",
+				"g-1",
+				"google",
+				"backup-user-1",
+				"at",
+				"rt",
+				"it",
+				"email",
+				NOW,
+				NOW,
+			)
+			.run();
+		// More rows than one page in a table keyed by text, so rowid order and
+		// primary-key order differ: every row must still appear exactly once.
+		const count = BACKUP_PAGE_SIZE * 2 + 7;
+		await env.DB.prepare(
+			`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${count})
+			 INSERT INTO cron_heartbeats (job, day, outcome, finished_at)
+			 SELECT 'paging-' || (${count} - i), 'd', 'ok', i FROM n`,
+		).run();
+
+		const summary = await runDatabaseBackup(deps(), Date.parse("2026-06-12T04:00:00.000Z"));
+		const object = await env.BACKUPS_BUCKET.get(summary.key);
+		const records = ((await object?.text()) ?? "")
+			.split("\n")
+			.filter((line) => line !== "")
+			.map((line) => JSON.parse(line));
+		const tableNames = records[0].meta.tables.map((t: { name: string }) => t.name);
+		expect(tableNames).not.toContain("session");
+		expect(tableNames).not.toContain("verification");
+		expect(records.some((r: { table?: string }) => r.table === "session")).toBe(false);
+
+		const accounts = records.filter((r: { table?: string }) => r.table === "account");
+		expect(accounts).toHaveLength(1);
+		expect(accounts[0].row).toMatchObject({
+			id: "backup-account-1",
+			provider_id: "google",
+			access_token: null,
+			refresh_token: null,
+			id_token: null,
+			scope: "email",
+		});
+		expect(Object.keys(accounts[0].row)).not.toContain("__backup_rowid");
+
+		const paged = records.filter(
+			(r: { table?: string; row?: { job: string } }) =>
+				r.table === "cron_heartbeats" && r.row?.job.startsWith("paging-"),
+		);
+		expect(paged).toHaveLength(count);
+		expect(new Set(paged.map((r: { row: { job: string } }) => r.row.job)).size).toBe(count);
+	});
+});
+
 describe("runGuarded (the scheduled branches' contract)", () => {
+	it("records the finish time, not the start time", async () => {
+		let t = NOW;
+		await runGuarded(
+			env.DB,
+			"finish-time-probe",
+			async () => {
+				t += 5_000; // the branch takes five seconds
+			},
+			() => t,
+		);
+		const row = await env.DB.prepare("SELECT finished_at FROM cron_heartbeats WHERE job = ?")
+			.bind("finish-time-probe")
+			.first<{ finished_at: number }>();
+		expect(row?.finished_at).toBe(NOW + 5_000);
+	});
+
 	it("records an ok heartbeat for a successful run", async () => {
-		await runGuarded(env.DB, HEARTBEAT_JOBS.backup, async () => {}, NOW);
+		await runGuarded(
+			env.DB,
+			HEARTBEAT_JOBS.backup,
+			async () => {},
+			() => NOW,
+		);
 		const { results } = await env.DB.prepare(
 			"SELECT job, day, outcome FROM cron_heartbeats WHERE job = ?",
 		)
@@ -178,7 +268,7 @@ describe("runGuarded (the scheduled branches' contract)", () => {
 						NOW,
 					);
 				},
-				NOW,
+				() => NOW,
 			),
 		).resolves.toBeUndefined(); // the failure never escapes the branch
 

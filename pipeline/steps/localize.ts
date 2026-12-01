@@ -23,6 +23,7 @@ import {
 	upsertItem,
 	writeManifest,
 } from "../io/manifest";
+import { composeChapterText, readRecaps, splitChapterText, writeRecaps } from "../io/recaps";
 import { chatJson } from "../providers/llm";
 import type { RetellDraft } from "./retell";
 
@@ -224,12 +225,18 @@ export async function generateLocalization(
 	writeDraft(sheetFile, sheetArtifact);
 
 	// 2. The translation draft, following the sheet.
-	const chaptersJson = chapters.map((chapter) => ({
-		number: chapter.number,
-		title: chapter.title,
-		recap: null,
-		text: chapter.text_md,
-	}));
+	// The origin's recaps ride separately (the stored text opens with them;
+	// the translation keeps the recap/text split so apply re-composes it).
+	const originRecaps = await readRecaps(io.state, manifest.storySlug, manifest.originLang);
+	const chaptersJson = chapters.map((chapter) => {
+		const split = splitChapterText(chapter.text_md, originRecaps[String(chapter.number)]);
+		return {
+			number: chapter.number,
+			title: chapter.title,
+			recap: split.recap,
+			text: split.text,
+		};
+	});
 	const { data: translated, usage: translationUsage } = await chatJson(llm, {
 		messages: [
 			{
@@ -320,8 +327,10 @@ export async function applyLocalization(
 			],
 		});
 	} else {
+		// Same rule as retell --apply: new text means draft and no sign-off
+		// (the recorded review was for the old text; harden-review-findings 4.1).
 		await io.d1.execute({
-			sql: "UPDATE story_i18n SET title = ?, summary = ?, about_md = ?, seo_title = ?, seo_desc = ? WHERE story_id = ? AND lang = ?",
+			sql: "UPDATE story_i18n SET title = ?, summary = ?, about_md = ?, seo_title = ?, seo_desc = ?, status = 'draft', reviewed_by = NULL, reviewed_at = NULL WHERE story_id = ? AND lang = ?",
 			params: [
 				draft.story.title,
 				draft.story.summary,
@@ -334,7 +343,12 @@ export async function applyLocalization(
 		});
 	}
 
-	for (const chapter of draft.chapters) {
+	for (const draftChapter of draft.chapters) {
+		// The stored episode text opens with its recap (pipeline/io/recaps.ts).
+		const chapter = {
+			...draftChapter,
+			text: composeChapterText(draftChapter.number, draftChapter.recap, draftChapter.text),
+		};
 		const { chapterId: chapterIdFinal, chapterI18nId } = ensureChapterIds(
 			manifest.rowIds,
 			chapter.number,
@@ -381,6 +395,8 @@ export async function applyLocalization(
 			params: [verdict.flagged ? 1 : 0, verdict.note, chapterIdFinal, lang],
 		});
 	}
+
+	await writeRecaps(io.state, manifest.storySlug, lang, draft.chapters);
 
 	let updated = upsertItem(manifest, `localize:${lang}`, {
 		status: "done",

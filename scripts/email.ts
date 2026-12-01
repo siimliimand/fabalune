@@ -17,7 +17,8 @@
 
 import { Command } from "commander";
 import { z } from "zod";
-import { loadPipelineConfig, PIPELINE_ENVS, type PipelineEnv } from "../pipeline/config";
+import { loadPipelineConfig, type PipelineEnv } from "../pipeline/config";
+import { confirmMutation, fail, resolveEnv } from "../pipeline/env";
 import { type D1ClientConfig, d1Execute, d1Rows } from "../pipeline/io/d1-rest";
 import { buildWeeklyPlans, type OptedInRecipient, stampEmailedPlan } from "../src/db/queries/email";
 import { createDigestSender, runWeeklyEmail } from "../src/lib/email/resend";
@@ -29,19 +30,12 @@ const program = new Command();
 program
 	.name("pnpm email")
 	.description("Fabaluna weekly email: dry-run the digest, mint unsubscribe links, run it now.")
-	.option("--env <env>", "target environment (staging|production)", "staging");
+	.option("--env <env>", "target environment (staging|production)", "staging")
+	.option("--yes", "confirm a mutating command against production when stdin is not a terminal");
 
-function resolveEnv(globalEnv: string): PipelineEnv {
-	const env = globalEnv as PipelineEnv;
-	if (!PIPELINE_ENVS.includes(env)) {
-		throw new Error(`--env must be one of ${PIPELINE_ENVS.join("|")}, got "${globalEnv}"`);
-	}
-	return env;
-}
-
-function fail(error: unknown): never {
-	console.error(`error: ${error instanceof Error ? error.message : String(error)}`);
-	process.exit(1);
+/** Production safety for this script's mutating commands (pipeline/env.ts). */
+async function confirmTarget(env: PipelineEnv, action: string): Promise<void> {
+	await confirmMutation(env, action, { yes: Boolean(program.opts().yes) });
 }
 
 /** The REST client's credentials slice (the metrics script's construction). */
@@ -88,6 +82,9 @@ program
 			const db = d1ConfigOf(env);
 			const lang = String(options.lang);
 			const dryRun = Boolean(options.dryRun);
+			if (!dryRun) {
+				await confirmTarget(env, `send the ${lang} weekly digest`);
+			}
 
 			// The REST-wired ports over the query layer's plans: the cron's
 			// exact statements (design decision 6).

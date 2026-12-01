@@ -11,8 +11,8 @@
  * Allowed (only `launch-free-mvp`'s production build): everything is
  * crawlable except the private dev surface, the API, sign-in — and the
  * account/admin areas proactively, ahead of those routes existing (C11/C19).
- * The AI crawlers of site plan §7.7 get explicit allow rules; the wildcard
- * already permits them, so these are documentation with teeth. The sitemap
+ * The AI crawlers of site plan §7.7 get explicit allow rules carrying the
+ * same disallow list (a named group replaces the wildcard for that crawler). The sitemap
  * references cover every enabled language's per-language sitemap.
  */
 
@@ -76,7 +76,14 @@ export function crawlerPolicy(input: CrawlerPolicyInput): MetadataRoute.Robots {
 				allow: "/",
 				disallow: [...DISALLOWED_PATHS],
 			},
-			...AI_CRAWLERS.map((userAgent) => ({ userAgent, allow: "/" })),
+			// A crawler obeys only its MOST SPECIFIC group, so a named group
+			// that carried just `allow: /` would ignore the wildcard's
+			// disallow list — each AI group repeats it.
+			...AI_CRAWLERS.map((userAgent) => ({
+				userAgent,
+				allow: "/",
+				disallow: [...DISALLOWED_PATHS],
+			})),
 		],
 		sitemap: input.languages.map((lang) => siteUrl(input.origin, `/${lang}/sitemap.xml`)),
 	};

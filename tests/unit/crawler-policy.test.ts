@@ -41,11 +41,12 @@ describe("crawlerPolicy", () => {
 				"/*/unsubscribe",
 			],
 		});
-		// The AI crawler rules follow the wildcard rule.
+		// The AI crawler rules follow the wildcard rule — and repeat its
+		// disallow list: a crawler obeys only its most specific group.
 		expect(rules.slice(1).map((rule) => rule.userAgent)).toEqual([...AI_CRAWLERS]);
 		for (const rule of rules.slice(1)) {
 			expect(rule.allow).toBe("/");
-			expect(rule.disallow).toBeUndefined();
+			expect(rule.disallow).toEqual(rules[0]?.disallow);
 		}
 		expect(policy.sitemap).toEqual([
 			"https://fabaluna.com/en/sitemap.xml",

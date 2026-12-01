@@ -24,9 +24,13 @@ import { type FormEvent, useRef, useState } from "react";
  *
  * The magic-link endpoint answers { status: true } whether or not the
  * address is allowlisted (the sender refuses silently), so the UI must not
- * claim anything about the specific address: any response produces the same
+ * claim anything about the specific address: every 200 produces the same
  * neutral "check your inbox" state — the spike's response identity,
- * preserved verbatim (design decision 1).
+ * preserved (design decision 1). A non-2xx answer (400 failed challenge,
+ * 429 rate limit, 5xx) is not about the address — nothing was sent — so it
+ * shows the generic retry error (harden-review-findings 2.6). Turnstile
+ * tokens are single-use: the widget is reset after every attempt so a retry
+ * carries a fresh one.
  */
 
 export type SignInStrings = {
@@ -44,6 +48,18 @@ export type SignInStrings = {
 type MagicLinkState = "idle" | "sending" | "sent" | "error";
 
 const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+
+/** The slice of the widget's global API this form uses (api.js sets window.turnstile). */
+type TurnstileApi = { reset: (widget?: string | HTMLElement) => void };
+
+/** Reset the implicitly rendered widget so the next attempt gets a fresh token. */
+function resetTurnstile(): void {
+	try {
+		(window as Window & { turnstile?: TurnstileApi }).turnstile?.reset();
+	} catch {
+		// No widget (no site key, script blocked): nothing to reset.
+	}
+}
 
 /** Pull a human-readable message out of a better-auth error body, if any. */
 function messageFrom(data: unknown): string | null {
@@ -113,13 +129,14 @@ export function SignInForm({
 					...(token ? { turnstileToken: token } : {}),
 				}),
 			});
-			// Body intentionally unread: the response is identical for allowed
-			// and refused addresses (and for a 400 from the challenge gate —
-			// the neutral state must not leak which one happened).
-			void response;
-			setMagicLinkState("sent");
+			// Body intentionally unread: a 200 is identical for allowed and
+			// refused addresses, so every 200 shows the neutral state. Non-ok
+			// means nothing was sent for ANY address — safe to say so.
+			setMagicLinkState(response.ok ? "sent" : "error");
 		} catch {
 			setMagicLinkState("error");
+		} finally {
+			resetTurnstile();
 		}
 	}
 
@@ -155,6 +172,7 @@ export function SignInForm({
 			setGoogleError(strings.googleError);
 		} finally {
 			setGooglePending(false);
+			resetTurnstile();
 		}
 	}
 

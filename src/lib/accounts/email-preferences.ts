@@ -17,6 +17,7 @@
 import { z } from "zod";
 import type { Db } from "../../db/client";
 import { emailPreferences } from "../../db/schema";
+import { jsonError } from "../http/json-error";
 
 export const emailPreferencesSchema = z.object({
 	weeklyOptIn: z.boolean(),
@@ -27,13 +28,6 @@ export type EmailPreferencesDeps = {
 	/** The better-auth session's user id, resolved server-side; null = anonymous. */
 	getSession: () => Promise<string | null>;
 };
-
-function jsonError(message: string, status: number): Response {
-	return new Response(JSON.stringify({ error: message }), {
-		status,
-		headers: { "content-type": "application/json" },
-	});
-}
 
 /**
  * POST /api/email-preferences — upsert the weekly opt-in with the server's

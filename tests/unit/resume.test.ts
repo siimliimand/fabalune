@@ -7,6 +7,7 @@ import {
 	MIN_RESUME_POSITION_S,
 	resumeKey,
 	SAVE_THROTTLE_MS,
+	safeStorage,
 	savePosition,
 	shouldResume,
 } from "../../src/lib/player/resume";
@@ -103,5 +104,44 @@ describe("shouldResume (task 1.2, eligibility rules)", () => {
 
 	it("treats touching distances as eligible (exactly 15 s before the end)", () => {
 		expect(shouldResume(DURATION - END_GUARD_S, DURATION)).toBe(true);
+	});
+});
+
+describe("storage failures never throw (harden-review-findings 3.4)", () => {
+	/** A storage whose every call throws, like blocked site data / full quota. */
+	const throwing: KeyValueStorage = {
+		getItem: () => {
+			throw new DOMException("blocked", "SecurityError");
+		},
+		setItem: () => {
+			throw new DOMException("full", "QuotaExceededError");
+		},
+		removeItem: () => {
+			throw new DOMException("blocked", "SecurityError");
+		},
+	};
+
+	it("treats a throwing storage as empty", () => {
+		expect(loadPosition(throwing, "ch1")).toBeNull();
+		expect(() => savePosition(throwing, "ch1", 42, 1000)).not.toThrow();
+		expect(() => savePosition(throwing, "ch1", 42, 1000, { force: true })).not.toThrow();
+		expect(() => clearPosition(throwing, "ch1")).not.toThrow();
+	});
+
+	it("accepts an unavailable (null) storage", () => {
+		expect(loadPosition(null, "ch1")).toBeNull();
+		expect(() => savePosition(null, "ch1", 42, 1000, { force: true })).not.toThrow();
+		expect(() => clearPosition(null, "ch1")).not.toThrow();
+	});
+
+	it("safeStorage returns null when the accessor itself throws", () => {
+		expect(
+			safeStorage(() => {
+				throw new DOMException("blocked", "SecurityError");
+			}),
+		).toBeNull();
+		const storage = fakeStorage();
+		expect(safeStorage(() => storage)).toBe(storage);
+		expect(safeStorage(() => undefined)).toBeNull();
 	});
 });

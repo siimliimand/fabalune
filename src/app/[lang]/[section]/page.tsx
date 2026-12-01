@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CatalogBrowser, type CatalogBrowserStrings } from "@/components/story/catalog-browser";
-import { LENGTH_BUCKET_THRESHOLDS } from "@/db/queries/content";
 import { isLang } from "@/lib/languages";
+import { LENGTH_BUCKET_THRESHOLDS } from "@/lib/length-buckets";
 import { resolveSection, sectionPath } from "@/lib/sections";
-import { socialMetadata } from "@/lib/seo/page-metadata";
+import { sectionLanguagePaths, socialMetadata } from "@/lib/seo/page-metadata";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 import { getCatalogPage } from "@/lib/stories";
 
@@ -36,6 +36,8 @@ export async function generateMetadata({
 			title: `${t("title")} — Fabaluna`,
 			description: t("lead"),
 			lang,
+			// Each language's own section word (/de/geschichten ↔ /en/stories).
+			versions: sectionLanguagePaths("stories"),
 		}),
 	};
 }

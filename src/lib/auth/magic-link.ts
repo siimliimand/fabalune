@@ -57,7 +57,8 @@ export function createMagicLinkSender(
 		//    initOpenNextCloudflareForDev) and `opennextjs-cloudflare preview`
 		//    load bindings from .dev.vars, which sets NEXTJS_ENV=development.
 		if (env.NEXTJS_ENV === "development") {
-			console.log(`[magic-link] dev mode, link for ${data.email}: ${data.url}`);
+			// No recipient address in logs (privacy) — the link alone suffices locally.
+			console.log(`[magic-link] dev mode, sign-in link: ${data.url}`);
 			return;
 		}
 

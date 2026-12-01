@@ -3,6 +3,7 @@ import {
 	BACKUP_PAGE_SIZE,
 	backupKey,
 	frameBackup,
+	redactRow,
 	retentionDeletions,
 } from "./plan";
 
@@ -49,7 +50,16 @@ async function discoverTables(db: D1Database): Promise<string[]> {
 }
 
 /**
- * All rows of one table, LIMIT/OFFSET pagination until a short page. The
+ * Column alias carrying the paging cursor; stripped from every row before
+ * framing. `rowid` itself is not part of `SELECT *` unless a column aliases
+ * it, so it is selected explicitly under a name no table uses.
+ */
+const CURSOR_COLUMN = "__backup_rowid";
+
+/**
+ * All rows of one table, keyset-paged on `rowid` in ascending order until a
+ * short page (stable: LIMIT/OFFSET without ORDER BY may skip or repeat rows
+ * between pages). Credential columns are redacted per row (./plan.ts). The
  * identifier is quoted (doubled inner quotes) — the name comes from
  * sqlite_schema, but quoting is free and makes the statement safe by
  * construction.
@@ -60,12 +70,19 @@ async function readTableRows(
 ): Promise<Array<Record<string, unknown>>> {
 	const quoted = `"${table.replaceAll('"', '""')}"`;
 	const rows: Array<Record<string, unknown>> = [];
-	for (let offset = 0; ; offset += BACKUP_PAGE_SIZE) {
+	let cursor = Number.MIN_SAFE_INTEGER;
+	for (;;) {
 		const { results } = await db
-			.prepare(`SELECT * FROM ${quoted} LIMIT ? OFFSET ?`)
-			.bind(BACKUP_PAGE_SIZE, offset)
+			.prepare(
+				`SELECT rowid AS ${CURSOR_COLUMN}, * FROM ${quoted} WHERE rowid > ? ORDER BY rowid LIMIT ?`,
+			)
+			.bind(cursor, BACKUP_PAGE_SIZE)
 			.all<Record<string, unknown>>();
-		rows.push(...results);
+		for (const result of results) {
+			const { [CURSOR_COLUMN]: rowid, ...row } = result;
+			cursor = Number(rowid);
+			rows.push(redactRow(table, row));
+		}
 		if (results.length < BACKUP_PAGE_SIZE) {
 			return rows;
 		}
@@ -102,6 +119,10 @@ export async function runDatabaseBackup(
 	}
 
 	const key = backupKey(deps.deploymentEnv, nowMs);
+	// TODO(memory): the whole export is held in memory and written with one
+	// put(). Fine for the launch catalog (well under the 128 MB isolate
+	// limit); once the export nears tens of MB, stream it through an R2
+	// multipart upload (createMultipartUpload, ≥5 MiB parts) table by table.
 	await deps.bucket.put(key, frameBackup(deps.deploymentEnv, nowMs, tables), {
 		httpMetadata: { contentType: "application/x-ndjson" },
 	});

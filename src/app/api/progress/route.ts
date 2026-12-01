@@ -8,6 +8,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getDb } from "@/db/client";
 import { handleProgressLoad, handleProgressSave, type ProgressDeps } from "@/lib/accounts/progress";
+import { configuredAuthUrl, refuseCrossOrigin } from "@/lib/auth/same-origin";
 import { getAuth } from "@/lib/auth/server";
 
 async function deps(request: Request): Promise<ProgressDeps> {
@@ -29,5 +30,10 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+	// Same-origin gate first (harden-review-findings 2.1).
+	const refused = refuseCrossOrigin(request, [configuredAuthUrl(getCloudflareContext().env)]);
+	if (refused) {
+		return refused;
+	}
 	return handleProgressSave(request, await deps(request));
 }

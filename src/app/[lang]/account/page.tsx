@@ -91,7 +91,13 @@ export default async function AccountPage({ params }: { params: Promise<{ lang: 
 	}
 
 	const favorites = await listFavoriteStories(getDb(), session.user.id, lang);
-	const storiesBase = sectionPath(lang, "stories");
+	// Each favorite links under ITS OWN version's language tree: the query
+	// falls back to another language's version when the viewer's is missing
+	// or restricted, and that slug only resolves under its own prefix. A
+	// version in a language this deployment does not serve has no page —
+	// it is listed unlinked rather than linked to a 404.
+	const favoriteHref = (favorite: { lang: string; slug: string }): string | null =>
+		isLang(favorite.lang) ? `${sectionPath(favorite.lang, "stories")}/${favorite.slug}` : null;
 	const weeklyOptIn = await getWeeklyOptIn(getDb(), session.user.id);
 
 	return (
@@ -109,20 +115,28 @@ export default async function AccountPage({ params }: { params: Promise<{ lang: 
 					<p className="mt-2 text-sm text-neutral-500">{strings.favoritesEmpty}</p>
 				) : (
 					<ul className="mt-3 space-y-2">
-						{favorites.map((favorite) => (
-							<li key={favorite.storyId}>
-								<Link
-									href={`${storiesBase}/${favorite.slug}`}
-									className="underline hover:no-underline"
-								>
-									{favorite.title}
-								</Link>
-								<span className="text-sm text-neutral-500">
-									{" · "}
-									{favorite.type === "book" ? "📖" : "📕"}
-								</span>
-							</li>
-						))}
+						{favorites.map((favorite) => {
+							const href = favoriteHref(favorite);
+							return (
+								<li key={favorite.storyId}>
+									{href === null ? (
+										<span>{favorite.title}</span>
+									) : (
+										<Link
+											href={href}
+											hrefLang={favorite.lang}
+											className="underline hover:no-underline"
+										>
+											{favorite.title}
+										</Link>
+									)}
+									<span className="text-sm text-neutral-500">
+										{" · "}
+										{favorite.type === "book" ? "📖" : "📕"}
+									</span>
+								</li>
+							);
+						})}
 					</ul>
 				)}
 			</section>
