@@ -73,13 +73,22 @@ describe("languageSitemapEntries", () => {
 		expect(pigs?.alternates).toBeUndefined();
 	});
 
-	it("closes with the static pages, timestamp-less", () => {
-		const about = entries[entries.length - 2];
-		const policy = entries[entries.length - 1];
-		expect(about?.url).toBe("https://fabaluna.com/en/about");
-		expect(policy?.url).toBe("https://fabaluna.com/en/editorial-policy");
-		expect(about?.lastModified).toBeUndefined();
-		expect(policy?.lastModified).toBeUndefined();
+	it("carries every static page, timestamp-less, position-independent", () => {
+		// Asserted by URL (not array position) so appending pages cannot
+		// silently break the pin (add-legal-pages task 3.1).
+		const staticPaths = [
+			"/en/about",
+			"/en/editorial-policy",
+			"/en/terms",
+			"/en/privacy",
+			"/en/refund",
+			"/en/imprint",
+		];
+		for (const path of staticPaths) {
+			const entry = entries.find((candidate) => candidate.url === `https://fabaluna.com${path}`);
+			expect(entry, `missing static page ${path}`).toBeDefined();
+			expect(entry?.lastModified).toBeUndefined();
+		}
 	});
 });
 

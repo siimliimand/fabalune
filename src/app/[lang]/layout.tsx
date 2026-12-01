@@ -79,12 +79,24 @@ export default async function LangLayout({
 			<AnalyticsBeacon token={analyticsToken} />
 			<footer className="border-t border-neutral-200 py-6 text-xs text-neutral-500">
 				<p>{t("footerNote")}</p>
-				<p className="mt-2 flex gap-3">
+				<p className="mt-2 flex flex-wrap gap-3">
 					<Link href={`/${lang}/about`} className="underline hover:no-underline">
 						{t("about")}
 					</Link>
 					<Link href={`/${lang}/editorial-policy`} className="underline hover:no-underline">
 						{t("editorialPolicy")}
+					</Link>
+					<Link href={`/${lang}/terms`} className="underline hover:no-underline">
+						{t("terms")}
+					</Link>
+					<Link href={`/${lang}/privacy`} className="underline hover:no-underline">
+						{t("privacy")}
+					</Link>
+					<Link href={`/${lang}/refund`} className="underline hover:no-underline">
+						{t("refund")}
+					</Link>
+					<Link href={`/${lang}/imprint`} className="underline hover:no-underline">
+						{t("imprint")}
 					</Link>
 				</p>
 			</footer>

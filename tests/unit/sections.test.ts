@@ -20,6 +20,15 @@ describe("resolveSection (task 1.2)", () => {
 		}
 	});
 
+	it("reserves the four legal page segments (add-legal-pages)", () => {
+		// Structural pin: the legal pages are literal folders under [lang];
+		// removing one from the reserved list would let [section] swallow it.
+		expect(RESERVED_PAGE_SEGMENTS).toContain("terms");
+		expect(RESERVED_PAGE_SEGMENTS).toContain("privacy");
+		expect(RESERVED_PAGE_SEGMENTS).toContain("refund");
+		expect(RESERVED_PAGE_SEGMENTS).toContain("imprint");
+	});
+
 	it("rejects arbitrary junk", () => {
 		expect(resolveSection("en", "")).toBeNull();
 		expect(resolveSection("en", "Stories")).toBeNull(); // case-sensitive segment

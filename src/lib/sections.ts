@@ -8,7 +8,8 @@
  * an unknown word means the page does not exist (localization spec "Localized
  * section segment").
  *
- * Literal pages (`/about`, `/editorial-policy`) sit beside the dynamic
+ * Literal pages (`/about`, `/editorial-policy`, the legal pages `/terms`,
+ * `/privacy`, `/refund`, `/imprint`) sit beside the dynamic
  * `[section]` folder; Next.js resolves static segments first, and the
  * validator below rejects their names even if a future section word collided
  * with one — adding a literal top-level page therefore only requires
@@ -28,7 +29,14 @@ const SECTION_WORDS: Record<Lang, readonly [Section, string][]> = {
 };
 
 /** Literal page segments that `[section]` must never swallow. */
-export const RESERVED_PAGE_SEGMENTS = ["about", "editorial-policy"] as const;
+export const RESERVED_PAGE_SEGMENTS = [
+	"about",
+	"editorial-policy",
+	"terms",
+	"privacy",
+	"refund",
+	"imprint",
+] as const;
 
 /**
  * The validated section for a raw `[section]` value, or null when the value

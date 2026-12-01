@@ -7,7 +7,15 @@
 	},
 	"files": {
 		"ignoreUnknown": true,
-		"includes": ["**", "!cloudflare-env.d.ts", "!drizzle", "!**/*.svg", "!.github", "!.opencode"]
+		"includes": [
+			"**",
+			"!cloudflare-env.d.ts",
+			"!drizzle",
+			"!**/*.svg",
+			"!.github",
+			"!.opencode",
+			"!.claude"
+		]
 	},
 	"formatter": {
 		"enabled": true,

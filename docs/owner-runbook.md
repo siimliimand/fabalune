@@ -559,6 +559,22 @@ curl -X POST "https://fabaluna.com/api/admin/revalidate" -H "Authorization: Bear
 
 # 7. Uptime monitor (any free external checker) on:
 #      https://fabaluna.com/api/health          # expect {"status":"ok",...}
+
+# 8. LEGAL PAGES (add-legal-pages; REQUIRED before the Paddle LIVE
+#    application — Paddle's compliance review reads them):
+#    a) Fill the imprint placeholders: edit the `imprint` namespace in
+#       src/messages/en.json — replace every bracketed value ([Owner legal
+#       name], [Postal address], [Registry number...]) with the registered
+#       details, and update the intro note (it says the block is being
+#       completed). Deploy, then check the rendered page:
+#         curl -s https://fabaluna.com/en/imprint | grep -c "\["   # expect 0
+#    b) Review the four pages of copy (terms/privacy/refund/imprint) —
+#       they are careful plain-language drafts, NOT legal advice; adjust
+#       anything that does not match how you actually operate.
+#    c) Keep them in sync with reality as the product grows (e.g. the
+#       refund policy names Paddle as merchant of record and a voluntary
+#       14-day money-back on a first purchase — owner decisions
+#       2026-12-01; Estonian law governs; contact hello@fabaluna.com).
 ```
 
 ### The launch sequence (after 12–15 tales + 2 books are published on production)

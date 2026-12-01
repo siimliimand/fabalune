@@ -10,6 +10,10 @@
 		"stories": "Stories",
 		"about": "About",
 		"editorialPolicy": "Editorial policy",
+		"terms": "Terms",
+		"privacy": "Privacy",
+		"refund": "Refunds",
+		"imprint": "Imprint",
 		"account": "Account",
 		"footerNote": "Classic tales and books, retold for Fabaluna and narrated with AI voices under human editorial review."
 	},
@@ -99,7 +103,10 @@
 		"audioError": "The audio didn't load — check the connection and try again.",
 		"bedtime": "Bedtime mode",
 		"bedtimeOn": "Bedtime mode is on",
-		"bedtimeOff": "Bedtime mode is off"
+		"bedtimeOff": "Bedtime mode is off",
+		"positionOf": "{current} of {total}",
+		"goodNight": "The end. Good night.",
+		"listenAgain": "Listen again"
 	},
 	"locked": {
 		"title": "This episode is part of the subscription",
@@ -191,5 +198,197 @@
 		"invalidTitle": "This link is not valid",
 		"invalidBody": "The unsubscribe link is broken or outdated. Sign in and manage your email preferences on the account page.",
 		"backToAccount": "Go to your account"
+	},
+	"terms": {
+		"title": "Terms of use",
+		"updated": "Last updated 1 December 2026",
+		"paragraphs": [
+			"These terms govern your use of fabaluna.com. They are written in plain language on purpose — they are binding all the same."
+		],
+		"sections": [
+			{
+				"heading": "What Fabaluna is",
+				"paragraphs": [
+					"Fabaluna is a collection of classic children's stories: tales and books whose original texts are in the public domain, retold for today's families and narrated as audio. Every story page records the source its retelling is based on.",
+					"All audio on Fabaluna is narrated by AI voices and reviewed by a human editor before publication. We label this on every page — AI-generated narration is never presented as a human performance."
+				]
+			},
+			{
+				"heading": "Accounts",
+				"paragraphs": [
+					"You can listen to the free catalog without an account. An account is optional and exists to remember favorites and listening progress across devices, and to manage email preferences.",
+					"Accounts are for adults. You must be at least 18 years old to create one, and child profiles are not offered: Fabaluna does not knowingly collect personal data from children.",
+					"Give accurate information when you sign up, keep your sign-in methods secure, and do not share your account. You can delete your account yourself at any time on the account page."
+				]
+			},
+			{
+				"heading": "Free stories and paid subscriptions",
+				"paragraphs": [
+					"A rotating selection of stories is free to listen to. Fabaluna also offers paid subscriptions that unlock the full catalog. Prices and what is free or paid are decided by the service, never set in a checkout by the customer.",
+					"Subscriptions are billed through Paddle, which acts as merchant of record: Paddle processes the payment, the invoice and applicable taxes, and refunds. Cancellation is self-service and stops future billing. The refund policy at /refund describes your money-back rights."
+				]
+			},
+			{
+				"heading": "Using the service",
+				"paragraphs": [
+					"Fabaluna is made for personal, family use. You may stream the stories as much as you like for the children in your own home.",
+					"You may not resell or redistribute the audio or text, download or copy them in bulk, scrape the catalogue, circumvent the boundary between free and paid content, or use the service in any way that breaks the law or harms other visitors."
+				]
+			},
+			{
+				"heading": "Content and ownership",
+				"paragraphs": [
+					"The underlying classic tales are public domain. The retellings, the texts and the audio recordings produced for Fabaluna are new works; the operator holds the rights in them and licenses you a personal, non-commercial right to use the service as described here.",
+					"The classics stay classics: we claim no ownership of the public-domain originals, and story pages credit the sources we retell from."
+				]
+			},
+			{
+				"heading": "Availability and changes",
+				"paragraphs": [
+					"We work to keep Fabaluna available every night, but the service is provided without a guarantee of uninterrupted availability, and the catalog may change over time."
+				]
+			},
+			{
+				"heading": "Liability",
+				"paragraphs": [
+					"The service is provided \u201cas is\u201d. To the extent the law allows, the operator is not liable for indirect or consequential loss. Nothing in these terms limits rights you have as a consumer under mandatory law."
+				]
+			},
+			{
+				"heading": "Law and disputes",
+				"paragraphs": [
+					"These terms are governed by Estonian law, and disputes are resolved by the courts of Estonia. If mandatory consumer-protection rules of your home country apply to you, those rules remain unaffected.",
+					"If something is wrong, tell us first — most problems are solved fastest by email."
+				]
+			},
+			{
+				"heading": "Changes to these terms",
+				"paragraphs": [
+					"We may update these terms as the service evolves. Material changes are announced on the site before they take effect; continuing to use Fabaluna after that means you accept the updated terms."
+				]
+			}
+		]
+	},
+	"privacy": {
+		"title": "Privacy policy",
+		"updated": "Last updated 1 December 2026",
+		"paragraphs": [
+			"This page explains, in plain language, what personal data fabaluna.com collects and why, what it never does with it, and how you stay in control. The short version: we collect almost nothing, it stays in the European Union, and you can delete everything yourself."
+		],
+		"sections": [
+			{
+				"heading": "Who is responsible",
+				"paragraphs": [
+					"The operator of fabaluna.com, named on the imprint page, is the controller of your personal data. Reach us at hello@fabaluna.com for anything privacy-related."
+				]
+			},
+			{
+				"heading": "What we collect",
+				"paragraphs": [
+					"Accounts: your email address and the records needed to sign you in (magic-link sign-ins or a Google sign-in identifier).",
+					"Your choices: the stories you mark as favorites and how far you have listened, so the site can remember them across visits.",
+					"Email, only if you opt in: your preference for the weekly story digest, and whether you have unsubscribed.",
+					"Anonymous listening counts: how often stories are started and finished, recorded without advertising identifiers and used only to understand which stories families enjoy."
+				]
+			},
+			{
+				"heading": "What we never do",
+				"paragraphs": [
+					"No advertising, no ad networks, no third-party tracking pixels, no profiling, and no selling or sharing of personal data. There is no cookie banner because there is nothing to consent to: no tracking cookies exist.",
+					"Accounts are for adults, and Fabaluna has no child profiles, so we never knowingly collect children's personal data."
+				]
+			},
+			{
+				"heading": "Where your data lives",
+				"paragraphs": [
+					"Personal data is stored in Cloudflare's European Union infrastructure (database and storage in the EU). Transactional email, such as sign-in links and the weekly digest, is sent through Resend.",
+					"Some things never leave your device: your player position and bedtime preference are kept in your browser's local storage on purpose, and are not sent anywhere."
+				]
+			},
+			{
+				"heading": "AI services",
+				"paragraphs": [
+					"Fabaluna's stories are retold and narrated with the help of AI services. Those services receive story text only — never your personal data."
+				]
+			},
+			{
+				"heading": "How long we keep things",
+				"paragraphs": [
+					"Account data is kept until you delete it. Anonymous listening events are kept at most 35 days and then only in aggregate form."
+				]
+			},
+			{
+				"heading": "Your rights, and deleting your account",
+				"paragraphs": [
+					"You can delete your account yourself on the account page. Deletion erases your email address, favorites, progress and email preferences right away and anonymizes the listening counts, keeping only what the law may require us to retain.",
+					"For anything else — a copy of your data, a correction, a question — email hello@fabaluna.com. If you are in the EU or EEA and unsatisfied, you may also contact your national data-protection authority; in Estonia it is Andmekaitse Inspektsioon."
+				]
+			},
+			{
+				"heading": "Cookies",
+				"paragraphs": [
+					"The only cookie is the strictly necessary session cookie that keeps you signed in. Site statistics, if enabled, are cookieless and anonymous page counts."
+				]
+			}
+		]
+	},
+	"refund": {
+		"title": "Refund policy",
+		"updated": "Last updated 1 December 2026",
+		"paragraphs": [
+			"Fabaluna subscriptions are sold through Paddle, which acts as merchant of record: Paddle processes your payment, issues the invoice, handles taxes and carries out refunds."
+		],
+		"sections": [
+			{
+				"heading": "14-day money-back guarantee",
+				"paragraphs": [
+					"If a first subscription purchase is not right for your family, tell us within 14 days of buying it and we will refund it in full — no explanation needed, no forms to fight with."
+				]
+			},
+			{
+				"heading": "Your statutory withdrawal right",
+				"paragraphs": [
+					"As an EU or EEA consumer you also have a statutory 14-day right of withdrawal when you buy a digital service. The money-back guarantee is in addition to that right and never reduces it: exercising either one gets you the same thing, a full refund of the purchase."
+				]
+			},
+			{
+				"heading": "Cancelling and renewals",
+				"paragraphs": [
+					"You can cancel your subscription yourself at any time, and cancellation always stops future charges. The paid period you have already started simply runs to its end.",
+					"If a renewal charge took you by surprise, contact us within 14 days of it — we treat those case by case, and your statutory consumer rights always apply in full."
+				]
+			},
+			{
+				"heading": "How to get a refund",
+				"paragraphs": [
+					"Email hello@fabaluna.com, or reply to the receipt email Paddle sent you. Refunds are carried out by Paddle to your original payment method; your bank may need a few days to show the money."
+				]
+			}
+		]
+	},
+	"imprint": {
+		"title": "Imprint",
+		"updated": "Last updated 1 December 2026",
+		"paragraphs": [
+			"This page identifies the operator of fabaluna.com. The operator's registered details are being completed: fields in square brackets are placeholders and will be replaced before commercial launch."
+		],
+		"operator": {
+			"heading": "Operator",
+			"fields": [
+				{ "label": "Legal name", "value": "[Owner legal name]" },
+				{ "label": "Address", "value": "[Postal address]" },
+				{ "label": "Country of establishment", "value": "Estonia" },
+				{ "label": "Registration", "value": "[Registry number, if registered]" },
+				{ "label": "Contact", "value": "hello@fabaluna.com" }
+			]
+		},
+		"sections": [
+			{
+				"heading": "Contact",
+				"paragraphs": [
+					"Questions about the service, these legal pages or your data: hello@fabaluna.com. We answer personally — there is no support bureaucracy here."
+				]
+			}
+		]
 	}
 }

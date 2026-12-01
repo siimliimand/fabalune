@@ -85,7 +85,8 @@ export function sitemapXml(entries: readonly SitemapEntry[]): string {
 /**
  * Every indexable page of one language, in sitemap order: the language
  * home, the catalog, the collection hubs, the story and episode pages, and
- * the static About / editorial-policy pages. Story `lastmod` is the master
+ * the static About / editorial-policy / legal pages (terms, privacy,
+ * refund, imprint). Story `lastmod` is the master
  * row's update time; hubs use their creation time; the timestamp-less
  * static pages omit `lastmod` (optional in the protocol). Stories with
  * published siblings carry their alternates cluster.
@@ -157,6 +158,11 @@ export function languageSitemapEntries(
 		{ url: siteUrl(origin, `/${lang}/about`) },
 		{ url: siteUrl(origin, `/${lang}/editorial-policy`) },
 	);
+	// The legal pages (add-legal-pages) are indexable public static pages,
+	// timestamp-less like the other static entries.
+	for (const page of ["terms", "privacy", "refund", "imprint"] as const) {
+		entries.push({ url: siteUrl(origin, `/${lang}/${page}`) });
+	}
 	return entries;
 }
 

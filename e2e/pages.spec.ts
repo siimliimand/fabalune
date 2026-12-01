@@ -256,6 +256,7 @@ test("the 404 paths all refuse to render", async ({ request }) => {
 		["an out-of-range episode", `${BOOK_PATH}/99`],
 		["an episode address of a tale", `${TALE_PATH}/1`],
 		["an unknown collection", "/en/collections/does-not-exist"],
+		["an unknown language on a legal page", "/xx/terms"],
 	];
 	for (const [label, path] of cases) {
 		const response = await request.get(path);
@@ -270,6 +271,46 @@ test("the about and editorial-policy pages render from the message copy", async 
 	await page.goto("/en/editorial-policy");
 	await expect(page.getByRole("heading", { name: "Editorial policy" })).toBeVisible();
 	await expect(page.getByText(/public-domain source/i).first()).toBeVisible();
+});
+
+test("the four legal pages render from the message copy (add-legal-pages)", async ({ page }) => {
+	await page.goto("/en/terms");
+	await expect(page.getByRole("heading", { name: "Terms of use" })).toBeVisible();
+	await expect(page.getByText(/narrated by AI voices/i).first()).toBeVisible();
+	await expect(page.getByText(/Estonian law/i).first()).toBeVisible();
+
+	await page.goto("/en/privacy");
+	await expect(page.getByRole("heading", { name: "Privacy policy" })).toBeVisible();
+	await expect(page.getByText(/no cookie banner/i).first()).toBeVisible();
+	await expect(page.getByText(/Andmekaitse Inspektsioon/i).first()).toBeVisible();
+
+	await page.goto("/en/refund");
+	await expect(page.getByRole("heading", { name: "Refund policy" })).toBeVisible();
+	await expect(page.getByText(/14-day money-back/i).first()).toBeVisible();
+	await expect(page.getByText(/merchant of record/i).first()).toBeVisible();
+
+	await page.goto("/en/imprint");
+	await expect(page.getByRole("heading", { name: "Imprint" })).toBeVisible();
+	// Placeholder discipline: unsupplied operator fields are visibly
+	// bracketed (spec: the page never silently publishes an empty legal
+	// identity).
+	await expect(page.getByText("[Owner legal name]")).toBeVisible();
+	await expect(page.getByText("hello@fabaluna.com").first()).toBeVisible();
+});
+
+test("the footer links every page to the legal pages", async ({ page }) => {
+	await page.goto(TALE_PATH);
+	for (const [label, path] of [
+		["Terms", "/en/terms"],
+		["Privacy", "/en/privacy"],
+		["Refunds", "/en/refund"],
+		["Imprint", "/en/imprint"],
+	] as const) {
+		await expect(page.getByRole("contentinfo").getByRole("link", { name: label })).toHaveAttribute(
+			"href",
+			path,
+		);
+	}
 });
 
 test("no analytics beacon renders while its token is unconfigured (the pinned default)", async ({

@@ -149,7 +149,16 @@ test("/en/sitemap.xml lists the published pages and excludes beta/draft", async 
 	const xml = await response.text();
 
 	// Static pages of the language.
-	for (const path of ["/en", "/en/stories", "/en/about", "/en/editorial-policy"]) {
+	for (const path of [
+		"/en",
+		"/en/stories",
+		"/en/about",
+		"/en/editorial-policy",
+		"/en/terms",
+		"/en/privacy",
+		"/en/refund",
+		"/en/imprint",
+	]) {
 		expect(xml, path).toContain(`<loc>${ORIGIN}${path}</loc>`);
 	}
 	// Published stories and their addresses.
@@ -243,6 +252,13 @@ test("the about page canonicales and declares its card", async ({ page }) => {
 		"content",
 		`${ORIGIN}/og-default.png`,
 	);
+});
+
+test("a legal page canonicalises like the other static pages (add-legal-pages)", async ({
+	page,
+}) => {
+	await page.goto("/en/terms");
+	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${ORIGIN}/en/terms`);
 });
 
 // ---------------------------------------------------------------------------
