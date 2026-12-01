@@ -313,7 +313,7 @@ On the home page the player sits inside the tonight's-story card: tonight's tale
 
 ### The Language Chooser
 
-The site's front door at `/`: the wordmark (Display), one line of purpose (18px Ink Secondary), then an overline eyebrow and the languages as full-width shelf rows — 56px tall, 18px medium names in their own language, a hairline above and below each, an Ink Soft "→", hover Paper Tint. The note below is 14px Ink Soft. Vertically centered on tall screens; the bedtime control sits top right.
+The site's front door at `/`: the wordmark (Display), one line of purpose (18px Ink Secondary), three plain bullet points saying what the site is (public-domain classics retold, every retelling reviewed by a person, AI voices with no ads or trackers — Body, Ink Secondary), then an overline eyebrow and the languages as full-width shelf rows — at least 56px tall, the name in its own language (18px medium) over a one-line lead written in that language (14px Ink Secondary), a hairline above and below each, an Ink Soft "→", hover Paper Tint. The note below is 14px Ink Soft. The shared site footer closes the page (AI-narration disclosure + legal links), with no analytics beacon. Vertically centered on tall screens; the bedtime control sits top right.
 
 ## Do's and Don'ts
 

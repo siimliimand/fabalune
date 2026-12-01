@@ -2,7 +2,13 @@
 	"chooser": {
 		"tagline": "Classic stories for children, told aloud.",
 		"heading": "Choose your language",
-		"note": "More languages are on the way."
+		"note": "More languages are on the way.",
+		"rowLead": "Classic stories for children, told aloud.",
+		"points": {
+			"classics": "Public-domain classics and chapter books, retold for children.",
+			"reviewed": "Every retelling is reviewed by a person before it is published.",
+			"voices": "Narrated by AI voices. No ads, no trackers, no child profiles."
+		}
 	},
 	"nav": {
 		"siteName": "Fabaluna",

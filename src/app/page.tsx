@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { BedtimeToggle } from "@/components/player/BedtimeToggle";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { DEFAULT_LANG, ENABLED_LANGUAGES, LANGUAGE_NAMES } from "@/lib/languages";
 import { BEDTIME_BOOTSTRAP_SCRIPT } from "@/lib/player/bedtime";
+import { organizationNode, websiteNode } from "@/lib/seo/jsonld";
 import { socialMetadata } from "@/lib/seo/page-metadata";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 
@@ -41,12 +44,19 @@ export async function generateMetadata(): Promise<Metadata> {
 	};
 }
 
-export default function LanguageChooserPage() {
-	const links = ENABLED_LANGUAGES.map((lang) => ({
-		lang,
-		name: LANGUAGE_NAMES[lang],
-		href: `/${lang}`,
-	}));
+export default async function LanguageChooserPage() {
+	// Each row's one-line lead is read from THAT language's own catalog, so a
+	// German parent reads German before the tap. Locale pinned explicitly:
+	// the page stays static (no request-scoped API).
+	const links = await Promise.all(
+		ENABLED_LANGUAGES.map(async (lang) => ({
+			lang,
+			name: LANGUAGE_NAMES[lang],
+			href: `/${lang}`,
+			lead: (await getTranslations({ locale: lang, namespace: "chooser" }))("rowLead"),
+		})),
+	);
+	const origin = await getSiteUrl();
 	// The chooser is a public page too (refine-bedtime-ritual decision 2): it
 	// runs the same pre-paint bootstrap, sits inside .bedtime-scope and
 	// offers the bedtime control — an evening visitor's first screen is dark.
@@ -54,7 +64,12 @@ export default function LanguageChooserPage() {
 		<div className="bedtime-scope mx-auto flex min-h-screen max-w-xl flex-col px-4">
 			{/* biome-ignore lint/security/noDangerouslySetInnerHtml: the bootstrap is a fixed string built in src/lib/player/bedtime.ts — no user input can reach it — and an INLINE script is the point: it must run before first paint. Allowed by the nonce-free CSP of public pages. */}
 			<script dangerouslySetInnerHTML={{ __html: BEDTIME_BOOTSTRAP_SCRIPT }} />
+			<JsonLd node={websiteNode({ url: origin, inLanguage: [...ENABLED_LANGUAGES] })} />
+			<JsonLd node={organizationNode({ url: origin, description: DESCRIPTION })} />
 			<ChooserCopy links={links} />
+			{/* The shared footer: AI-narration disclosure + legal links. No
+			    analytics beacon here — the chooser must not track. */}
+			<SiteFooter lang={DEFAULT_LANG} />
 		</div>
 	);
 }
@@ -62,7 +77,7 @@ export default function LanguageChooserPage() {
 async function ChooserCopy({
 	links,
 }: {
-	links: Array<{ lang: string; name: string; href: string }>;
+	links: Array<{ lang: string; name: string; href: string; lead: string }>;
 }) {
 	const t = await getTranslations({ locale: DEFAULT_LANG, namespace: "chooser" });
 	const player = await getTranslations({ locale: DEFAULT_LANG, namespace: "player" });
@@ -74,9 +89,14 @@ async function ChooserCopy({
 			{/* The Night Shelf's front door: the name, one line of purpose, and the
 			    languages as shelf rows — full-width, hairline-drawn, 56 px tall,
 			    the thumb's target on a phone. No imagery (DESIGN.md). */}
-			<main className="flex flex-1 flex-col justify-center pb-16">
+			<main className="flex flex-1 flex-col justify-center pb-10">
 				<h1 className="text-3xl font-semibold tracking-tight">Fabaluna</h1>
 				<p className="mt-3 max-w-prose text-lg text-neutral-700">{t("tagline")}</p>
+				<ul className="mt-6 max-w-prose list-disc space-y-1 pl-5 text-neutral-700">
+					<li>{t("points.classics")}</li>
+					<li>{t("points.reviewed")}</li>
+					<li>{t("points.voices")}</li>
+				</ul>
 				<nav aria-labelledby="chooser-heading" className="mt-10">
 					<h2
 						id="chooser-heading"
@@ -91,9 +111,12 @@ async function ChooserCopy({
 									href={link.href}
 									hrefLang={link.lang}
 									lang={link.lang}
-									className="flex min-h-14 items-center justify-between px-1 text-lg font-medium transition-colors hover:bg-neutral-100"
+									className="flex min-h-14 items-center justify-between gap-3 px-1 py-2 transition-colors hover:bg-neutral-100"
 								>
-									{link.name}
+									<span className="flex flex-col">
+										<span className="text-lg font-medium">{link.name}</span>
+										<span className="text-sm text-neutral-600">{link.lead}</span>
+									</span>
 									<span aria-hidden="true" className="text-neutral-500">
 										→
 									</span>

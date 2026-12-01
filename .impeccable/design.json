@@ -403,8 +403,8 @@
 			"name": "Language Row",
 			"kind": "nav",
 			"refersTo": "card",
-			"description": "The chooser's shelf row: full-width, 56px tall, hairline above and below, the language named in its own language.",
-			"html": "<a class=\"ds-lang-row\" href=\"#\" lang=\"en\">English <span aria-hidden=\"true\">→</span></a>",
+			"description": "The chooser's shelf row: full-width, 56px tall, hairline above and below, the language named in its own language over a one-line lead in that language.",
+			"html": "<a class=\"ds-lang-row\" href=\"#\" lang=\"en\"><span style=\"display:flex;flex-direction:column\">English <small style=\"font:400 14px/20px system-ui;color:#525252\">Classic stories for children, told aloud.</small></span><span aria-hidden=\"true\">→</span></a>",
 			"css": ".ds-lang-row { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 4px; border-top: 1px solid #e5e5e5; border-bottom: 1px solid #e5e5e5; color: #171717; font: 500 18px/28px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-decoration: none; transition: background-color 150ms; } .ds-lang-row:hover { background: #f5f5f5; } .ds-lang-row span { color: #737373; }"
 		}
 	],

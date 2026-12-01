@@ -33,6 +33,48 @@ test("the root address serves the language chooser", async ({ page }) => {
 	await expect(german).toBeVisible();
 	await expect(german).toHaveAttribute("href", "/de");
 	await expect(page.getByText("Placeholder home page.")).toHaveCount(0);
+
+	// Enrich-language-chooser: each row carries a lead in its own language.
+	await expect(german).toContainText("Klassische Geschichten für Kinder");
+	await expect(german).toHaveAttribute("lang", "de");
+	await expect(english).toContainText("Classic stories for children");
+
+	// The up-front statement, incl. the AI-voices disclosure.
+	await expect(page.getByText("Narrated by AI voices. No ads, no trackers")).toBeVisible();
+
+	// The shared footer: disclosure line + legal links that resolve.
+	const footer = page.getByRole("contentinfo");
+	await expect(footer).toContainText("narrated with AI voices");
+	for (const name of ["Terms", "Privacy", "Refunds", "Imprint"]) {
+		await expect(footer.getByRole("link", { name })).toBeVisible();
+	}
+	await expect(footer.getByRole("link", { name: "Imprint" })).toHaveAttribute(
+		"href",
+		"/en/imprint",
+	);
+
+	// WebSite + Organization structured data parses.
+	const nodes = await page
+		.locator('script[type="application/ld+json"]')
+		.evaluateAll((els) => els.map((el) => JSON.parse(el.textContent ?? "")));
+	expect(nodes.map((n) => n["@type"]).sort()).toEqual(["Organization", "WebSite"]);
+});
+
+test("the chooser does not redirect or track, whatever the browser prefers", async ({
+	browser,
+}) => {
+	const context = await browser.newContext({ locale: "de-DE" });
+	const page = await context.newPage();
+	const requests: string[] = [];
+	page.on("request", (r) => requests.push(new URL(r.url()).pathname));
+	const response = await page.goto("/");
+	expect(response?.status()).toBe(200);
+	expect(new URL(page.url()).pathname).toBe("/");
+	expect(requests.some((p) => p.startsWith("/api/") || p.includes("beacon"))).toBe(false);
+	// Even on a short phone the first language row is in view.
+	await page.setViewportSize({ width: 375, height: 667 });
+	await expect(page.getByRole("link", { name: "English" })).toBeInViewport();
+	await context.close();
 });
 
 test("an unknown story slug renders 404", async ({ request }) => {

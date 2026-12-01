@@ -2,7 +2,8 @@
 	"chooser": {
 		"tagline": "Klassische Geschichten für Kinder, vorgelesen.",
 		"heading": "Sprache wählen",
-		"note": "Weitere Sprachen sind auf dem Weg."
+		"note": "Weitere Sprachen sind auf dem Weg.",
+		"rowLead": "Klassische Geschichten für Kinder, vorgelesen."
 	},
 	"nav": {
 		"siteName": "Fabaluna",

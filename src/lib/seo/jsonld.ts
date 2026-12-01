@@ -123,7 +123,7 @@ export function breadcrumbNode(origin: string, items: readonly BreadcrumbItem[])
 }
 
 /** The WebSite node of a language home. */
-export function websiteNode(input: { url: string; inLanguage: string }): JsonLdNode {
+export function websiteNode(input: { url: string; inLanguage: string | string[] }): JsonLdNode {
 	return {
 		"@context": "https://schema.org",
 		"@type": "WebSite",

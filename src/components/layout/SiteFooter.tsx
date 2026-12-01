@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import type { Lang } from "@/lib/languages";
+
+/**
+ * The site footer shared by the language tree and the root chooser: the
+ * mandatory AI-narration disclosure line plus the info and legal links
+ * (legal spec "Legal pages reachable and discoverable"; AGENTS.md: the
+ * "Narrated by AI voices" label is mandatory everywhere).
+ *
+ * The locale is pinned explicitly so the footer is safe outside `[lang]`
+ * (the chooser has no `setRequestLocale`) and keeps that page static. It
+ * deliberately carries no analytics beacon — the chooser must not track.
+ */
+const LINKS = [
+	{ path: "about", key: "about" },
+	{ path: "editorial-policy", key: "editorialPolicy" },
+	{ path: "terms", key: "terms" },
+	{ path: "privacy", key: "privacy" },
+	{ path: "refund", key: "refund" },
+	{ path: "imprint", key: "imprint" },
+] as const;
+
+export async function SiteFooter({ lang }: { lang: Lang }) {
+	const t = await getTranslations({ locale: lang, namespace: "nav" });
+	return (
+		<footer className="border-t border-neutral-200 py-6 text-xs text-neutral-500">
+			<p>{t("footerNote")}</p>
+			<p className="mt-2 flex flex-wrap gap-3">
+				{LINKS.map((link) => (
+					<Link
+						key={link.path}
+						href={`/${lang}/${link.path}`}
+						className="underline hover:no-underline"
+					>
+						{t(link.key)}
+					</Link>
+				))}
+			</p>
+		</footer>
+	);
+}

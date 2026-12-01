@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AnalyticsBeacon } from "@/components/analytics/AnalyticsBeacon";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { BedtimeToggle } from "@/components/player/BedtimeToggle";
 import { readAnalyticsToken } from "@/lib/analytics/web-beacon";
 import { isLang } from "@/lib/languages";
@@ -85,29 +86,7 @@ export default async function LangLayout({
 			{/* Cookieless Web Analytics beacon while its token is configured
 			    (launch-free-mvp design decision 5) — renders nothing otherwise. */}
 			<AnalyticsBeacon token={analyticsToken} />
-			<footer className="border-t border-neutral-200 py-6 text-xs text-neutral-500">
-				<p>{t("footerNote")}</p>
-				<p className="mt-2 flex flex-wrap gap-3">
-					<Link href={`/${lang}/about`} className="underline hover:no-underline">
-						{t("about")}
-					</Link>
-					<Link href={`/${lang}/editorial-policy`} className="underline hover:no-underline">
-						{t("editorialPolicy")}
-					</Link>
-					<Link href={`/${lang}/terms`} className="underline hover:no-underline">
-						{t("terms")}
-					</Link>
-					<Link href={`/${lang}/privacy`} className="underline hover:no-underline">
-						{t("privacy")}
-					</Link>
-					<Link href={`/${lang}/refund`} className="underline hover:no-underline">
-						{t("refund")}
-					</Link>
-					<Link href={`/${lang}/imprint`} className="underline hover:no-underline">
-						{t("imprint")}
-					</Link>
-				</p>
-			</footer>
+			<SiteFooter lang={lang} />
 		</div>
 	);
 }
