@@ -20,7 +20,7 @@ This should land before the launch deploy (`launch-free-mvp` 5.2), when the root
 - **The site footer on the chooser:**
   - the AI-narration disclosure line;
   - About, Editorial policy, Terms, Privacy, Refunds and Imprint, linked to the default language's pages.
-  
+
   The footer is shared with the language tree, so the two cannot drift.
 - **Organization and website structured data** on the root, the same nodes the language homes already emit.
 - **Unchanged:**

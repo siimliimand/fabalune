@@ -9,6 +9,7 @@ The chooser was critiqued in `refine-bedtime-ritual` (Night Shelf character, not
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Meet the baseline legal footer requirement and the AGENTS.md AI-label rule on `/`.
 - Give a cold visitor the three facts that earn trust (classics retold, human-reviewed, AI voices with no ads or trackers) before they choose.
 - Address each language's speakers in their own language within the row they will tap.
@@ -16,6 +17,7 @@ The chooser was critiqued in `refine-bedtime-ritual` (Night Shelf character, not
 - Keep the page static, untracked, guess-free and image-free.
 
 **Non-Goals:**
+
 - Catalog counts, featured titles or "tonight's story" on the root. These need production data, which a build-time prerender cannot read. They are deferred until the content gate fills the shelf; a later change can add tag-driven revalidation.
 - Remembering the last chosen language, or reordering by `Accept-Language`. This is an open owner decision, not part of this change.
 - Naming upcoming languages, which would be a public roadmap commitment.
