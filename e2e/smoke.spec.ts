@@ -21,14 +21,17 @@ const REPO_ROOT = join(fileURLToPath(new URL("..", import.meta.url)));
 
 test("the root address serves the language chooser", async ({ page }) => {
 	// The root is the static language chooser (localization spec): exactly
-	// the enabled languages, each named in its own language. English only
-	// today — a disabled language must not appear.
+	// the enabled languages, each named in its own language. English and
+	// German (German enabled 2026-12-01) — a disabled language must not
+	// appear.
 	await page.goto("/");
 	await expect(page.getByRole("heading", { name: "Fabaluna" })).toBeVisible();
 	const english = page.getByRole("link", { name: "English" });
 	await expect(english).toBeVisible();
 	await expect(english).toHaveAttribute("href", "/en");
-	await expect(page.getByRole("link", { name: "Deutsch" })).toHaveCount(0);
+	const german = page.getByRole("link", { name: "Deutsch" });
+	await expect(german).toBeVisible();
+	await expect(german).toHaveAttribute("href", "/de");
 	await expect(page.getByText("Placeholder home page.")).toHaveCount(0);
 });
 
@@ -48,8 +51,9 @@ test("an unknown language segment renders 404", async ({ request }) => {
 
 test("the home address of a disabled language renders 404", async ({ request }) => {
 	// Localization spec, chooser scenario "Disabled language requested
-	// directly": /de is not enabled — the page does not exist.
-	const response = await request.get("/de");
+	// directly": /et is not enabled (Estonian is excluded from Fabaluna
+	// entirely) — the page does not exist.
+	const response = await request.get("/et");
 	expect(response.status()).toBe(404);
 });
 

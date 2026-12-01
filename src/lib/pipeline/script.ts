@@ -113,7 +113,11 @@ export function findMixedVoiceLines(
 			continue;
 		}
 		const remainder = line.text
-			// Quoted speech in every quote style the scripts use.
+			// Quoted speech in every quote style the scripts use. German „…“
+			// pairs must strip FIRST — their closing “ is the same codepoint
+			// as the English opening “, so an English-first pass mispairs
+			// across quotes and swallows the narration between them.
+			.replace(/„[^”"“»]*[”"“»]/g, " ")
 			.replace(/[“"][^”"]*[”"]/g, " ")
 			.replace(/«[^»]*»/g, " ")
 			// Punctuation left behind by the strip is not narration.

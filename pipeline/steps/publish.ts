@@ -16,7 +16,7 @@
 import { z } from "zod";
 import { r2KeySchema } from "../../src/lib/audio/r2-key";
 import { catalogTags, collectionTags, storyTags } from "../../src/lib/cache-tags";
-import type { Lang } from "../../src/lib/languages";
+import { isLang, type Lang } from "../../src/lib/languages";
 import { evaluatePublishGates, type GateRefusal } from "../../src/lib/pipeline/publish-gates";
 import { sectionPath } from "../../src/lib/sections";
 import type { PipelineIo } from "../context";
@@ -102,6 +102,17 @@ export async function runPublish(
 ): Promise<PublishResult> {
 	const now = Date.now();
 	const lang = options.lang === "" ? manifest.lang : options.lang;
+
+	// Enablement precondition (found publishing the German version,
+	// 2026-12-01): a language that is not an ENABLED site language cannot
+	// build its public addresses (sectionPath has no section words) — the
+	// publish crashes mid-write instead of refusing. Fail loudly BEFORE any
+	// write; enabling the language is the site change that unblocks this.
+	if (!isLang(lang)) {
+		throw new Error(
+			`cannot publish "${lang}" — it is not an enabled site language (ENABLED_LANGUAGES in src/lib/languages.ts). Enable the language on the site first, then publish.`,
+		);
+	}
 
 	// --- Load the facts the gates judge ------------------------------------
 	const [story] = await io.d1.rows(

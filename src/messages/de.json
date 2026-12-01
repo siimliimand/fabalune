@@ -1,0 +1,404 @@
+{
+	"chooser": {
+		"tagline": "Klassische Geschichten für Kinder, vorgelesen.",
+		"heading": "Sprache wählen",
+		"note": "Weitere Sprachen sind auf dem Weg."
+	},
+	"nav": {
+		"siteName": "Fabaluna",
+		"home": "Start",
+		"stories": "Geschichten",
+		"about": "Über uns",
+		"editorialPolicy": "Redaktionsgrundsätze",
+		"terms": "Nutzungsbedingungen",
+		"privacy": "Datenschutz",
+		"refund": "Rückerstattungen",
+		"imprint": "Impressum",
+		"account": "Konto",
+		"footerNote": "Klassische Märchen und Bücher, neu erzählt für Fabaluna und mit KI-Stimmen unter menschlicher redaktioneller Prüfung gelesen."
+	},
+	"home": {
+		"tonightsStory": "Die Geschichte des Abends",
+		"tonightLead": "Eine Gutenacht-Auswahl aus unserem Regal, jede Nacht neu gewählt.",
+		"highlights": "Weitere Geschichten",
+		"browseAll": "Alle Geschichten ansehen",
+		"listen": "Anhören",
+		"metaTitle": "Fabaluna — klassische Geschichten für Kinder, vorgelesen",
+		"metaDescription": "Gemeinfreie Klassiker, neu erzählt für Kinder und mit KI-Stimmen gelesen. Jeden Abend eine neue Gutenacht-Geschichte.",
+		"empty": "Die Geschichten werden noch vorbereitet. Bitte schauen Sie bald wieder vorbei."
+	},
+	"catalog": {
+		"title": "Alle Geschichten",
+		"lead": "Jedes Märchen und jedes Buch auf Fabaluna, kostenlos zum Lesen.",
+		"countNone": "Noch keine Geschichten",
+		"countOne": "1 Geschichte",
+		"countMany": "{count} Geschichten",
+		"empty": "Keine Geschichten passen zu diesen Filtern.",
+		"filters": {
+			"legend": "Geschichten filtern",
+			"clear": "Filter zurücksetzen",
+			"toggle": "Filter",
+			"toggleActive": "Filter ({count})",
+			"type": {
+				"label": "Art",
+				"all": "Alle Arten",
+				"tale": "Märchen",
+				"book": "Bücher"
+			},
+			"collection": {
+				"label": "Sammlung",
+				"all": "Alle Sammlungen"
+			},
+			"age": {
+				"label": "Alter",
+				"any": "Beliebig",
+				"from": "Ab",
+				"to": "bis"
+			},
+			"length": {
+				"label": "Hördauer",
+				"all": "Beliebige Länge",
+				"short": "Unter {max} Min.",
+				"medium": "{min}–{max} Min.",
+				"long": "Über {min} Min."
+			}
+		}
+	},
+	"story": {
+		"typeTale": "Märchen",
+		"typeBook": "Buch",
+		"ages": "Ab {min}–{max} Jahren",
+		"minutes": "Etwa {minutes} Minuten Hörzeit",
+		"minutesApprox": "ca. {minutes} Min.",
+		"noLengthEstimate": "Hördauer wird noch bekannt gegeben",
+		"episodes": "Kapitel",
+		"episode": "Kapitel {number}",
+		"free": "Kostenlos",
+		"paid": "Mit Abo",
+		"listen": "Diese Geschichte anhören",
+		"listenEpisode": "Kapitel {number} anhören",
+		"audioPending": "Die Audiofassung dieser Geschichte ist unterwegs.",
+		"readAloud": "Geschichte lesen",
+		"previousEpisode": "Vorheriges Kapitel",
+		"nextEpisode": "Nächstes Kapitel",
+		"allEpisodes": "Alle Kapitel",
+		"startWithFirstFree": "Mit Kapitel {number} starten · Kostenlos",
+		"startWithFirst": "Mit Kapitel {number} starten",
+		"fromCollection": "Aus der Sammlung „{name}“",
+		"partOf": "Aus der Sammlung",
+		"collections": "Sammlungen",
+		"relatedStories": "Ähnliche Geschichten",
+		"inThisCollection": "Geschichten aus dieser Sammlung",
+		"collectionEmpty": "Noch keine Geschichten in dieser Sammlung.",
+		"breadcrumbHome": "Start",
+		"breadcrumbStories": "Geschichten"
+	},
+	"player": {
+		"fallback": "Ihr Browser unterstützt das Audio-Element nicht.",
+		"narrationNote": "Gelesen mit KI-Stimmen.",
+		"play": "Abspielen",
+		"pause": "Pause",
+		"seek": "Spulen",
+		"sleep": "Einschlaf-Timer",
+		"sleepOff": "Aus",
+		"sleepMinutes": "{minutes} Min.",
+		"sleepEndOfEpisode": "Am Ende stoppen",
+		"lockedNextHint": "Das nächste Kapitel gehört zum Abo — sein Text bleibt kostenlos lesbar.",
+		"audioError": "Das Audio konnte nicht geladen werden — prüfen Sie die Verbindung und versuchen Sie es erneut.",
+		"bedtime": "Gutenacht-Modus",
+		"bedtimeShort": "Gutenacht",
+		"positionOf": "{current} von {total}",
+		"goodNight": "Schluss für heute. Gute Nacht.",
+		"listenAgain": "Erneut anhören"
+	},
+	"locked": {
+		"title": "Dieses Kapitel gehört zum Abo",
+		"body": "Fabaluna-Abonnenten hören jedes Kapitel jedes Buchs, mit neuen Kapiteln, sobald sie gelesen sind. Der Text unten bleibt kostenlos lesbar.",
+		"note": "Abos starten in Kürze — bis dahin lesen Sie einfach weiter.",
+		"signInHint": "Favoriten und geräteübergreifendes Weitershören gibt es mit einem kostenlosen Konto.",
+		"signIn": "Anmelden"
+	},
+	"beta": {
+		"label": "Beta",
+		"note": "Diese Sprachfassung ist in der Beta: Sie ist vor der vollständigen redaktionellen Prüfung lesbar und wird noch nicht Suchmaschinen gezeigt."
+	},
+	"disclosure": {
+		"title": "Über diese Geschichte",
+		"retoldEditedBy": "Gemeinfreier Klassiker, neu erzählt mit KI und redigiert von {name}.",
+		"retold": "Gemeinfreier Klassiker, neu erzählt mit KI.",
+		"narrated": "Gelesen mit KI-Stimmen.",
+		"reviewedBy": "Geprüft von {name}",
+		"policyLink": "Wie wir redigieren"
+	},
+	"about": {
+		"title": "Über Fabaluna",
+		"paragraphs": [
+			"Fabaluna bringt die klassischen Geschichten der Gemeinfreiheit zu den Familien von heute: Märchen und Abenteuerbücher, Gutenacht-Favoriten — neu erzählt in frischer, klarer Sprache für Kinder und mit KI-Stimmen vorgelesen.",
+			"Jede Geschichte auf Fabaluna stammt aus einer geprüften gemeinfreien Quelle, wird als neues Werk neu erzählt statt kopiert, und durchläuft eine menschliche redaktionelle Prüfung, bevor sie erscheint. Jede Geschichtsseite trägt einen „Über diese Geschichte“-Hinweis, der sagt, wer die Fassung geprüft hat, die Sie lesen.",
+			"Fabaluna ist ein kleines, unabhängiges Projekt. Es gibt keine Werbung und keine Tracker; Konten sind für Erwachsene, und das Audio kennzeichnet seine KI-Stimmen überall, wo es spielt."
+		]
+	},
+	"editorialPolicy": {
+		"title": "Redaktionsgrundsätze",
+		"paragraphs": [
+			"Jede Fabaluna-Geschichte wird aus einer gemeinfreien Quelle neu erzählt, die auf der Geschichtsseite verzeichnet ist: die Sammlung, aus der sie stammt, ihre Referenz und Hinweise zum rechtlichen Status der Quelle.",
+			"Neuerzählungen sind neue Werke, die für Fabaluna geschrieben werden. Sie geben weder den Quelltext noch eine moderne Ausgabe wörtlich wieder; eine automatische Ähnlichkeitsprüfung und die menschliche Prüfung bewachen diese Regel vor der Veröffentlichung.",
+			"Jede Sprachfassung wird von einem Muttersprachler geprüft, bevor Suchmaschinen sie indexieren dürfen. Fassungen, die noch auf diese Prüfung warten, sind als „Beta“ markiert, bleiben außerhalb der Suchergebnisse und bleiben lesbar.",
+			"Geschichtsseiten tragen eine empfohlene Altersspanne und eine geschätzte Hördauer, damit Familien wählen können, was zum Abend passt. Audiofassungen kennzeichnen jederzeit, dass die Stimmen KI-generiert sind.",
+			"Diese Grundsätze sind bewusst in einfacher Sprache gehalten: Sollten Sie je eine Seite finden, die sie bricht, sagt Ihnen die Über-uns-Seite, wie Sie uns erreichen."
+		]
+	},
+	"notFound": {
+		"title": "Diese Seite existiert nicht",
+		"body": "Die Adresse ist vielleicht vertippt, oder die Geschichte ist in dieser Sprache nicht verfügbar.",
+		"backHome": "Zurück zu den Geschichten"
+	},
+	"signin": {
+		"title": "Anmelden",
+		"lead": "Behalten Sie Ihre Favoriten und Ihre Hörposition geräteübergreifend — mit einem kostenlosen Konto.",
+		"emailLabel": "E-Mail",
+		"sendLink": "Anmeldelink senden",
+		"sending": "Wird gesendet…",
+		"sent": "Wenn sich diese Adresse anmelden kann, ist ein Link unterwegs. Er funktioniert einmal und läuft nach 5 Minuten ab.",
+		"sendError": "Der Anmeldelink konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+		"googleButton": "Mit Google anmelden",
+		"googleRedirecting": "Weiterleitung…",
+		"googleError": "Die Google-Anmeldung ist gerade nicht verfügbar.",
+		"widgetLabel": "Sicherheitsprüfung"
+	},
+	"account": {
+		"title": "Ihr Konto",
+		"signInPrompt": "Melden Sie sich an, um Ihre Favoriten zu sehen und Ihre Hörposition geräteübergreifend zu behalten.",
+		"signInAction": "Zur Anmeldung",
+		"signedInAs": "Angemeldet als",
+		"favoritesTitle": "Favoriten",
+		"favoritesEmpty": "Noch keine Favoriten — tippen Sie auf das Herz bei einer Geschichte, um sie hier zu behalten.",
+		"signOut": "Abmelden",
+		"deleteTitle": "Konto löschen",
+		"deleteBody": "Das Löschen Ihres Kontos entfernt Ihre Favoriten, Ihre gespeicherten Hörpositionen und Ihre E-Mail-Einstellungen aus unserer Datenbank und vergisst, welche Ereignisse Ihre waren. Dies kann nicht rückgängig gemacht werden.",
+		"deleteConfirmLabel": "Tippen Sie {email} zur Bestätigung",
+		"deleteButton": "Mein Konto löschen",
+		"deleting": "Wird gelöscht…",
+		"deleteCancelFirst": "Ihr Abo ist noch aktiv. Bitte kündigen Sie es zuerst, und löschen Sie dann Ihr Konto.",
+		"deleteError": "Das Konto konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
+		"favoriteRemove": "Aus Favoriten entfernen",
+		"favoriteAdd": "Zu Favoriten hinzufügen",
+		"favoriteSignIn": "Zum Speichern von Favoriten anmelden",
+		"emailTitle": "Wöchentliche Geschichten-E-Mail",
+		"emailBody": "Einmal pro Woche senden wir Ihnen gern eine kurze E-Mail mit den Geschichten, die seit Ihrem letzten Besuch erschienen sind. Kein Tracking, ein Klick genügt zum Stoppen.",
+		"emailOptIn": "Senden Sie mir die wöchentliche Geschichten-E-Mail",
+		"emailSaved": "Gespeichert.",
+		"emailError": "Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+		"emailSessionLost": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um Ihre E-Mail-Einstellungen zu ändern."
+	},
+	"feed": {
+		"channelTitle": "Fabaluna — Klassische Geschichten für Kinder",
+		"showDescription": "Klassische gemeinfreie Märchen, neu erzählt für Kinder und mit KI-Stimmen unter menschlicher redaktioneller Prüfung gelesen. Jede Folge ist eine vollständige Geschichte, kostenlos zum Anhören. Die gesamte Bibliothek aus Märchen und Kapitelbüchern finden Sie auf fabaluna.com.",
+		"episodeDescription": "{summary}\n\nLesen Sie die Geschichte und hören Sie sie auf {url}. Neu erzählt und gelesen mit KI-Stimmen, geprüft von einem menschlichen Redakteur."
+	},
+	"unsubscribe": {
+		"confirmedTitle": "Sie sind abgemeldet",
+		"confirmedBody": "Sie erhalten die wöchentliche Geschichten-E-Mail nicht mehr. Anders überlegt? Derselbe Schalter findet sich auf Ihrer Kontoseite.",
+		"invalidTitle": "Dieser Link ist ungültig",
+		"invalidBody": "Der Abmeldelink ist fehlerhaft oder veraltet. Melden Sie sich an und verwalten Sie Ihre E-Mail-Einstellungen auf der Kontoseite.",
+		"backToAccount": "Zu Ihrem Konto"
+	},
+	"terms": {
+		"title": "Nutzungsbedingungen",
+		"updated": "Stand: 1. Dezember 2026",
+		"paragraphs": [
+			"Diese Bedingungen regeln Ihre Nutzung von fabaluna.com. Sie sind bewusst in einfacher Sprache geschrieben — genauso verbindlich sind sie dadurch."
+		],
+		"sections": [
+			{
+				"heading": "Was Fabaluna ist",
+				"paragraphs": [
+					"Fabaluna ist eine Sammlung klassischer Kindergeschichten: Märchen und Bücher, deren Originaltexte gemeinfrei sind, neu erzählt für die Familien von heute und als Audio gelesen. Jede Geschichtsseite verzeichnet die Quelle, auf der ihre Neuerzählung beruht.",
+					"Sämtliches Audio auf Fabaluna wird mit KI-Stimmen gelesen und vor der Veröffentlichung von einem menschlichen Redakteur geprüft. Wir kennzeichnen das auf jeder Seite — KI-generiertes Lesen wird nie als menschliche Darbietung ausgegeben."
+				]
+			},
+			{
+				"heading": "Konten",
+				"paragraphs": [
+					"Das kostenlose Angebot können Sie ohne Konto anhören. Ein Konto ist optional und dient dazu, Favoriten und Hörfortschritt geräteübergreifend zu merken sowie E-Mail-Einstellungen zu verwalten.",
+					"Konten sind für Erwachsene. Sie müssen mindestens 18 Jahre alt sein, um eines anzulegen; Kinderprofile werden nicht angeboten: Fabaluna erhebt wissentlich keine personenbezogenen Daten von Kindern.",
+					"Geben Sie bei der Anmeldung korrekte Angaben an, halten Sie Ihre Anmeldewege sicher und teilen Sie Ihr Konto nicht. Sie können Ihr Konto jederzeit selbst auf der Kontoseite löschen."
+				]
+			},
+			{
+				"heading": "Kostenlose Geschichten und bezahlte Abos",
+				"paragraphs": [
+					"Eine wechselnde Auswahl von Geschichten ist kostenlos anhörbar. Fabaluna bietet zusätzlich bezahlte Abos an, die das gesamte Angebot freischalten. Preise und was kostenlos oder bezahlt ist, entscheidet der Dienst — nie der Kunde im Checkout.",
+					"Abos werden über Paddle abgerechnet, das als Händler des Rekords auftritt: Paddle verarbeitet Zahlung, Rechnung und anfallende Steuern sowie Rückerstattungen. Die Kündigung erfolgt in Selbstbedienung und stoppt künftige Abbuchungen. Die Rückerstattungsrichtlinien unter /refund beschreiben Ihre Geld-zurück-Ansprüche."
+				]
+			},
+			{
+				"heading": "Nutzung des Dienstes",
+				"paragraphs": [
+					"Fabaluna ist für den persönlichen Familiengebrauch gemacht. Sie dürfen die Geschichten so oft hören, wie Sie mögen — für die Kinder in Ihrem eigenen Haushalt.",
+					"Sie dürfen das Audio oder den Text nicht weiterverkaufen oder weiterverbreiten, nicht massenhaft herunterladen oder kopieren, das Angebot nicht abgreifen (Scraping), die Grenze zwischen kostenlosen und bezahlten Inhalten nicht umgehen und den Dienst nicht auf eine Weise nutzen, die gegen Recht verstößt oder anderen Besuchern schadet."
+				]
+			},
+			{
+				"heading": "Inhalte und Eigentum",
+				"paragraphs": [
+					"Die zugrundeliegenden klassischen Märchen sind gemeinfrei. Die Neuerzählungen, die Texte und die für Fabaluna produzierten Audioaufnahmen sind neue Werke; der Betreiber hält die Rechte daran und räumt Ihnen ein persönliches, nichtkommerzielles Nutzungsrecht am Dienst im hier beschriebenen Umfang ein.",
+					"Die Klassiker bleiben Klassiker: An den gemeinfreien Originalen melden wir kein Eigentum an, und die Geschichtsseiten nennen die Quellen, aus denen wir neu erzählen."
+				]
+			},
+			{
+				"heading": "Verfügbarkeit und Änderungen",
+				"paragraphs": [
+					"Wir arbeiten daran, Fabaluna jede Nacht verfügbar zu halten, aber der Dienst wird ohne Garantie für unterbrechungsfreie Verfügbarkeit bereitgestellt, und das Angebot kann sich im Lauf der Zeit ändern."
+				]
+			},
+			{
+				"heading": "Haftung",
+				"paragraphs": [
+					"Der Dienst wird „wie besehen“ bereitgestellt. Soweit das Gesetz es zulässt, haftet der Betreiber nicht für indirekte oder Folgeschäden. Nichts in diesen Bedingungen schränkt Rechte ein, die Ihnen als Verbraucherin oder Verbraucher nach zwingendem Recht zustehen."
+				]
+			},
+			{
+				"heading": "Recht und Streitfälle",
+				"paragraphs": [
+					"Diese Bedingungen unterliegen estnischem Recht; Streitfälle werden vor den Gerichten Estlands ausgetragen. Soweit zwingende verbraucherschützende Vorschriften Ihres Heimatlandes für Sie gelten, bleiben diese unberührt.",
+					"Wenn etwas nicht stimmt, sagen Sie es uns zuerst — die meisten Probleme lösen sich per E-Mail am schnellsten."
+				]
+			},
+			{
+				"heading": "Änderungen dieser Bedingungen",
+				"paragraphs": [
+					"Wir können diese Bedingungen weiterentwickeln. Wesentliche Änderungen kündigen wir auf der Seite an, bevor sie wirksam werden; die weitere Nutzung von Fabaluna danach bedeutet, dass Sie die aktualisierten Bedingungen akzeptieren."
+				]
+			}
+		]
+	},
+	"privacy": {
+		"title": "Datenschutzerklärung",
+		"updated": "Stand: 1. Dezember 2026",
+		"paragraphs": [
+			"Diese Seite erklärt in einfacher Sprache, welche personenbezogenen Daten fabaluna.com erhebt und warum, was damit niemals passiert und wie Sie die Kontrolle behalten. Die Kurzfassung: Wir erheben fast nichts, die Daten bleiben in der Europäischen Union, und Sie können alles selbst löschen."
+		],
+		"sections": [
+			{
+				"heading": "Wer verantwortlich ist",
+				"paragraphs": [
+					"Der Betreiber von fabaluna.com, benannt auf der Impressumsseite, ist Verantwortlicher für Ihre personenbezogenen Daten. Erreichen Sie uns bei allem rund um Datenschutz unter hello@fabaluna.com."
+				]
+			},
+			{
+				"heading": "Was wir erheben",
+				"paragraphs": [
+					"Konten: Ihre E-Mail-Adresse und die Unterlagen, die für Ihre Anmeldung nötig sind (Magic-Link-Anmeldungen oder eine Google-Anmeldekennung).",
+					"Ihre Entscheidungen: die Geschichten, die Sie als Favoriten markieren, und wie weit Sie gehört haben, damit die Seite sie über Besuche hinweg merken kann.",
+					"E-Mail, nur mit Ihrer Zustimmung: Ihre Einstellung zum wöchentlichen Geschichtsüberblick und ob Sie sich abgemeldet haben.",
+					"Anonyme Hörzahlen: wie oft Geschichten gestartet und zu Ende gehört werden, erfasst ohne Werbe-Kennungen und nur genutzt, um zu verstehen, welche Geschichten Familien mögen."
+				]
+			},
+			{
+				"heading": "Was wir nie tun",
+				"paragraphs": [
+					"Keine Werbung, keine Werbenetzwerke, keine Tracking-Pixel von Dritten, kein Profiling und kein Verkauf oder Teilen personenbezogener Daten. Es gibt keinen Cookie-Banner, weil es nichts zu zustimmen gibt: Tracking-Cookies existieren nicht.",
+					"Konten sind für Erwachsene, und Fabaluna hat keine Kinderprofile — wir erheben wissentlich keine personenbezogenen Daten von Kindern."
+				]
+			},
+			{
+				"heading": "Wo Ihre Daten liegen",
+				"paragraphs": [
+					"Personenbezogene Daten liegen in Cloudflares Infrastruktur in der Europäischen Union (Datenbank und Speicher in der EU). Transaktions-E-Mails wie Anmeldelinks und der wöchentliche Überblick werden über Resend versendet.",
+					"Einiges verlässt Ihr Gerät nie: Ihre Hörposition und Ihre Gutenacht-Einstellung bleiben absichtlich im lokalen Speicher Ihres Browsers und werden nirgendwohin gesendet."
+				]
+			},
+			{
+				"heading": "KI-Dienste",
+				"paragraphs": [
+					"Fabalunas Geschichten werden mit Hilfe von KI-Diensten neu erzählt und gelesen. Diese Dienste erhalten ausschließlich Geschichtentext — niemals Ihre persönlichen Daten."
+				]
+			},
+			{
+				"heading": "Wie lange wir Dinge aufbewahren",
+				"paragraphs": [
+					"Kontodaten bleiben, bis Sie sie löschen. Anonyme Hörereignisse bleiben höchstens 35 Tage und danach nur noch in zusammengefasster Form."
+				]
+			},
+			{
+				"heading": "Ihre Rechte und die Löschung Ihres Kontos",
+				"paragraphs": [
+					"Sie können Ihr Konto selbst auf der Kontoseite löschen. Die Löschung entfernt Ihre E-Mail-Adresse, Favoriten, Ihren Fortschritt und Ihre E-Mail-Einstellungen sofort und anonymisiert die Hörzahlen — behalten wird nur, was das Recht uns unter Umständen zur Aufbewahrung verlangt.",
+					"Für alles andere — eine Kopie Ihrer Daten, eine Berichtigung, eine Frage — schreiben Sie an hello@fabaluna.com. Wenn Sie in der EU oder dem EWR sind und unzufrieden, können Sie sich auch an Ihre nationale Datenschutzbehörde wenden; in Estland ist das die Andmekaitse Inspektsioon."
+				]
+			},
+			{
+				"heading": "Cookies",
+				"paragraphs": [
+					"Der einzige Cookie ist das streng notwendige Sitzungs-Cookie, das Sie angemeldet hält. Seitenstatistik, falls aktiviert, besteht aus cookiefreien, anonymen Seitenzählungen."
+				]
+			}
+		]
+	},
+	"refund": {
+		"title": "Rückerstattungsrichtlinien",
+		"updated": "Stand: 1. Dezember 2026",
+		"paragraphs": [
+			"Fabaluna-Abos werden über Paddle verkauft, das als Händler des Rekords auftritt: Paddle verarbeitet Ihre Zahlung, stellt die Rechnung aus, übernimmt Steuern und führt Rückerstattungen durch."
+		],
+		"sections": [
+			{
+				"heading": "14-tägige Geld-zurück-Garantie",
+				"paragraphs": [
+					"Wenn ein erster Abo-Kauf nicht das Richtige für Ihre Familie ist, sagen Sie es uns innerhalb von 14 Tagen nach dem Kauf, und wir erstatten ihn vollständig — ohne Begründung und ohne Formulare."
+				]
+			},
+			{
+				"heading": "Ihr gesetzliches Widerrufsrecht",
+				"paragraphs": [
+					"Als Verbraucherin oder Verbraucher in der EU oder dem EWR haben Sie beim Kauf eines digitalen Dienstes zudem ein gesetzliches 14-tägiges Widerrufsrecht. Die Geld-zurück-Garantie kommt zu diesem Recht hinzu und mindert es nie: Beides führt zum selben Ergebnis, der vollständigen Rückerstattung des Kaufs."
+				]
+			},
+			{
+				"heading": "Kündigung und Verlängerungen",
+				"paragraphs": [
+					"Sie können Ihr Abo jederzeit selbst kündigen, und eine Kündigung stoppt stets künftige Abbuchungen. Die bereits begonnene bezahlte Laufzeit läuft einfach bis zu ihrem Ende.",
+					"Falls eine Verlängerungsabbuchung Sie überrascht hat, melden Sie sich innerhalb von 14 Tagen danach — wir betrachten solche Fälle einzeln, und Ihre gesetzlichen Verbraucherrechte gelten stets uneingeschränkt."
+				]
+			},
+			{
+				"heading": "So bekommen Sie eine Rückerstattung",
+				"paragraphs": [
+					"Schreiben Sie an hello@fabaluna.com oder antworten Sie auf die Beleg-E-Mail, die Ihnen Paddle gesendet hat. Rückerstattungen führt Paddle auf Ihr ursprüngliches Zahlungsmittel durch; Ihre Bank braucht dafür unter Umständen ein paar Tage."
+				]
+			}
+		]
+	},
+	"imprint": {
+		"title": "Impressum",
+		"updated": "Stand: 1. Dezember 2026",
+		"paragraphs": [
+			"Diese Seite nennt den Betreiber von fabaluna.com: die SeoWeb OÜ, eine estnische Gesellschaft mit beschränkter Haftung (osaühing), eingetragen im estnischen Handelsregister."
+		],
+		"operator": {
+			"heading": "Betreiber",
+			"fields": [
+				{ "label": "Firmenname", "value": "SeoWeb OÜ" },
+				{ "label": "Vorstand", "value": "Siim Liimand" },
+				{ "label": "Registernummer", "value": "12629973 (estnisches Handelsregister)" },
+				{ "label": "Umsatzsteuer-Identifikationsnummer", "value": "EE102203190" },
+				{
+					"label": "Anschrift",
+					"value": "Saadjärve tee 5, Saadjärve küla, Tartu vald, Tartu maakond 60524, Estland"
+				},
+				{ "label": "Gründungsland", "value": "Estland" },
+				{ "label": "Kontakt", "value": "hello@fabaluna.com" },
+				{ "label": "Telefon", "value": "+372 5647 1230" }
+			]
+		},
+		"sections": [
+			{
+				"heading": "Kontakt",
+				"paragraphs": [
+					"Fragen zum Dienst, zu diesen Rechtsseiten oder zu Ihren Daten: hello@fabaluna.com. Wir antworten persönlich — hier gibt es keine Support-Bürokratie."
+				]
+			}
+		]
+	}
+}

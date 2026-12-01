@@ -29,6 +29,7 @@ export const OG_IMAGE_ALT = "Fabaluna — classic stories for children, told alo
 /** The og:locale of each enabled language (Open Graph uses underscores). */
 export const OGRAPH_LOCALES: Record<Lang, string> = {
 	en: "en_US",
+	de: "de_DE",
 };
 
 export type SocialMetadataInput = {

@@ -113,6 +113,30 @@ describe("findMixedVoiceLines (one voice per line)", () => {
 		expect(findMixedVoiceLines(script)).toEqual([]);
 	});
 
+	it("strips German „…“ quote pairs (a German narration remainder still flags)", () => {
+		// The de-Hänsel-und-Gretel case: the German closing “ is the English
+		// opening “, so the English-only pass mispairs across quotes.
+		const script = parseSpeakerScript({
+			lines: [
+				{
+					speaker: "Hexe",
+					tone: "curious",
+					pause_after_ms: 300,
+					text: "„Nein, da ist der Brotkasten.“ Die Hexe drehte sich um.",
+				},
+				{
+					speaker: "Narrator",
+					tone: "warm",
+					pause_after_ms: 300,
+					text: "„Das Essen reicht nicht“, sagten die Kinder.",
+				},
+			],
+		});
+		expect(findMixedVoiceLines(script)).toEqual([
+			{ line: 1, speaker: "Hexe", remainder: "Die Hexe drehte sich um" },
+		]);
+	});
+
 	it("validateScript names the mixed line as a problem", () => {
 		const bad = {
 			lines: [{ speaker: "Pig", tone: "cheerful", pause_after_ms: 0, text: "“No,” said the pig." }],

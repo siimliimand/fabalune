@@ -184,8 +184,12 @@ test("/en/sitemap.xml lists the published pages and excludes beta/draft", async 
 });
 
 test("a disabled language has no sitemap", async ({ request }) => {
-	const response = await request.get("/de/sitemap.xml");
-	expect(response.status()).toBe(404);
+	// German is enabled (2026-12-01) and HAS a sitemap; Estonian is
+	// excluded from Fabaluna entirely and never gets one.
+	const german = await request.get("/de/sitemap.xml");
+	expect(german.status()).toBe(200);
+	const disabled = await request.get("/et/sitemap.xml");
+	expect(disabled.status()).toBe(404);
 });
 
 // ---------------------------------------------------------------------------
@@ -315,8 +319,12 @@ test("/en/podcast.xml serves a directory-ready RSS channel of the free tales", a
 });
 
 test("a disabled language has no podcast feed", async ({ request }) => {
-	const response = await request.get("/de/podcast.xml");
-	expect(response.status()).toBe(404);
+	// German is enabled (2026-12-01) and has its own channel; Estonian
+	// (excluded from Fabaluna) never does.
+	const german = await request.get("/de/podcast.xml");
+	expect(german.status()).toBe(200);
+	const disabled = await request.get("/et/podcast.xml");
+	expect(disabled.status()).toBe(404);
 });
 
 test("the committed podcast channel art is served", async ({ request }) => {

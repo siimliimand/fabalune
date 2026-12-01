@@ -2,8 +2,8 @@
  * The localized `[section]` route segment (design decision 1, plan decision E).
  *
  * Public story addresses are `/[lang]/[section]/…`, where `section` is a word
- * configured per language (English: `stories`, `collections`); German arrives
- * with Stage 3 (`geschichten`, `sammlungen`). The segment is a dynamic route
+ * configured per language (English: `stories`, `collections`; German:
+ * `geschichten`, `sammlungen`). The segment is a dynamic route
  * parameter, so every value must be validated against the language's words —
  * an unknown word means the page does not exist (localization spec "Localized
  * section segment").
@@ -25,6 +25,10 @@ const SECTION_WORDS: Record<Lang, readonly [Section, string][]> = {
 	en: [
 		["stories", "stories"],
 		["collections", "collections"],
+	],
+	de: [
+		["stories", "geschichten"],
+		["collections", "sammlungen"],
 	],
 };
 
