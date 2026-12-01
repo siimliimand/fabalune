@@ -152,11 +152,21 @@
 	// bindings sharing a namespace_id on one account share counters, so
 	// staging uses 1001 and production 1002. BINDINGS ARE NOT INHERITED:
 	// restated in both environments below.
+	// LISTEN_LIMITER (harden-review-findings task 2.2): the unauthenticated
+	// /api/listen beacon, 60 POSTs per 60 s per IP — a playing tab sends a
+	// handful per minute (milestones, size-5 flushes, page-hide), so only
+	// scripted floods hit it. Same namespace rules as above: staging 1003,
+	// production 1004.
 	"ratelimits": [
 		{
 			"name": "AUTH_LIMITER",
 			"namespace_id": "1001",
 			"simple": { "limit": 30, "period": 60 }
+		},
+		{
+			"name": "LISTEN_LIMITER",
+			"namespace_id": "1003",
+			"simple": { "limit": 60, "period": 60 }
 		}
 	],
 
@@ -241,6 +251,11 @@
 					"name": "AUTH_LIMITER",
 					"namespace_id": "1001",
 					"simple": { "limit": 30, "period": 60 }
+				},
+				{
+					"name": "LISTEN_LIMITER",
+					"namespace_id": "1003",
+					"simple": { "limit": 60, "period": 60 }
 				}
 			]
 		},
@@ -328,6 +343,11 @@
 					"name": "AUTH_LIMITER",
 					"namespace_id": "1002",
 					"simple": { "limit": 30, "period": 60 }
+				},
+				{
+					"name": "LISTEN_LIMITER",
+					"namespace_id": "1004",
+					"simple": { "limit": 60, "period": 60 }
 				}
 			]
 		}

@@ -18,6 +18,8 @@ const db = drizzle(env.DB, { schema });
 const USER = "ee-user-optin";
 const USER_B = "ee-user-b";
 const USER_C = "ee-user-c";
+/** A user id with a valid token but no user row (a deleted account). */
+const GHOST = "ee-user-ghost";
 const KEY = "ee-test-signing-key";
 
 const anonymous = () => ({ db, getSession: async () => null });
@@ -43,7 +45,15 @@ beforeAll(async () => {
 	await applyD1Migrations(env.DB, migrations);
 	await db
 		.delete(schema.emailPreferences)
-		.where(inArray(schema.emailPreferences.userId, [USER, USER_B, USER_C]));
+		.where(inArray(schema.emailPreferences.userId, [USER, USER_B, USER_C, GHOST]));
+	// The token path only writes for users that exist (a deleted account's
+	// ghost token is a no-op), so the fixtures carry real user rows.
+	await db.delete(schema.user).where(inArray(schema.user.id, [USER, USER_B, USER_C]));
+	await db
+		.insert(schema.user)
+		.values(
+			[USER, USER_B, USER_C].map((id) => ({ id, name: "Email Test", email: `${id}@example.com` })),
+		);
 });
 
 describe("POST /api/email-preferences (task 2.1)", () => {
@@ -124,6 +134,14 @@ describe("unsubscribeByToken (task 2.2)", () => {
 		expect(row?.weeklyOptIn).toBe(false);
 		// The stamp stays: inert while off, cleared on re-opt-in.
 		expect(row?.lastEmailedAt).toBe(2);
+	});
+
+	it("is a no-op for a valid token whose user no longer exists", async () => {
+		const token = await signUnsubscribeToken(GHOST, KEY);
+		// Answers ok (the page does not reveal whether the account exists)…
+		expect((await unsubscribeByToken(db, token, KEY)).ok).toBe(true);
+		// …but writes nothing: no preference row resurrected for a wiped user.
+		expect(await preferenceOf(GHOST)).toBeNull();
 	});
 
 	it("refuses tampered, wrong-key and malformed tokens without writing", async () => {

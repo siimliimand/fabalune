@@ -6,6 +6,7 @@ import {
 	backupKey,
 	frameBackup,
 	parseBackupKey,
+	redactRow,
 	retentionDeletions,
 } from "../../src/lib/backup/plan";
 
@@ -14,7 +15,7 @@ import {
 // task 1.1).
 describe("backup plan", () => {
 	describe("applicationTables", () => {
-		it("keeps every application table, sorted", () => {
+		it("keeps every application table except session/verification, sorted", () => {
 			expect(
 				applicationTables([
 					{ name: "session" },
@@ -22,7 +23,13 @@ describe("backup plan", () => {
 					{ name: "stories" },
 					{ name: "cron_heartbeats" },
 				]),
-			).toEqual(["cron_heartbeats", "session", "stories", "user"]);
+			).toEqual(["cron_heartbeats", "stories", "user"]);
+		});
+
+		it("excludes session and verification (credentials, not data)", () => {
+			expect(
+				applicationTables([{ name: "verification" }, { name: "session" }, { name: "account" }]),
+			).toEqual(["account"]);
 		});
 
 		it("excludes SQLite internals by prefix", () => {
@@ -172,7 +179,36 @@ describe("backup plan", () => {
 		});
 	});
 
-	it("page size is a positive bounded number (executor loops LIMIT/OFFSET)", () => {
+	describe("redactRow", () => {
+		it("nulls OAuth tokens on account rows and keeps everything else", () => {
+			const row = {
+				id: "a1",
+				provider_id: "google",
+				account_id: "g-1",
+				access_token: "at",
+				refresh_token: "rt",
+				id_token: "it",
+				scope: "email",
+			};
+			expect(redactRow("account", row)).toEqual({
+				id: "a1",
+				provider_id: "google",
+				account_id: "g-1",
+				access_token: null,
+				refresh_token: null,
+				id_token: null,
+				scope: "email",
+			});
+			expect(row.access_token).toBe("at"); // input not mutated
+		});
+
+		it("leaves other tables untouched", () => {
+			const row = { id: "u1", access_token: "x" };
+			expect(redactRow("user", row)).toBe(row);
+		});
+	});
+
+	it("page size is a positive bounded number (executor pages by keyset)", () => {
 		expect(BACKUP_PAGE_SIZE).toBeGreaterThan(0);
 		expect(BACKUP_PAGE_SIZE).toBeLessThanOrEqual(1000);
 	});

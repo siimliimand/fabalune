@@ -18,7 +18,13 @@
  * which serialize directly.
  */
 
-/** Rows fetched per pagination query (the executor loops until a short page). */
+/**
+ * Rows fetched per pagination query. The executor pages by keyset on `rowid`
+ * (`WHERE rowid > ? ORDER BY rowid LIMIT ?`) until a short page — a stable
+ * order, so no row is skipped or repeated between pages. No table is
+ * WITHOUT ROWID (checked against drizzle/ migrations); a future one would
+ * need primary-key paging.
+ */
 export const BACKUP_PAGE_SIZE = 500;
 
 /** Daily exports kept per environment prefix; older date keys are deleted. */
@@ -41,13 +47,51 @@ export const BACKUP_FORMAT = "fabaluna-d1-export/1";
  *     migrations FIRST, then replays data — the ledger must not be restored
  *     as if it were data, or wrangler would skip migrations it thinks ran).
  *   - `__drizzle_migrations`: drizzle-kit's local dev ledger, same reasoning.
+ *   - `session`, `verification` (better-auth): live session tokens and
+ *     pending magic-link tokens are credentials, not data worth restoring —
+ *     a restore simply signs everyone out and expires pending links, while a
+ *     leaked export could otherwise replay them (harden-review-findings 1.4).
  *
  * Everything else in sqlite_schema rides along, so future migrations are
  * backed up without touching this module (design decision 3). The OpenNext
  * tag-cache table is not here because it lives in a DIFFERENT database
  * (NEXT_TAG_CACHE_D1), which the backup never reads.
  */
-const INTERNAL_TABLE_NAMES = new Set(["d1_migrations", "__drizzle_migrations"]);
+const INTERNAL_TABLE_NAMES = new Set([
+	"d1_migrations",
+	"__drizzle_migrations",
+	"session",
+	"verification",
+]);
+
+/**
+ * Credential columns nulled in the export, per table: the OAuth tokens
+ * better-auth keeps on `account` (and the unused `password` hash column, for
+ * the same reason). A restored account still links its provider by
+ * `provider_id`/`account_id`; the tokens are re-issued at the next sign-in.
+ */
+const REDACTED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+	account: ["access_token", "refresh_token", "id_token", "password"],
+};
+
+/**
+ * The row as it goes into the export: credential columns of
+ * {@link REDACTED_COLUMNS} set to null (present-but-null, so the restore's
+ * column list stays the table's), every other value untouched.
+ */
+export function redactRow(table: string, row: Record<string, unknown>): Record<string, unknown> {
+	const columns = REDACTED_COLUMNS[table];
+	if (columns === undefined) {
+		return row;
+	}
+	const redacted = { ...row };
+	for (const column of columns) {
+		if (column in redacted) {
+			redacted[column] = null;
+		}
+	}
+	return redacted;
+}
 
 /**
  * Application table names from `sqlite_schema` rows (rows shaped

@@ -76,7 +76,9 @@ describe("createMagicLinkSender", () => {
 		);
 		// Getting past the gate shows in the dev branch: the link is logged.
 		await send({ email: ALLOWED, url: VERIFY_URL, token: "t" });
-		expect(logSpy).toHaveBeenCalledWith(expect.stringContaining(ALLOWED));
+		expect(logSpy).toHaveBeenCalledWith(expect.stringContaining(VERIFY_URL));
+		// The recipient address never reaches the log (harden-review-findings 2.6).
+		expect(logSpy).not.toHaveBeenCalledWith(expect.stringContaining(ALLOWED));
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 

@@ -49,7 +49,26 @@ const BAD_KEY = {
 	// Traversal + non-slug segments: rejected by the shared r2-key schema.
 	key: "../evil/key.mp3",
 };
+// Publication fixtures (harden-review-findings 1.3): paid chapter-2 assets of
+// BOOK in a beta (fr) and a draft (nl) language version, and of a draft story.
+const PUB = {
+	frI18nId: "stream-test-book-ci2-fr",
+	nlI18nId: "stream-test-book-ci2-nl",
+	assetFrBeta: "stream-test-asset-book-ch2-fr",
+	assetNlDraft: "stream-test-asset-book-ch2-nl",
+	frKey: "fr/stream-test/book-ch2.mp3",
+	nlKey: "nl/stream-test/book-ch2.mp3",
+	draftStoryId: "stream-test-draft",
+	draftChId: "stream-test-draft-ch2",
+	draftI18nId: "stream-test-draft-ci2",
+	assetDraftStory: "stream-test-asset-draft-ch2",
+	draftKey: "en/stream-test-draft/ch2.mp3",
+	bytes: 500,
+};
 const ALL_ASSET_IDS = [
+	PUB.assetFrBeta,
+	PUB.assetNlDraft,
+	PUB.assetDraftStory,
 	TALE.assetReady,
 	TALE.assetWip,
 	BOOK.assetCh1,
@@ -57,14 +76,17 @@ const ALL_ASSET_IDS = [
 	BAD_KEY.assetId,
 ];
 const ALL_CHAPTER_I18N_IDS = [
+	PUB.frI18nId,
+	PUB.nlI18nId,
+	PUB.draftI18nId,
 	TALE.chapterI18nId,
 	BAD_KEY.chapterI18nId,
 	BOOK.ch1I18nId,
 	BOOK.ch2I18nId,
 ];
-const ALL_CHAPTER_IDS = [TALE.chapterId, BOOK.ch1Id, BOOK.ch2Id];
-const ALL_STORY_IDS = [TALE.storyId, BOOK.storyId];
-const PRIVATE_KEYS = [TALE.key, BOOK.ch1Key, BOOK.ch2Key];
+const ALL_CHAPTER_IDS = [TALE.chapterId, BOOK.ch1Id, BOOK.ch2Id, PUB.draftChId];
+const ALL_STORY_IDS = [TALE.storyId, BOOK.storyId, PUB.draftStoryId];
+const PRIVATE_KEYS = [TALE.key, BOOK.ch1Key, BOOK.ch2Key, PUB.frKey, PUB.nlKey, PUB.draftKey];
 const PUBLIC_KEYS = [TALE.key];
 
 // With a trailing slash, to prove the handler strips it when building the
@@ -86,7 +108,7 @@ function makeDeps(overrides: Partial<StreamDeps> = {}): StreamDeps {
 	return {
 		db,
 		getSession: () => Promise.resolve(null),
-		getSubscription: () => Promise.resolve(null),
+		getSubscriptions: () => Promise.resolve([]),
 		privateBucket: env.PRIVATE_BUCKET,
 		publicBucket: env.PUBLIC_BUCKET,
 		publicAudioBaseUrl: PUBLIC_BASE,
@@ -99,8 +121,8 @@ function makeDeps(overrides: Partial<StreamDeps> = {}): StreamDeps {
 function makeEntitledDeps(overrides: Partial<StreamDeps> = {}): StreamDeps {
 	return makeDeps({
 		getSession: () => Promise.resolve({ userId: USER_ID }),
-		getSubscription: () =>
-			Promise.resolve({ status: "active", currentPeriodEnd: FIXED_NOW + 3_600_000 }),
+		getSubscriptions: () =>
+			Promise.resolve([{ status: "active", currentPeriodEnd: FIXED_NOW + 3_600_000 }]),
 		...overrides,
 	});
 }
@@ -122,6 +144,7 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 		await db.delete(schema.chapterI18n).where(inArray(schema.chapterI18n.id, ALL_CHAPTER_I18N_IDS));
 		await db.delete(schema.chapters).where(inArray(schema.chapters.id, ALL_CHAPTER_IDS));
 		await db.delete(schema.stories).where(inArray(schema.stories.id, ALL_STORY_IDS));
+		await db.delete(schema.storyI18n).where(inArray(schema.storyI18n.storyId, ALL_STORY_IDS));
 
 		const now = FIXED_NOW;
 		await db.batch([
@@ -251,6 +274,77 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 			]),
 		]);
 
+		const version = (storyId: string, lang: string, slug: string, status: string) => ({
+			storyId,
+			lang,
+			slug,
+			title: slug,
+			summary: "Fixture",
+			aboutMd: "Fixture",
+			status,
+		});
+		const asset = (id: string, chapterI18nId: string, r2Key: string) => ({
+			id,
+			chapterI18nId,
+			version: 1,
+			status: "ready",
+			r2Key,
+			bytes: PUB.bytes,
+			durationS: 60,
+			contentType: "audio/mpeg",
+		});
+		const chapterText = (id: string, chapterId: string, lang: string) => ({
+			id,
+			chapterId,
+			lang,
+			title: "Chapter 2",
+			textMd: "Text.",
+			status: "reviewed",
+		});
+		await db.batch([
+			db.insert(schema.stories).values({
+				id: PUB.draftStoryId,
+				type: "book",
+				originLang: "en",
+				sourceCollection: "gutenberg",
+				pdSourceRef: "https://www.gutenberg.org/ebooks/12",
+				pdNotes: "Stream handler fixture",
+				ageMin: 6,
+				ageMax: 10,
+				freeChapters: 1,
+				status: "draft",
+				createdAt: now,
+				updatedAt: now,
+			}),
+			db
+				.insert(schema.chapters)
+				.values({ id: PUB.draftChId, storyId: PUB.draftStoryId, number: 2 }),
+			db
+				.insert(schema.storyI18n)
+				.values([
+					version(TALE.storyId, "en", "stream-test-tale", "published"),
+					version(TALE.storyId, "de", "stream-test-tale", "published"),
+					version(BOOK.storyId, "en", "stream-test-book", "published"),
+					version(BOOK.storyId, "fr", "stream-test-book", "beta"),
+					version(BOOK.storyId, "nl", "stream-test-book", "draft"),
+					version(PUB.draftStoryId, "en", "stream-test-draft", "published"),
+				]),
+			db
+				.insert(schema.chapterI18n)
+				.values([
+					chapterText(PUB.frI18nId, BOOK.ch2Id, "fr"),
+					chapterText(PUB.nlI18nId, BOOK.ch2Id, "nl"),
+					chapterText(PUB.draftI18nId, PUB.draftChId, "en"),
+				]),
+			db
+				.insert(schema.audioAssets)
+				.values([
+					asset(PUB.assetFrBeta, PUB.frI18nId, PUB.frKey),
+					asset(PUB.assetNlDraft, PUB.nlI18nId, PUB.nlKey),
+					asset(PUB.assetDraftStory, PUB.draftI18nId, PUB.draftKey),
+				]),
+		]);
+
 		// Clean up objects from earlier runs, then put small real files with
 		// recognizable contents into the emulated buckets.
 		await Promise.all([
@@ -262,6 +356,9 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 			env.PRIVATE_BUCKET.put(BOOK.ch1Key, patternBytes(BOOK.ch1Bytes)),
 			env.PRIVATE_BUCKET.put(BOOK.ch2Key, patternBytes(BOOK.ch2Bytes)),
 			env.PUBLIC_BUCKET.put(TALE.key, patternBytes(TALE.bytes)),
+			...[PUB.frKey, PUB.nlKey, PUB.draftKey].map((key) =>
+				env.PRIVATE_BUCKET.put(key, patternBytes(PUB.bytes)),
+			),
 		]);
 	});
 
@@ -341,7 +438,7 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 		const response = await handleStream(
 			streamRequest(BOOK.assetCh2),
 			BOOK.assetCh2,
-			makeEntitledDeps({ getSubscription: () => Promise.resolve(null) }),
+			makeEntitledDeps({ getSubscriptions: () => Promise.resolve([]) }),
 		);
 		expect(response.status).toBe(403);
 		await expect(response.json()).resolves.toEqual({ error: "not entitled" });
@@ -352,12 +449,47 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 			streamRequest(BOOK.assetCh2),
 			BOOK.assetCh2,
 			makeEntitledDeps({
-				getSubscription: () =>
-					Promise.resolve({ status: "canceled", currentPeriodEnd: FIXED_NOW + 3_600_000 }),
+				getSubscriptions: () =>
+					Promise.resolve([{ status: "canceled", currentPeriodEnd: FIXED_NOW + 3_600_000 }]),
 			}),
 		);
 		expect(response.status).toBe(403);
 		await expect(response.json()).resolves.toEqual({ error: "not entitled" });
+	});
+
+	it("grants access when any of the user's subscriptions is entitled", async () => {
+		// An old canceled subscription heard from most recently must not mask
+		// a newer active one.
+		const response = await handleStream(
+			streamRequest(BOOK.assetCh2),
+			BOOK.assetCh2,
+			makeEntitledDeps({
+				getSubscriptions: () =>
+					Promise.resolve([
+						{ status: "canceled", currentPeriodEnd: FIXED_NOW - 3_600_000 },
+						{ status: "active", currentPeriodEnd: FIXED_NOW + 3_600_000 },
+					]),
+			}),
+		);
+		expect(response.status).toBe(200);
+	});
+
+	it("streams a beta language version to an entitled user", async () => {
+		const response = await handleStream(
+			streamRequest(PUB.assetFrBeta),
+			PUB.assetFrBeta,
+			makeEntitledDeps(),
+		);
+		expect(response.status).toBe(200);
+		expect(new Uint8Array(await response.arrayBuffer())).toEqual(patternBytes(PUB.bytes));
+	});
+
+	it("answers 404 for audio of a draft version or a draft story, even when entitled", async () => {
+		for (const id of [PUB.assetNlDraft, PUB.assetDraftStory]) {
+			const response = await handleStream(streamRequest(id), id, makeEntitledDeps());
+			expect(response.status).toBe(404);
+			await expect(response.json()).resolves.toEqual({ error: "not found" });
+		}
 	});
 
 	it("serves the full file at 200 when no Range header is present", async () => {

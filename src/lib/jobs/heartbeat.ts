@@ -63,12 +63,16 @@ export async function recordHeartbeat(
  * heartbeat write stays logged-not-thrown. The NEXT scheduled run always
  * proceeds. Branches may return a summary (e.g. the backup's BackupSummary)
  * — only success/failure matters to the heartbeat.
+ *
+ * `clock` is read AFTER the branch settles, so `finished_at` (and the day
+ * key) is the real finish time, not the start (harden-review-findings 1.5).
+ * Injectable for tests.
  */
 export async function runGuarded(
 	db: D1Database,
 	job: string,
 	run: () => Promise<unknown>,
-	nowMs: number = Date.now(),
+	clock: () => number = Date.now,
 ): Promise<void> {
 	let outcome: HeartbeatOutcome = "ok";
 	try {
@@ -78,7 +82,7 @@ export async function runGuarded(
 		console.error(`[${job}] failed:`, error instanceof Error ? error.message : error);
 	}
 	try {
-		await recordHeartbeat(db, job, outcome, nowMs);
+		await recordHeartbeat(db, job, outcome, clock());
 	} catch (error) {
 		console.error(
 			`[${job}] heartbeat write failed:`,

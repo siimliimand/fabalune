@@ -22,6 +22,7 @@ import {
 	clearPosition,
 	loadPosition,
 	type StoredPosition,
+	safeStorage,
 	savePosition,
 	shouldResume,
 } from "@/lib/player/resume";
@@ -87,6 +88,23 @@ export type PlayerStrings = {
 	/** The replay control's label in the good-night close. */
 	listenAgain: string;
 };
+
+/**
+ * The device-local position store, or null when the browser refuses storage
+ * (blocked site data throws on the mere `window.localStorage` read).
+ */
+function deviceStorage() {
+	return safeStorage(() => window.localStorage);
+}
+
+/** The Media Session actions this player registers (cleared on unmount). */
+const MEDIA_SESSION_ACTIONS: readonly MediaSessionAction[] = [
+	"play",
+	"pause",
+	"seekbackward",
+	"seekforward",
+	"seekto",
+];
 
 /** "m:ss", or "h:mm:ss" past an hour; "–:––" until the duration is known. */
 function formatTime(totalSeconds: number): string {
@@ -484,7 +502,7 @@ export function Player({
 		lastServerSaveAtRef.current = 0;
 		void (async () => {
 			try {
-				const local = loadPosition(window.localStorage, chapterId);
+				const local = loadPosition(deviceStorage(), chapterId);
 				const { server, signedIn } = await loadServerProgress(chapterI18nId);
 				signedInRef.current = signedIn;
 				const winner = pickResumePosition(local, server);
@@ -532,7 +550,7 @@ export function Player({
 		const onPause = () => {
 			setPlaying(false);
 			listenTracker.onPause();
-			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now(), {
+			savePosition(deviceStorage(), chapterId, audio.currentTime, Date.now(), {
 				force: true,
 			});
 			maybeSaveServer(audio.currentTime, true);
@@ -540,7 +558,7 @@ export function Player({
 		const onTimeUpdate = () => {
 			setCurrentTime(audio.currentTime);
 			listenTracker.onTimeUpdate(audio.currentTime, audio.duration);
-			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now());
+			savePosition(deviceStorage(), chapterId, audio.currentTime, Date.now());
 			maybeSaveServer(audio.currentTime, false);
 			const now = Date.now();
 			if (
@@ -565,7 +583,7 @@ export function Player({
 			setPlaying(false);
 			listenTracker.onPause();
 			// Natural completion forgets the position (task 1.2).
-			clearPosition(window.localStorage, chapterId);
+			clearPosition(deviceStorage(), chapterId);
 			// Completed flushes BEFORE the autoplay navigation below: the
 			// beacon is queued synchronously, so it survives the unload.
 			listenTracker.onEnded();
@@ -606,7 +624,7 @@ export function Player({
 		};
 		const onPageHide = () => {
 			listenTracker.onHidden();
-			savePosition(window.localStorage, chapterId, audio.currentTime, Date.now(), {
+			savePosition(deviceStorage(), chapterId, audio.currentTime, Date.now(), {
 				force: true,
 			});
 			// Last-chance server flush via sendBeacon (the /api/listen
@@ -646,6 +664,28 @@ export function Player({
 		window.addEventListener("pagehide", onPageHide);
 		document.addEventListener("visibilitychange", onVisibilityChange);
 		return () => {
+			// Client navigation mid-playback unmounts the element (which the
+			// browser then pauses — but the pause listener is gone by then):
+			// flush the listen events and keep the position, locally and on the
+			// server, exactly as pagehide would. A natural end already cleared
+			// the position and flushed, so an ended element is left alone.
+			listenTracker.onHidden();
+			if (!audio.ended && audio.currentTime > 0) {
+				savePosition(deviceStorage(), chapterId, audio.currentTime, Date.now(), {
+					force: true,
+				});
+				maybeSaveServer(audio.currentTime, true);
+			}
+			// The lock-screen controls must not keep driving a detached element.
+			if ("mediaSession" in navigator) {
+				for (const action of MEDIA_SESSION_ACTIONS) {
+					try {
+						navigator.mediaSession.setActionHandler(action, null);
+					} catch {
+						// an unsupported action throws; nothing was registered for it
+					}
+				}
+			}
 			audio.removeEventListener("loadedmetadata", onLoadedMetadata);
 			audio.removeEventListener("play", onPlay);
 			audio.removeEventListener("pause", onPause);
@@ -691,7 +731,7 @@ export function Player({
 				// vs server, add-free-accounts task 3.4); only fall back to the
 				// device-local store when it has not.
 				if (pendingResumeRef.current === null) {
-					pendingResumeRef.current = loadPosition(window.localStorage, chapterId);
+					pendingResumeRef.current = loadPosition(deviceStorage(), chapterId);
 				}
 			}
 			void audio.play().catch(() => {

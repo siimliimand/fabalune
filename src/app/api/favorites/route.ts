@@ -13,6 +13,7 @@ import {
 	handleFavoritesList,
 	handleFavoriteToggle,
 } from "@/lib/accounts/favorites";
+import { configuredAuthUrl, refuseCrossOrigin } from "@/lib/auth/same-origin";
 import { getAuth } from "@/lib/auth/server";
 
 async function deps(request: Request): Promise<FavoritesDeps> {
@@ -34,5 +35,10 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+	// Same-origin gate first (harden-review-findings 2.1).
+	const refused = refuseCrossOrigin(request, [configuredAuthUrl(getCloudflareContext().env)]);
+	if (refused) {
+		return refused;
+	}
 	return handleFavoriteToggle(request, await deps(request));
 }

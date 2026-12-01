@@ -7,9 +7,13 @@
  *
  *   session, account, favorites, progress, email_preferences,
  *   listen_user_days, the user row, and the verification rows whose embedded
- *   JSON email matches (magic-link tokens store the address in
- *   `verification.value`'s JSON — undelivered/expire rows would otherwise
- *   outlive the account).
+ *   JSON email matches case-insensitively (magic-link tokens store the
+ *   address as typed in `verification.value`'s JSON — undelivered/expired
+ *   rows would otherwise outlive the account).
+ *
+ * The user's remaining (ended) `subscriptions` rows are unlinked
+ * (`user_id` → NULL) in the same batch: the provider record stays for
+ * bookkeeping, the person does not.
  *
  * Raw listen events keep their aggregate honesty: `listen_events.user_id`
  * is set to NULL (identity gone, anonymous aggregates stay). This is the
@@ -34,21 +38,19 @@ import {
 	user,
 	verification,
 } from "../../db/schema";
+import { jsonError } from "../http/json-error";
 
-/** Subscription statuses that hold or promise money: deletion waits. */
-const BLOCKING_STATUSES = ["active", "trialing", "past_due"] as const;
+/**
+ * Subscription statuses that hold or promise money: deletion waits. A
+ * `paused` subscription grants no entitlement (billing spec) but resumes
+ * into charges at the provider, so it blocks too — the user cancels first.
+ */
+export const BLOCKING_STATUSES = ["active", "trialing", "past_due", "paused"] as const;
 
 export type DeleteAccountDeps = {
 	db: Db;
 	getSession: () => Promise<string | null>;
 };
-
-function jsonError(message: string, status: number): Response {
-	return new Response(JSON.stringify({ error: message }), {
-		status,
-		headers: { "content-type": "application/json" },
-	});
-}
 
 /**
  * The wipe. Exported for the workers test's table-by-row assertions and for
@@ -77,23 +79,17 @@ export async function deleteAccountData(db: Db, userId: string): Promise<void> {
 			? [
 					db
 						.delete(verification)
-						.where(sql`json_extract(${verification.value}, '$.email') = ${email}`),
+						// The plugin stores the address AS TYPED (mixed case possible),
+						// while the user row may hold another casing — compare lowered.
+						.where(sql`lower(json_extract(${verification.value}, '$.email')) = lower(${email})`),
 				]
 			: []),
 		db.delete(user).where(eq(user.id, userId)),
 		// Identity out of the raw events; the anonymous aggregates stay.
-		db
-			.update(listenEvents)
-			.set({ userId: null })
-			.where(
-				inArray(
-					listenEvents.id,
-					db
-						.select({ id: listenEvents.id })
-						.from(listenEvents)
-						.where(eq(listenEvents.userId, userId)),
-				),
-			),
+		db.update(listenEvents).set({ userId: null }).where(eq(listenEvents.userId, userId)),
+		// Ended (non-blocking — the guard refused otherwise) subscription rows
+		// keep the billing history but lose the link to the person.
+		db.update(subscriptions).set({ userId: null }).where(eq(subscriptions.userId, userId)),
 	]);
 }
 

@@ -104,3 +104,19 @@ export function isEntitled(
 			return false;
 	}
 }
+
+/**
+ * Whether a user holding these subscriptions may access paid chapters: true
+ * when ANY of them is entitled by {@link isEntitled} (which stays the single
+ * decision function — billing "Entitlement from subscription state"). Taking
+ * every row instead of the most recently heard-from one means a late event on
+ * an old, canceled subscription cannot lock out a user whose newer
+ * subscription is active (harden-review-findings 1.3).
+ */
+export function isEntitledByAny(
+	subscriptions: readonly SubscriptionForEntitlement[],
+	now: number,
+	graceMs?: number,
+): boolean {
+	return subscriptions.some((subscription) => isEntitled(subscription, now, graceMs));
+}

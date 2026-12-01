@@ -10,8 +10,11 @@ export function Paragraphs({ md }: { md: string }) {
 		.filter(Boolean);
 	return (
 		<>
-			{paragraphs.map((paragraph) => (
-				<p key={paragraph}>{paragraph}</p>
+			{paragraphs.map((paragraph, index) => (
+				// Index keys: the list is static per render, and text keys would
+				// collide on a repeated refrain ("Run, run, as fast as you can").
+				// biome-ignore lint/suspicious/noArrayIndexKey: static, never reordered
+				<p key={index}>{paragraph}</p>
 			))}
 		</>
 	);

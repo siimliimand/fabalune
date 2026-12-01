@@ -37,7 +37,11 @@ export const subscriptions = sqliteTable(
  * Webhook events as delivered, kept for de-duplication and out-of-order
  * detection: `processBillingEvent` refuses an event whose `(provider, event_id)`
  * already exists and skips updates whose `occurred_at` is not newer than the
- * subscription row's `last_event_at`. `payload` stores the raw JSON body.
+ * subscription row's `last_event_at`. `payload` stores the parsed,
+ * provider-neutral `BillingEvent` re-serialized as JSON (`JSON.stringify` in
+ * processBillingEvent) — NOT the raw webhook body: the raw body carries
+ * customer PII (addresses, emails) that the event mapping deliberately drops,
+ * and signature verification needs the raw bytes only in flight.
  */
 export const webhookEvents = sqliteTable(
 	"webhook_events",

@@ -61,7 +61,8 @@ export function createDigestSender(
 	return async (message) => {
 		if (env.NEXTJS_ENV === "development") {
 			log.info(
-				`[weekly-email] dev mode, digest for ${message.to}: "${message.subject}" (${message.html.length} bytes html)`,
+				// No recipient address in logs (privacy): subject and size only.
+				`[weekly-email] dev mode, digest not sent: "${message.subject}" (${message.html.length} bytes html)`,
 			);
 			return;
 		}
@@ -96,7 +97,7 @@ export function createDigestSender(
 		if (!response.ok) {
 			const detail = (await response.text().catch(() => "")).slice(0, 200);
 			throw new Error(
-				`[weekly-email] Resend rejected the digest for ${message.to} (HTTP ${response.status}): ${detail}`,
+				`[weekly-email] Resend rejected a digest (HTTP ${response.status}): ${detail}`,
 			);
 		}
 	};
@@ -126,7 +127,13 @@ export type WeeklyEmailPorts = {
 	origin: string;
 	/** The enabled languages, one digest sweep each. */
 	languages: readonly string[];
-	listOptedIn: () => Promise<OptedInRecipient[]>;
+	/**
+	 * The opted-in recipients of ONE language's digest. There is no per-user
+	 * digest language yet, so today's wirings return every opted-in user for
+	 * every language; the port takes the language so a future per-user
+	 * choice changes only the query, not the orchestrator.
+	 */
+	listOptedIn: (lang: string) => Promise<OptedInRecipient[]>;
 	listNewStories: (
 		lang: string,
 		since: number,
@@ -138,10 +145,11 @@ export type WeeklyEmailPorts = {
 };
 
 /**
- * The weekly run: per language, list opted-in users, select what is new
- * since each user's window (last email, else opt-in moment), skip the
- * empty, send sequentially (Resend rate limits; MVP volumes make the batch
- * endpoint unnecessary), stamp ONLY on a successful send.
+ * The weekly run: per language, list that language's opted-in users,
+ * select what is new since each user's window (last email, else opt-in
+ * moment), skip the empty, send sequentially (Resend rate limits; MVP
+ * volumes make the batch endpoint unnecessary), stamp ONLY on a successful
+ * send — and never more than one digest per user per run.
  *
  * Configuration is pre-flighted BEFORE any send: a missing key, secret or
  * origin outside development aborts the whole run with one loud logged
@@ -179,8 +187,15 @@ export async function runWeeklyEmail(
 	}
 
 	const slices: WeeklyRunSlice[] = [];
+	// At most ONE digest per user per run (accounts spec, "Weekly new-stories
+	// email"). There is no per-user digest language yet, so languages are
+	// swept in ENABLED_LANGUAGES order and the first language with news for a
+	// user wins; `sentTo` skips that user in every later language even if the
+	// stamp write failed. A failed send neither stamps nor blocks a later
+	// language (the window stays, so the next run covers the gap).
+	const sentTo = new Set<string>();
 	for (const lang of ports.languages) {
-		const recipients = await ports.listOptedIn();
+		const recipients = await ports.listOptedIn(lang);
 		const slice: WeeklyRunSlice = {
 			lang,
 			recipients: recipients.length,
@@ -191,6 +206,10 @@ export async function runWeeklyEmail(
 		slices.push(slice);
 
 		for (const recipient of recipients) {
+			if (sentTo.has(recipient.userId)) {
+				slice.skippedEmpty++;
+				continue;
+			}
 			try {
 				const stories = await ports.listNewStories(lang, digestWindowStart(recipient), now);
 				if (stories.length === 0) {
@@ -206,13 +225,26 @@ export async function runWeeklyEmail(
 					unsubscribeToken: token,
 				});
 				await ports.send(message);
-				// Only a successful send moves the window (design decision 4).
-				await ports.stamp(recipient.userId, now);
+				sentTo.add(recipient.userId);
 				slice.sent++;
 			} catch (error) {
 				slice.failed++;
+				// The user id, never the address (privacy).
 				log.error(
-					`[weekly-email] digest for ${recipient.email} failed (no stamp; next run covers them): ${
+					`[weekly-email] ${lang} digest for user ${recipient.userId} failed (no stamp; next run covers them): ${
+						error instanceof Error ? error.message : error
+					}`,
+				);
+				continue;
+			}
+			// Only a successful send moves the window (design decision 4). A
+			// stamp failure is logged, not counted as a failed send: the mail
+			// went out, and sentTo still holds this run to one digest.
+			try {
+				await ports.stamp(recipient.userId, now);
+			} catch (error) {
+				log.error(
+					`[weekly-email] stamp for user ${recipient.userId} failed (the next run may repeat news): ${
 						error instanceof Error ? error.message : error
 					}`,
 				);

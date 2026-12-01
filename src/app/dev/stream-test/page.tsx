@@ -12,9 +12,12 @@
  * A static top-level segment (not under [lang]), so no language guard applies.
  */
 
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { and, asc, eq, inArray } from "drizzle-orm";
+import { notFound } from "next/navigation";
 import { getDbAsync } from "@/db/client";
 import { audioAssets, chapterI18n, chapters, stories, storyI18n } from "@/db/schema";
+import { devSurfaceEnabled } from "@/lib/auth/dev-surface";
 
 // A dev fixture must show the live database: the seed script is re-run freely
 // during the spike, and the default prerendering would bake whatever the
@@ -130,6 +133,11 @@ function AudioPlayer({ assetId }: { assetId: string }) {
 }
 
 export default async function StreamTestPage() {
+	// Not reachable in production (harden-review-findings 2.6).
+	const { env } = await getCloudflareContext({ async: true });
+	if (!devSurfaceEnabled(env)) {
+		notFound();
+	}
 	const rows = await fetchSeedRows();
 	// A tale's single chapter is free by the type rule; a book's chapters
 	// 1..free_chapters are free (the seed book keeps the default of 1), so its

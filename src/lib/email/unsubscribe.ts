@@ -12,17 +12,19 @@
 
 import { eq } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { emailPreferences } from "../../db/schema";
+import { emailPreferences, user } from "../../db/schema";
 import { verifyUnsubscribeToken } from "./unsubscribe-token";
 
 export type UnsubscribeOutcome = { ok: true; userId: string } | { ok: false; reason: "invalid" };
 
 /**
  * Flip the preference off for whoever holds the token. Works with no row
- * yet (insert an off row — the user existed when the token was minted;
- * deletion wipes preferences, making a ghost token harmless). The stamp is
- * left untouched: it is inert while off, and the endpoint upsert clears it
- * on any future re-opt-in.
+ * yet (insert an off row). A token whose user no longer exists (deleted
+ * account) is a no-op that still answers ok — nothing is written, so a
+ * ghost token can never resurrect a preference row for a wiped user, and
+ * the page does not reveal whether the account exists. The stamp is left
+ * untouched: it is inert while off, and the endpoint upsert clears it on
+ * any future re-opt-in.
  */
 export async function unsubscribeByToken(
 	db: Db,
@@ -32,6 +34,11 @@ export async function unsubscribeByToken(
 	const userId = await verifyUnsubscribeToken(token, key);
 	if (userId === null) {
 		return { ok: false, reason: "invalid" };
+	}
+
+	const exists = await db.select({ id: user.id }).from(user).where(eq(user.id, userId)).limit(1);
+	if (exists.length === 0) {
+		return { ok: true, userId };
 	}
 
 	const now = Date.now();

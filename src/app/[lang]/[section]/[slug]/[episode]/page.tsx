@@ -16,7 +16,7 @@ import { getPublicAudioBaseUrl, resolveCoverOgUrl } from "@/lib/player/artwork-s
 import { getPlayerStrings } from "@/lib/player/page-strings";
 import { resolveSection, sectionPath } from "@/lib/sections";
 import { breadcrumbNode, chapterAudiobookNode } from "@/lib/seo/jsonld";
-import { socialMetadata, storyVersionPaths } from "@/lib/seo/page-metadata";
+import { episodeVersionPaths, socialMetadata, storyVersionPaths } from "@/lib/seo/page-metadata";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 import { getStoryPage } from "@/lib/stories";
 
@@ -66,9 +66,8 @@ export async function generateMetadata({
 			title,
 			description,
 			lang,
-			versions: storyVersionPaths(page.siblings, (siblingLang) =>
-				sectionPath(siblingLang, "stories"),
-			),
+			// The same episode in each published sibling that has it.
+			versions: episodeVersionPaths(page.siblings, page.siblingChapters, number),
 			// The story's cover only when the object exists in the public
 			// bucket; the default card otherwise (design decision 6).
 			imageUrl: await resolveCoverOgUrl(lang, slug),

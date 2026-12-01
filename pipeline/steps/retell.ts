@@ -28,6 +28,7 @@ import {
 	upsertItem,
 	writeManifest,
 } from "../io/manifest";
+import { composeChapterText, writeRecaps } from "../io/recaps";
 import { chatJson } from "../providers/llm";
 
 /** The owner-editable draft shape. */
@@ -234,8 +235,12 @@ export async function applyRetell(
 
 	// The story bible on the language version (story_i18n carries no
 	// updated_at column — the stories master row's timestamp drives freshness).
+	// New text takes the version back to draft and clears any recorded
+	// native-review sign-off (harden-review-findings 4.1): the sign-off was
+	// for the old text, and publish keeps a recorded review, so leaving it
+	// would publish unreviewed text as indexable.
 	await io.d1.execute({
-		sql: "UPDATE story_i18n SET title = ?, summary = ?, about_md = ?, seo_title = ?, seo_desc = ?, edited_by = COALESCE(?, edited_by), status = 'draft' WHERE story_id = ? AND lang = ?",
+		sql: "UPDATE story_i18n SET title = ?, summary = ?, about_md = ?, seo_title = ?, seo_desc = ?, edited_by = COALESCE(?, edited_by), status = 'draft', reviewed_by = NULL, reviewed_at = NULL WHERE story_id = ? AND lang = ?",
 		params: [
 			draft.story.title,
 			draft.story.summary,
@@ -252,7 +257,13 @@ export async function applyRetell(
 	const textVersionBumps: number[] = [];
 	let updatedChapters = 0;
 
-	for (const chapter of draft.chapters) {
+	for (const draftChapter of draft.chapters) {
+		// The stored episode text opens with its recap (episodes 2+) — the
+		// page and the speaker script both read text_md (pipeline/io/recaps.ts).
+		const chapter = {
+			...draftChapter,
+			text: composeChapterText(draftChapter.number, draftChapter.recap, draftChapter.text),
+		};
 		// Predetermined ids (ULIDs) — a re-division creates the missing chapter
 		// with an id that stays stable across re-runs.
 		const { chapterId: chapterIdFinal, chapterI18nId: i18nId } = ensureChapterIds(
@@ -329,8 +340,17 @@ export async function applyRetell(
 		params: [now, manifest.storyId],
 	});
 
+	// The recaps the publish gate checks (no D1 column — the state store).
+	await writeRecaps(io.state, manifest.storySlug, manifest.lang, draft.chapters);
+
 	// State: retell applied (the item hash keys to the applied draft text).
-	const draftHash = inputHash(JSON.stringify(draft.chapters.map((chapter) => chapter.text)));
+	const draftHash = inputHash(
+		JSON.stringify(
+			draft.chapters.map((chapter) =>
+				composeChapterText(chapter.number, chapter.recap, chapter.text),
+			),
+		),
+	);
 	let updatedManifest = upsertItem(manifest, "retell:draft", {
 		status: "done",
 		inputHash: draftHash,

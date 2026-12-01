@@ -30,6 +30,11 @@ export class R2ObjectNotFound extends Error {
 	}
 }
 
+/** The object URL: each key segment percent-encoded, slashes kept. */
+export function r2ObjectUrl(base: string, key: string): string {
+	return `${base}/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 export class R2Client {
 	private readonly aws: AwsClient;
 	private readonly base: string;
@@ -45,9 +50,9 @@ export class R2Client {
 	}
 
 	private url(key: string): string {
-		// Keys are forward-slash paths; encoding each segment keeps `pipeline/…`
-		// keys intact without double-encoding the slashes.
-		return `${this.base}/${key}`;
+		// Keys are forward-slash paths; each segment is percent-encoded and the
+		// slashes kept (a no-op for the validated keys the pipeline writes).
+		return r2ObjectUrl(this.base, key);
 	}
 
 	/** PUT an object. `contentType` matters for the audio stream's headers. */

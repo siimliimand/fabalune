@@ -12,10 +12,16 @@ import {
 	type EmailPreferencesDeps,
 	handleEmailPreferencesSave,
 } from "@/lib/accounts/email-preferences";
+import { configuredAuthUrl, refuseCrossOrigin } from "@/lib/auth/same-origin";
 import { getAuth } from "@/lib/auth/server";
 
 export async function POST(request: Request): Promise<Response> {
 	const { env } = getCloudflareContext();
+	// Same-origin gate first (harden-review-findings 2.1).
+	const refused = refuseCrossOrigin(request, [configuredAuthUrl(env)]);
+	if (refused) {
+		return refused;
+	}
 	const deps: EmailPreferencesDeps = {
 		db: getDb(),
 		getSession: async () => {

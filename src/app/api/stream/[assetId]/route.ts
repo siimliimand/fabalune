@@ -9,7 +9,7 @@
  */
 
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { subscriptions } from "@/db/schema";
 import { getAuth } from "@/lib/auth/server";
@@ -35,8 +35,9 @@ export async function GET(
 	const publicAudioBaseUrl = (env as Cloudflare.Env & { PUBLIC_AUDIO_BASE_URL?: string })
 		.PUBLIC_AUDIO_BASE_URL;
 
+	const db = getDb();
 	const deps: StreamDeps = {
-		db: getDb(),
+		db,
 		getSession: async () => {
 			// better-auth is constructed per request from the request's
 			// environment (design decision 9). Its session shape is
@@ -47,20 +48,14 @@ export async function GET(
 			const userId = session?.user?.id;
 			return userId ? { userId } : null;
 		},
-		getSubscription: async (userId) => {
-			// Entitlement pick rule: the user's newest subscription event wins,
-			// across providers (`last_event_at` desc). A user should only ever
-			// have one provider's rows, but the schema is provider-neutral, so
-			// the most recently heard-from provider is the authoritative state;
-			// ties fall to SQLite's row order, which no realistic tie crosses.
-			const [row] = await getDb()
+		getSubscriptions: async (userId) =>
+			// Every row linked to the user, across providers: access is granted
+			// when ANY is entitled (isEntitledByAny), so a late event on an old
+			// canceled subscription cannot mask a newer active one.
+			db
 				.select({ status: subscriptions.status, currentPeriodEnd: subscriptions.currentPeriodEnd })
 				.from(subscriptions)
-				.where(eq(subscriptions.userId, userId))
-				.orderBy(desc(subscriptions.lastEventAt))
-				.limit(1);
-			return row ?? null;
-		},
+				.where(eq(subscriptions.userId, userId)),
 		privateBucket: env.PRIVATE_BUCKET,
 		publicBucket: env.PUBLIC_BUCKET,
 		publicAudioBaseUrl: publicAudioBaseUrl ?? "",

@@ -8,10 +8,17 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getDb } from "@/db/client";
 import { type DeleteAccountDeps, handleDeleteAccount } from "@/lib/accounts/delete-account";
+import { configuredAuthUrl, refuseCrossOrigin } from "@/lib/auth/same-origin";
 import { getAuth } from "@/lib/auth/server";
 
 export async function POST(request: Request): Promise<Response> {
 	const { env } = getCloudflareContext();
+	// Same-origin gate first (harden-review-findings 2.1): nothing below
+	// runs for a cross-site POST.
+	const refused = refuseCrossOrigin(request, [configuredAuthUrl(env)]);
+	if (refused) {
+		return refused;
+	}
 
 	const deps: DeleteAccountDeps = {
 		db: getDb(),

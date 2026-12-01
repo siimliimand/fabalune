@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+	isTurnstileTestSecret,
 	TURNSTILE_PROTECTED_PATHS,
 	TURNSTILE_VERIFY_URL,
 	turnstileDecision,
@@ -113,5 +114,68 @@ describe("TURNSTILE_PROTECTED_PATHS", () => {
 			"/api/auth/sign-in/magic-link",
 			"/api/auth/sign-in/social",
 		]);
+	});
+});
+
+describe("verifyTurnstile hostname binding (harden-review-findings 2.5)", () => {
+	const withHostname = (hostname: string) =>
+		vi.fn(
+			async () =>
+				new Response(JSON.stringify({ success: true, "error-codes": [], hostname }), {
+					status: 200,
+				}),
+		);
+	const REAL_SECRET = "0x4AAAAAAAreal-secret-value";
+
+	it("accepts a matching hostname (case-insensitively)", async () => {
+		const fetchImpl = withHostname("Fabaluna.com");
+		expect(
+			await verifyTurnstile({
+				secret: REAL_SECRET,
+				token: TOKEN,
+				fetchImpl,
+				expectedHostname: "fabaluna.com",
+			}),
+		).toBe(true);
+	});
+
+	it("fails closed on a hostname mismatch with a real secret", async () => {
+		const fetchImpl = withHostname("evil.example");
+		expect(
+			await verifyTurnstile({
+				secret: REAL_SECRET,
+				token: TOKEN,
+				fetchImpl,
+				expectedHostname: "fabaluna.com",
+			}),
+		).toBe(false);
+	});
+
+	it("skips the check for Cloudflare's documented test secrets (answers say example.com)", async () => {
+		const fetchImpl = withHostname("example.com");
+		expect(
+			await verifyTurnstile({
+				secret: DUMMY_SECRET,
+				token: TOKEN,
+				fetchImpl,
+				expectedHostname: "staging.fabaluna.com",
+			}),
+		).toBe(true);
+		expect(isTurnstileTestSecret(DUMMY_SECRET)).toBe(true);
+		expect(isTurnstileTestSecret(REAL_SECRET)).toBe(false);
+	});
+
+	it("passes when siteverify names no hostname or none is expected", async () => {
+		expect(
+			await verifyTurnstile({
+				secret: REAL_SECRET,
+				token: TOKEN,
+				fetchImpl: vi.fn(async () => siteverifyBody(true)),
+				expectedHostname: "fabaluna.com",
+			}),
+		).toBe(true);
+		expect(
+			await verifyTurnstile({ secret: REAL_SECRET, token: TOKEN, fetchImpl: withHostname("x.y") }),
+		).toBe(true);
 	});
 });

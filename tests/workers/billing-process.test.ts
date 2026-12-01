@@ -127,7 +127,8 @@ describe("processBillingEvent on D1 (Workers runtime)", () => {
 		});
 
 		// A newer event for the same provider_sub_id takes the UPDATE arm of
-		// the upsert: same row id, new values, user_id nullable on update.
+		// the upsert: same row id, new values; an update without a user id
+		// (custom_data absent) keeps the linked user.
 		const update = subEvent({
 			eventId: "evt_new_2",
 			occurredAt: T0 + 1000,
@@ -149,7 +150,7 @@ describe("processBillingEvent on D1 (Workers runtime)", () => {
 		expect(updated.id).toBe(row.id);
 		expect(updated).toEqual({
 			id: row.id,
-			userId: null,
+			userId: "user_1",
 			provider: PROVIDER,
 			providerSubId: "sub_new",
 			plan: null,
@@ -327,5 +328,55 @@ describe("processBillingEvent on D1 (Workers runtime)", () => {
 			lastEventAt: T0,
 			updatedAt: T0,
 		});
+	});
+
+	it("rolls back the event record when the upsert fails, so the retry applies it", async () => {
+		// A trigger makes the subscription write fail exactly like a D1 error
+		// would; the batch is a transaction, so the event must not be recorded.
+		await env.DB.exec(
+			"CREATE TRIGGER fail_sub_insert BEFORE INSERT ON subscriptions BEGIN SELECT RAISE(ABORT, 'boom'); END",
+		);
+		const event = subEvent({
+			eventId: "evt_retry",
+			occurredAt: T0,
+			subscription: { providerSubId: "sub_retry", userId: "user_retry", status: "active" },
+		});
+		try {
+			await expect(
+				processBillingEvent(db, event, { provider: PROVIDER, now: T0 }),
+			).rejects.toThrow();
+		} finally {
+			await env.DB.exec("DROP TRIGGER fail_sub_insert");
+		}
+		await expect(db.$count(schema.webhookEvents)).resolves.toBe(0);
+		await expect(db.$count(schema.subscriptions)).resolves.toBe(0);
+
+		// The provider's redelivery of the same event is applied, not "duplicate".
+		await expect(
+			processBillingEvent(db, event, { provider: PROVIDER, now: T0 + 10 }),
+		).resolves.toBe("accepted");
+		const [row] = await db
+			.select()
+			.from(schema.subscriptions)
+			.where(eq(schema.subscriptions.providerSubId, "sub_retry"));
+		expect(row).toMatchObject({ userId: "user_retry", status: "active", lastEventAt: T0 });
+		await expect(
+			processBillingEvent(db, event, { provider: PROVIDER, now: T0 + 20 }),
+		).resolves.toBe("duplicate");
+	});
+
+	it("records an event without a subscription once (accepted, then duplicate)", async () => {
+		const event = subEvent({
+			eventId: "evt_customer",
+			type: "customer.updated",
+			subscription: null,
+		});
+		await expect(processBillingEvent(db, event, { provider: PROVIDER, now: T0 })).resolves.toBe(
+			"accepted",
+		);
+		await expect(processBillingEvent(db, event, { provider: PROVIDER, now: T0 })).resolves.toBe(
+			"duplicate",
+		);
+		await expect(db.$count(schema.subscriptions)).resolves.toBe(0);
 	});
 });

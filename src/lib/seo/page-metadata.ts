@@ -17,6 +17,7 @@
 import type { Metadata } from "next";
 
 import { ENABLED_LANGUAGES, type Lang } from "../languages";
+import { type Section, sectionPath } from "../sections";
 import { buildAlternates, type LanguagePath, staticLanguagePaths } from "./alternates";
 import { siteUrl } from "./site-url";
 
@@ -108,4 +109,55 @@ export function storyVersionPaths(
 			lang: sibling.lang,
 			path: `${storiesBase(sibling.lang as Lang)}/${sibling.slug}`,
 		}));
+}
+
+/**
+ * The language versions of a section page (the catalog): each enabled
+ * language's OWN section word — /en/stories ↔ /de/geschichten — never the
+ * current word under another language prefix (which 404s).
+ */
+export function sectionLanguagePaths(section: Section): LanguagePath[] {
+	return ENABLED_LANGUAGES.map((lang) => ({ lang, path: sectionPath(lang, section) }));
+}
+
+/** True when `lang` is an enabled language (narrowing helper). */
+function isEnabled(lang: string): lang is Lang {
+	return (ENABLED_LANGUAGES as readonly string[]).includes(lang);
+}
+
+/**
+ * The language versions of a collection hub: its per-language slugs under
+ * each language's collections word, enabled languages only. The caller
+ * passes only the versions that are indexable (hub with a listed member).
+ */
+export function collectionVersionPaths(
+	versions: ReadonlyArray<{ lang: string; slug: string }>,
+): LanguagePath[] {
+	return versions.flatMap((version) =>
+		isEnabled(version.lang)
+			? [
+					{
+						lang: version.lang,
+						path: `${sectionPath(version.lang, "collections")}/${version.slug}`,
+					},
+				]
+			: [],
+	);
+}
+
+/**
+ * The language versions of a book EPISODE page: each published sibling's
+ * same-numbered episode, only where that sibling has that chapter (a
+ * sibling without it would advertise a 404). x-default then follows the
+ * shared rule — the English entry when present.
+ */
+export function episodeVersionPaths(
+	siblings: ReadonlyArray<{ lang: string; slug: string }>,
+	siblingChapters: Readonly<Record<string, readonly number[]>>,
+	episode: number,
+): LanguagePath[] {
+	return storyVersionPaths(
+		siblings.filter((sibling) => siblingChapters[sibling.lang]?.includes(episode) ?? false),
+		(lang) => sectionPath(lang, "stories"),
+	).map((version) => ({ ...version, path: `${version.path}/${episode}` }));
 }

@@ -175,6 +175,30 @@ describe("parseEvent — subscription events", () => {
 		expect(event.subscription?.userId).toBeNull();
 	});
 
+	it("tolerates unknown keys in custom_data and keeps the userId", () => {
+		const event = parseEvent(
+			JSON.stringify({
+				...subscriptionCreated,
+				data: {
+					...subscriptionCreated.data,
+					custom_data: { userId: "usr_01hv8x2adt2hy58b2w89p4py4d", campaign: "spring" },
+				},
+			}),
+		);
+		expect(event.subscription?.userId).toBe("usr_01hv8x2adt2hy58b2w89p4py4d");
+	});
+
+	it("still rejects custom_data without a userId", () => {
+		expect(() =>
+			parseEvent(
+				JSON.stringify({
+					...subscriptionCreated,
+					data: { ...subscriptionCreated.data, custom_data: { campaign: "spring" } },
+				}),
+			),
+		).toThrow(ZodError);
+	});
+
 	it("tolerates unknown extra fields from Paddle (payloads evolve additively)", () => {
 		const event = parseEvent(
 			JSON.stringify({

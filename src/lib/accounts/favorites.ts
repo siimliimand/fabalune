@@ -21,6 +21,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../../db/client";
 import { favorites } from "../../db/schema";
+import { jsonError } from "../http/json-error";
 
 export const favoriteToggleSchema = z.object({
 	storyId: z.string().min(1).max(64),
@@ -32,13 +33,6 @@ export type FavoritesDeps = {
 	/** The better-auth session's user id, resolved server-side; null = anonymous. */
 	getSession: () => Promise<string | null>;
 };
-
-function jsonError(message: string, status: number): Response {
-	return new Response(JSON.stringify({ error: message }), {
-		status,
-		headers: { "content-type": "application/json" },
-	});
-}
 
 const UNAUTHORIZED = () => jsonError("sign in required", 401);
 

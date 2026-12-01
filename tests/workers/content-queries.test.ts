@@ -14,9 +14,12 @@ import {
 	getStoryEpisodes,
 	listCatalog,
 	listCatalogWithCollections,
+	listCollectionMemberIds,
 	listCollections,
+	listCollectionVersionLangs,
 	listFeedItems,
 	listIndexablePages,
+	listStoryChapterLangs,
 	listStoryVersionLangs,
 } from "../../src/db/queries/content";
 import * as schema from "../../src/db/schema";
@@ -728,14 +731,20 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 
 	describe("listStoryVersionLangs", () => {
 		it("returns the published version cluster, self included", async () => {
-			// q-restricted carries en + de published versions (the restriction
-			// hides it from de listings but does not un-publish it). Ordered by
-			// lang — SQLite binary collation puts "de" before "en".
-			const versions = await listStoryVersionLangs(db, S.restricted);
+			// Ordered by lang — SQLite binary collation puts "de" before "en".
+			// With the de restriction expired, both versions are advertised.
+			const versions = await listStoryVersionLangs(db, S.restricted, { now: FUTURE + 1 });
 			expect(versions).toEqual([
 				{ lang: "de", slug: "q-restricted-de" },
 				{ lang: "en", slug: "q-restricted" },
 			]);
+		});
+
+		it("omits a sibling restricted in its own market (its page 404s)", async () => {
+			// harden-review-findings 3.1: getStoryBySlug hides q-restricted-de
+			// until 2030, so hreflang/"Also in" must not point at it.
+			const versions = await listStoryVersionLangs(db, S.restricted, { now: NOW });
+			expect(versions).toEqual([{ lang: "en", slug: "q-restricted" }]);
 		});
 
 		it("omits beta and draft siblings", async () => {
@@ -767,11 +776,9 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 			expect(book?.versions).toEqual([{ lang: "en", slug: "q-medium" }]);
 			expect(book?.updatedAt).toBe(TS);
 
+			// The de sibling is restricted in its market — not in the cluster.
 			const restricted = pages.stories.find((story) => story.slug === "q-restricted");
-			expect(restricted?.versions).toEqual([
-				{ lang: "de", slug: "q-restricted-de" },
-				{ lang: "en", slug: "q-restricted" },
-			]);
+			expect(restricted?.versions).toEqual([{ lang: "en", slug: "q-restricted" }]);
 			// A tale has its single chapter but sitemap consumers emit episode
 			// addresses for books only — the shape still carries the number.
 			const tale = pages.stories.find((story) => story.slug === "q-tale");
@@ -793,10 +800,46 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 			]);
 		});
 
-		it("returns the hubs even when the language has no stories", async () => {
-			const pages = await listIndexablePages(db, "de");
+		it("omits a hub without a listed member in the language", async () => {
+			// q-grimm-de's only de member (q-restricted-de) is restricted until
+			// 2030 and q-tale has no de version: the de hub is empty.
+			const pages = await listIndexablePages(db, "de", { now: NOW });
 			expect(pages.stories).toEqual([]);
+			expect(pages.hubs).toEqual([]);
+		});
+
+		it("lists the hub once a de member is servable", async () => {
+			const pages = await listIndexablePages(db, "de", { now: FUTURE + 1 });
+			expect(pages.stories.map((story) => story.slug)).toEqual(["q-restricted-de"]);
 			expect(pages.hubs).toEqual([{ slug: "q-grimm-de", createdAt: TS }]);
+		});
+	});
+
+	describe("hub and episode clusters (harden-review-findings 3.1/3.3/3.5)", () => {
+		it("lists a hub's language versions only where it has a listed member", async () => {
+			await expect(listCollectionVersionLangs(db, COL.grimm, { now: NOW })).resolves.toEqual([
+				{ lang: "en", slug: "q-grimm" },
+			]);
+			await expect(listCollectionVersionLangs(db, COL.grimm, { now: FUTURE + 1 })).resolves.toEqual(
+				[
+					{ lang: "de", slug: "q-grimm-de" },
+					{ lang: "en", slug: "q-grimm" },
+				],
+			);
+		});
+
+		it("returns a hub's listed member ids (same membership as the listing)", async () => {
+			const ids = await listCollectionMemberIds(db, COL.grimm, "en", { now: NOW });
+			const listed = await getCollectionStories(db, COL.grimm, "en", { now: NOW });
+			expect([...ids].sort()).toEqual(listed.map((entry) => entry.story.id).sort());
+			await expect(listCollectionMemberIds(db, COL.grimm, "de", { now: NOW })).resolves.toEqual([]);
+		});
+
+		it("lists chapter numbers per language", async () => {
+			await expect(listStoryChapterLangs(db, S.medium)).resolves.toEqual([
+				{ lang: "en", number: 1 },
+				{ lang: "en", number: 2 },
+			]);
 		});
 	});
 
@@ -914,6 +957,129 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 		it("excludes market-restricted versions", async () => {
 			// The de restriction (until 2030) hides the only de tale.
 			await expect(listFeedItems(db, "de")).resolves.toEqual([]);
+		});
+	});
+
+	// -----------------------------------------------------------------------
+	// harden-review-findings 3.2 — D1's 100-bound-parameter ceiling
+	// -----------------------------------------------------------------------
+
+	describe("catalogs beyond 100 stories", () => {
+		// An isolated language so the earlier describes keep their fixture.
+		const LANG = "fr";
+		const COUNT = 120;
+		const ids = Array.from({ length: COUNT }, (_, i) => `cq-bulk-${String(i).padStart(3, "0")}`);
+		const BULK_COL = "cq-col-bulk";
+		type BatchStatement = Parameters<typeof db.batch>[0][number];
+
+		async function cleanup() {
+			const chapterIds = ids.map((id) => `${id}-ch`);
+			const statements: BatchStatement[] = [
+				db
+					.delete(schema.storyCollections)
+					.where(eq(schema.storyCollections.collectionId, BULK_COL)),
+				db.delete(schema.collectionI18n).where(eq(schema.collectionI18n.collectionId, BULK_COL)),
+				db.delete(schema.collections).where(eq(schema.collections.id, BULK_COL)),
+			];
+			// Deletes chunked well below the ceiling themselves.
+			for (let i = 0; i < COUNT; i += 50) {
+				const slice = ids.slice(i, i + 50);
+				const chSlice = chapterIds.slice(i, i + 50);
+				statements.push(
+					db.delete(schema.audioAssets).where(inArray(schema.audioAssets.chapterI18nId, chSlice)),
+					db.delete(schema.chapterI18n).where(inArray(schema.chapterI18n.id, chSlice)),
+					db.delete(schema.chapters).where(inArray(schema.chapters.id, chSlice)),
+					db.delete(schema.storyI18n).where(inArray(schema.storyI18n.storyId, slice)),
+					db.delete(schema.stories).where(inArray(schema.stories.id, slice)),
+				);
+			}
+			const [first, ...rest] = statements;
+			if (first) {
+				await db.batch([first, ...rest]);
+			}
+		}
+
+		beforeAll(async () => {
+			await cleanup();
+			const statements: BatchStatement[] = [
+				db.insert(schema.collections).values({ id: BULK_COL, createdAt: TS }),
+				db
+					.insert(schema.collectionI18n)
+					.values({ collectionId: BULK_COL, lang: LANG, slug: "q-bulk", name: "Bulk" }),
+			];
+			// One row per statement: a multi-row insert would itself exceed the
+			// parameter ceiling.
+			for (const id of ids) {
+				statements.push(
+					db.insert(schema.stories).values({
+						id,
+						type: "tale",
+						originLang: "en",
+						sourceCollection: "gutenberg",
+						pdSourceRef: "x",
+						pdNotes: "x",
+						ageMin: 3,
+						ageMax: 7,
+						status: "published",
+						createdAt: TS,
+						updatedAt: TS,
+					}),
+					db.insert(schema.storyI18n).values({
+						storyId: id,
+						lang: LANG,
+						slug: id,
+						title: id,
+						summary: "s",
+						aboutMd: "a",
+						status: "published",
+					}),
+					db.insert(schema.chapters).values({ id: `${id}-ch`, storyId: id, number: 1 }),
+					db.insert(schema.chapterI18n).values({
+						id: `${id}-ch`,
+						chapterId: `${id}-ch`,
+						lang: LANG,
+						title: "c",
+						textMd: "t",
+						estMinutes: 4,
+						status: "published",
+					}),
+					db.insert(schema.audioAssets).values({
+						id: `${id}-a`,
+						chapterI18nId: `${id}-ch`,
+						version: 1,
+						status: "ready",
+						r2Key: `${LANG}/${id}/a.mp3`,
+						bytes: 1,
+						durationS: 60,
+						contentType: "audio/mpeg",
+					}),
+					db.insert(schema.storyCollections).values({ storyId: id, collectionId: BULK_COL }),
+				);
+			}
+			const [first, ...rest] = statements;
+			if (first) {
+				await db.batch([first, ...rest]);
+			}
+		});
+
+		afterAll(cleanup);
+
+		it("builds the sitemap set for more than 100 stories", async () => {
+			const pages = await listIndexablePages(db, LANG, { now: NOW });
+			expect(pages.stories).toHaveLength(COUNT);
+			expect(pages.stories.every((story) => story.chapterNumbers.length === 1)).toBe(true);
+			expect(pages.stories.every((story) => story.versions.length === 1)).toBe(true);
+			expect(pages.hubs).toEqual([{ slug: "q-bulk", createdAt: TS }]);
+		});
+
+		it("builds the podcast feed for more than 100 tales", async () => {
+			await expect(listFeedItems(db, LANG, { now: NOW })).resolves.toHaveLength(COUNT);
+		});
+
+		it("aggregates collections for more than 100 catalog entries", async () => {
+			const entries = await listCatalogWithCollections(db, LANG, { now: NOW });
+			expect(entries).toHaveLength(COUNT);
+			expect(entries.every((entry) => entry.collections.length === 1)).toBe(true);
 		});
 	});
 });

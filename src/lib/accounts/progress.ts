@@ -21,6 +21,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../../db/client";
 import { progress } from "../../db/schema";
+import { jsonError } from "../http/json-error";
 
 export const progressSaveSchema = z.object({
 	chapterI18nId: z.string().min(1).max(64),
@@ -32,13 +33,6 @@ export type ProgressDeps = {
 	db: Db;
 	getSession: () => Promise<string | null>;
 };
-
-function jsonError(message: string, status: number): Response {
-	return new Response(JSON.stringify({ error: message }), {
-		status,
-		headers: { "content-type": "application/json" },
-	});
-}
 
 /**
  * POST /api/progress — upsert one position with server receive time.

@@ -79,7 +79,24 @@ export type TurnstileVerifyInput = {
 	ip?: string;
 	/** Injectable for tests; defaults to global fetch. */
 	fetchImpl?: typeof fetch;
+	/**
+	 * The hostname the request arrived on. When given and siteverify's
+	 * answer names a `hostname`, the two must match — a token solved on
+	 * another site using our (public) site key is refused. Skipped for
+	 * Cloudflare's documented test secrets, whose answers always say
+	 * "example.com".
+	 */
+	expectedHostname?: string;
 };
+
+/**
+ * Cloudflare's documented dummy secrets (always-pass `1x…AA`, always-fail
+ * `2x…AA`, token-spent `3x…AA`). Their siteverify answers carry the fixed
+ * hostname "example.com", so the hostname binding cannot apply to them.
+ */
+export function isTurnstileTestSecret(secret: string): boolean {
+	return /^[123]x0{31}AA$/.test(secret);
+}
 
 /**
  * Verify one token against siteverify. True only on an explicit
@@ -109,9 +126,24 @@ export async function verifyTurnstile(input: TurnstileVerifyInput): Promise<bool
 	} catch {
 		return false;
 	}
-	return (
-		typeof data === "object" && data !== null && (data as { success?: unknown }).success === true
-	);
+	if (
+		typeof data !== "object" ||
+		data === null ||
+		(data as { success?: unknown }).success !== true
+	) {
+		return false;
+	}
+	const hostname = (data as { hostname?: unknown }).hostname;
+	if (
+		input.expectedHostname !== undefined &&
+		typeof hostname === "string" &&
+		!isTurnstileTestSecret(input.secret) &&
+		hostname.toLowerCase() !== input.expectedHostname.toLowerCase()
+	) {
+		// Fail closed: a token minted for another hostname is not ours.
+		return false;
+	}
+	return true;
 }
 
 /**

@@ -16,7 +16,8 @@
 
 import { Command } from "commander";
 import { z } from "zod";
-import { loadPipelineConfig, PIPELINE_ENVS, type PipelineEnv } from "../pipeline/config";
+import { loadPipelineConfig, type PipelineEnv } from "../pipeline/config";
+import { confirmMutation, fail, resolveEnv } from "../pipeline/env";
 import { type D1ClientConfig, d1Execute, d1Rows } from "../pipeline/io/d1-rest";
 import {
 	chapterProgression,
@@ -35,19 +36,12 @@ const program = new Command();
 program
 	.name("pnpm metrics")
 	.description("Fabaluna listening analytics: gates, payback, rollup, revenue.")
-	.option("--env <env>", "target environment (staging|production)", "staging");
+	.option("--env <env>", "target environment (staging|production)", "staging")
+	.option("--yes", "confirm a mutating command against production when stdin is not a terminal");
 
-function resolveEnv(globalEnv: string): PipelineEnv {
-	const env = globalEnv as PipelineEnv;
-	if (!PIPELINE_ENVS.includes(env)) {
-		throw new Error(`--env must be one of ${PIPELINE_ENVS.join("|")}, got "${globalEnv}"`);
-	}
-	return env;
-}
-
-function fail(error: unknown): never {
-	console.error(`error: ${error instanceof Error ? error.message : String(error)}`);
-	process.exit(1);
+/** Production safety for this script's mutating commands (pipeline/env.ts). */
+async function confirmTarget(env: PipelineEnv, action: string): Promise<void> {
+	await confirmMutation(env, action, { yes: Boolean(program.opts().yes) });
 }
 
 /** The REST client's credentials slice (the pipeline context's construction). */
@@ -174,6 +168,7 @@ program
 	.action(async () => {
 		try {
 			const env = resolveEnv(program.opts().env as string);
+			await confirmTarget(env, "run the nightly rollup");
 			const config = d1ConfigOf(env);
 			const now = Date.now();
 			const plans = buildRollupPlans(now);
@@ -201,7 +196,9 @@ program
 	.option("--note <text>", "a free-text note", "")
 	.action(async (options: Record<string, string>) => {
 		try {
-			const config = d1ConfigOf(resolveEnv(program.opts().env as string));
+			const env = resolveEnv(program.opts().env as string);
+			await confirmTarget(env, `record ${options.lang} revenue for ${options.month}`);
+			const config = d1ConfigOf(env);
 			if (!/^\d{4}-\d{2}$/.test(options.month)) {
 				throw new Error(`--month must be YYYY-MM, got "${options.month}"`);
 			}

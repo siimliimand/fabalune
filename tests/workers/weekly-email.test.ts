@@ -198,4 +198,36 @@ describe("runWeeklyEmail over the binding (task 2.4)", () => {
 		// The failed user's stamp never moved.
 		expect((await preferenceOf(LUCKY_USER))?.lastEmailedAt).toBeNull();
 	});
+	it("sends at most one digest per user per run across languages", async () => {
+		// accounts spec "Weekly new-stories email": at most one digest per
+		// weekly run. With no per-user digest language, the first language
+		// (ENABLED_LANGUAGES order) with news wins; later languages skip the
+		// user even if the stamp write had failed.
+		await db
+			.update(schema.emailPreferences)
+			.set({ lastEmailedAt: null })
+			.where(eq(schema.emailPreferences.userId, LUCKY_USER));
+		const asked: string[] = [];
+		const { ports, resendBodies } = portsFor({
+			languages: ["en", "de"],
+			listNewStories: async (lang: string, since: number) =>
+				since < PUBLISHED_IN_WINDOW ? [{ slug: `${lang}-news`, title: `${lang} news` }] : [],
+		});
+		const listOptedIn = ports.listOptedIn;
+		const slices = await runWeeklyEmail(ENV, {
+			...ports,
+			stamp: async () => {
+				throw new Error("stamp write failed");
+			},
+			listOptedIn: async (lang: string) => {
+				asked.push(lang);
+				return listOptedIn(lang);
+			},
+		});
+		expect(asked).toEqual(["en", "de"]);
+		const luckyMails = resendBodies.filter((body) => body.to === "lucky@example.com");
+		expect(luckyMails).toHaveLength(1);
+		expect(slices.map((slice) => slice.lang)).toEqual(["en", "de"]);
+		expect(slices[0]?.failed).toBe(0);
+	});
 });

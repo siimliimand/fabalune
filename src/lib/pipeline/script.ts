@@ -152,12 +152,41 @@ export function findCastConflicts(
 		.map(([character, voices]) => ({ character, voiceIds: [...voices] }));
 }
 
+/**
+ * Audio tags the pipeline itself may insert into line text. EMPTY: the script
+ * step emits plain verbatim prose (prompts/script.md) and never inserts tags.
+ * Add a tag here only when a pipeline step deliberately emits it.
+ */
+export const ALLOWED_AUDIO_TAGS: readonly string[] = [];
+
+/**
+ * Bracket audio tags (found reviewing eleven_v4, 2026-12-01): v4-class voices
+ * PERFORM `[whispers]`, `[laughs]`, `[pause]`… instead of reading them, so a
+ * bracket in line text is an unreviewed stage direction (or an LLM artefact)
+ * — rejected unless allow-listed above. A stray lone bracket is rejected too:
+ * the model's tag parser is not documented for it.
+ */
+export function findBracketTags(script: SpeakerScript): Array<{ line: number; tag: string }> {
+	const allowed = new Set(ALLOWED_AUDIO_TAGS.map((tag) => tag.toLowerCase()));
+	const offenders: Array<{ line: number; tag: string }> = [];
+	for (const [index, line] of script.lines.entries()) {
+		for (const match of line.text.matchAll(/\[[^[\]]*\]|[[\]]/g)) {
+			const tag = match[0];
+			if (!allowed.has(tag.toLowerCase())) {
+				offenders.push({ line: index + 1, tag });
+			}
+		}
+	}
+	return offenders;
+}
+
 /** One failed validation, named the way the specs' refusal scenarios need. */
 export type ScriptProblem =
 	| { kind: "uncalm_tone"; line: number; tone: string }
 	| { kind: "unknown_speaker"; line: number; speaker: string }
 	| { kind: "cast_conflict"; character: string; voiceIds: string[] }
-	| { kind: "mixed_voice_line"; line: number; speaker: string; remainder: string };
+	| { kind: "mixed_voice_line"; line: number; speaker: string; remainder: string }
+	| { kind: "bracket_tag"; line: number; tag: string };
 
 /**
  * The full script gate: schema (throwing parse), calm tones, cast membership
@@ -193,6 +222,9 @@ export function validateScript(
 				speaker,
 				remainder,
 			}),
+		),
+		...findBracketTags(script).map(
+			({ line, tag }): ScriptProblem => ({ kind: "bracket_tag", line, tag }),
 		),
 	];
 	return problems.length === 0 ? { ok: true, script } : { ok: false, problems };

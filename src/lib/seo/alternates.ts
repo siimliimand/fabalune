@@ -31,7 +31,8 @@ export type PageAlternates = {
  * Builds the alternates: `canonical` from the page's own path, `languages`
  * from the given per-language paths, `x-default` → the default-language
  * entry. The page's own path is ALWAYS in the map (hreflang self) even when
- * `languagePaths` omits it (the beta-page case).
+ * `languagePaths` omits it (the beta-page case) — unless the path carries
+ * no enabled language segment (the root chooser).
  */
 export function buildAlternates(
 	origin: string,
@@ -42,7 +43,13 @@ export function buildAlternates(
 	for (const { lang, path } of languagePaths) {
 		languages[lang] = siteUrl(origin, path);
 	}
-	languages[currentLang(pagePath)] = siteUrl(origin, pagePath);
+	// hreflang self — only for a language-prefixed page. The root chooser
+	// ("/") has no language of its own: it carries the per-language homes
+	// and x-default, never an empty hreflang.
+	const own = currentLang(pagePath);
+	if (isLang(own)) {
+		languages[own] = siteUrl(origin, pagePath);
+	}
 
 	const defaultPath = languagePaths.find((entry) => entry.lang === DEFAULT_LANG);
 	if (defaultPath) {
@@ -53,18 +60,20 @@ export function buildAlternates(
 }
 
 /**
- * The language versions of a SECTION-LESS page (home, catalog, About,
- * editorial policy): the same path with the leading language segment
- * swapped, one per enabled language. Story pages pass their siblings
- * instead — per-language slugs differ, so their paths are not derivable.
+ * The language versions of a page whose address is the SAME in every
+ * language apart from the leading segment (home, About, editorial policy,
+ * the legal pages): the path with the language segment swapped, one per
+ * enabled language. NOT for localized section words (the catalog at
+ * /de/geschichten is /en/stories) — those pass `sectionLanguagePaths` —
+ * nor for story/hub pages, whose per-language slugs differ.
  */
 export function staticLanguagePaths(pagePath: string, enabled: readonly string[]): LanguagePath[] {
 	return enabled.map((lang) => ({ lang, path: withLangSegment(pagePath, lang) }));
 }
 
-/** The leading language segment of a root-relative path, e.g. "en". */
+/** The leading segment of a root-relative path, e.g. "en" ("" for "/"). */
 function currentLang(pagePath: string): string {
-	return pagePath.split("/")[1] ?? DEFAULT_LANG;
+	return pagePath.split("/")[1] ?? "";
 }
 
 /** Swaps a path's language segment for `lang`, preserving the rest. */

@@ -19,7 +19,7 @@
  * (see the note in src/lib/stream.ts).
  */
 
-import { and, asc, eq, gte, inArray, lte, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, type SQL, type SQLWrapper, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import {
 	type AudioAsset,
@@ -44,6 +44,7 @@ import {
 } from "../../db/schema";
 import type { AudioStatus, StoryI18nStatus, StoryType } from "../../db/schema/vocabulary";
 import { isStoryType } from "../../db/schema/vocabulary";
+import { LENGTH_BUCKET_THRESHOLDS, type LengthBucket } from "../../lib/length-buckets";
 
 /** The only statuses visitor-facing queries serve (design decision 2). */
 const PUBLISHED = "published" satisfies StoryI18nStatus;
@@ -51,20 +52,13 @@ const BETA = "beta" satisfies StoryI18nStatus;
 const AUDIO_READY = "ready" satisfies AudioStatus;
 
 /**
- * Length-bucket thresholds in estimated listening minutes (design decision
- * 5): under 6 / 6–10 / over 10. Tales of 900–1,400 words sit in the middle
- * bucket at reading pace. A starting point — tunable when the catalog pages
- * land, without a migration. Exported for the shared client-side filter
- * module (add-story-pages task 3.2), which must match this SQL behaviour.
+ * Length-bucket thresholds (design decision 5) live in a pure module shared
+ * with the client-side catalog filter; re-exported here for server callers.
  */
-export const LENGTH_BUCKET_THRESHOLDS = {
-	shortMaxMinutes: 6,
-	mediumMaxMinutes: 10,
-} as const;
+export { LENGTH_BUCKET_THRESHOLDS, type LengthBucket };
+
 const SHORT_MAX_MINUTES = LENGTH_BUCKET_THRESHOLDS.shortMaxMinutes;
 const MEDIUM_MAX_MINUTES = LENGTH_BUCKET_THRESHOLDS.mediumMaxMinutes;
-
-export type LengthBucket = "short" | "medium" | "long";
 
 /**
  * SQL predicate: the story is not restricted in `lang` at `now`
@@ -72,13 +66,58 @@ export type LengthBucket = "short" | "medium" | "long";
  * whose FROM/JOIN carries the `stories` table. Exported for the query
  * layer's sibling modules with the same listing discipline (the digest
  * selection in email.ts) — one source for the market rule.
+ *
+ * `lang` is a bound value OR a column (e.g. `storyI18n.lang`), so a query
+ * over several language versions applies each row's own market.
  */
-export function visibleInMarket(lang: string, now: number): SQL {
+export function visibleInMarket(lang: string | SQLWrapper, now: number): SQL {
 	return sql`NOT EXISTS (
 		SELECT 1 FROM ${storyRestrictions}
 		WHERE ${storyRestrictions.storyId} = ${stories.id}
 			AND ${storyRestrictions.lang} = ${lang}
 			AND ${storyRestrictions.restrictedUntil} > ${now}
+	)`;
+}
+
+/**
+ * The ids of the stories servable in a language listing (both statuses
+ * published, unrestricted in that market) as a SUBQUERY — callers filter
+ * related rows with `inArray(column, subquery)` instead of binding one
+ * parameter per story id, which would hit D1's 100-bound-parameter ceiling
+ * once the catalog grows (a fixed handful of parameters, any catalog size).
+ */
+function listedStoryIds(db: Db, lang: string, now: number, extra: SQL[] = []) {
+	return db
+		.select({ id: stories.id })
+		.from(storyI18n)
+		.innerJoin(stories, eq(stories.id, storyI18n.storyId))
+		.where(
+			and(
+				eq(storyI18n.lang, lang),
+				eq(stories.status, PUBLISHED),
+				eq(storyI18n.status, PUBLISHED),
+				visibleInMarket(lang, now),
+				...extra,
+			),
+		);
+}
+
+/**
+ * SQL predicate over a `collection_i18n` row: the hub has at least one
+ * member story published and market-visible in the hub's OWN language. A
+ * hub without one is an empty page — never in the sitemap, never an
+ * hreflang alternate (and the page itself is noindex).
+ */
+function hubHasListedMember(now: number): SQL {
+	return sql`EXISTS (
+		SELECT 1 FROM ${storyCollections}
+		JOIN ${storyI18n} ON ${storyI18n.storyId} = ${storyCollections.storyId}
+		JOIN ${stories} ON ${stories.id} = ${storyCollections.storyId}
+		WHERE ${storyCollections.collectionId} = ${collectionI18n.collectionId}
+			AND ${storyI18n.lang} = ${collectionI18n.lang}
+			AND ${stories.status} = ${PUBLISHED}
+			AND ${storyI18n.status} = ${PUBLISHED}
+			AND ${visibleInMarket(collectionI18n.lang, now)}
 	)`;
 }
 
@@ -474,10 +513,16 @@ export type StoryVersionLang = { lang: string; slug: string };
  * published. This is the hreflang cluster of a story page (localization
  * "Alternate-language links"); a beta or draft sibling is never advertised.
  * The current page's own (lang, slug) IS part of the result (hreflang self).
- * Market restrictions do not remove a sibling here: a restricted version is
- * hidden from listings, not un-published — its page still resolves.
+ * Market restrictions apply PER SIBLING LANGUAGE: a version restricted in
+ * its market 404s there (getStoryBySlug applies the same predicate), so it
+ * must never be advertised — not in hreflang, "Also in" or the sitemap.
  */
-export async function listStoryVersionLangs(db: Db, storyId: string): Promise<StoryVersionLang[]> {
+export async function listStoryVersionLangs(
+	db: Db,
+	storyId: string,
+	opts: { now?: number } = {},
+): Promise<StoryVersionLang[]> {
+	const now = opts.now ?? Date.now();
 	return db
 		.select({ lang: storyI18n.lang, slug: storyI18n.slug })
 		.from(storyI18n)
@@ -487,9 +532,28 @@ export async function listStoryVersionLangs(db: Db, storyId: string): Promise<St
 				eq(storyI18n.storyId, storyId),
 				eq(stories.status, PUBLISHED),
 				eq(storyI18n.status, PUBLISHED),
+				visibleInMarket(storyI18n.lang, now),
 			),
 		)
 		.orderBy(asc(storyI18n.lang));
+}
+
+/**
+ * The chapter numbers of a story per language — every chapter whose
+ * language version exists (the same rule that resolves an episode page,
+ * see getStoryEpisodes). Episode pages build their hreflang cluster from
+ * it: a sibling is advertised only where it has the same chapter.
+ */
+export async function listStoryChapterLangs(
+	db: Db,
+	storyId: string,
+): Promise<Array<{ lang: string; number: number }>> {
+	return db
+		.select({ lang: chapterI18n.lang, number: chapters.number })
+		.from(chapters)
+		.innerJoin(chapterI18n, eq(chapterI18n.chapterId, chapters.id))
+		.where(eq(chapters.storyId, storyId))
+		.orderBy(asc(chapterI18n.lang), asc(chapters.number));
 }
 
 /** A published story in a language, as the sitemap needs it (decision 4). */
@@ -518,8 +582,12 @@ export type IndexablePages = { stories: IndexableStory[]; hubs: IndexableHub[] }
  * included. The sitemap route calls this per request (decision 4: dynamic,
  * no cache wiring).
  */
-export async function listIndexablePages(db: Db, lang: string): Promise<IndexablePages> {
-	const now = Date.now();
+export async function listIndexablePages(
+	db: Db,
+	lang: string,
+	opts: { now?: number } = {},
+): Promise<IndexablePages> {
+	const now = opts.now ?? Date.now();
 	const storyRows = await db
 		.select({
 			storyId: stories.id,
@@ -541,17 +609,20 @@ export async function listIndexablePages(db: Db, lang: string): Promise<Indexabl
 
 	if (storyRows.length === 0) {
 		// Hubs still resolve without stories — fetch them before returning.
-		const hubs = await listIndexableHubs(db, lang);
+		const hubs = await listIndexableHubs(db, lang, now);
 		return { stories: [], hubs };
 	}
 
-	const storyIds = storyRows.map((row) => row.storyId);
+	// The follow-up queries select by the SAME filters as a subquery, not by
+	// a bound list of ids (D1's 100-parameter ceiling).
 	const [chapterRows, versionRows, hubs] = await Promise.all([
 		db
 			.select({ storyId: chapters.storyId, number: chapters.number })
 			.from(chapters)
 			.innerJoin(chapterI18n, eq(chapterI18n.chapterId, chapters.id))
-			.where(and(inArray(chapters.storyId, storyIds), eq(chapterI18n.lang, lang)))
+			.where(
+				and(inArray(chapters.storyId, listedStoryIds(db, lang, now)), eq(chapterI18n.lang, lang)),
+			)
 			.orderBy(asc(chapters.number)),
 		db
 			.select({ storyId: storyI18n.storyId, lang: storyI18n.lang, slug: storyI18n.slug })
@@ -559,13 +630,15 @@ export async function listIndexablePages(db: Db, lang: string): Promise<Indexabl
 			.innerJoin(stories, eq(stories.id, storyI18n.storyId))
 			.where(
 				and(
-					inArray(storyI18n.storyId, storyIds),
+					inArray(storyI18n.storyId, listedStoryIds(db, lang, now)),
 					eq(stories.status, PUBLISHED),
 					eq(storyI18n.status, PUBLISHED),
+					// Each sibling in its OWN market (a restricted one 404s).
+					visibleInMarket(storyI18n.lang, now),
 				),
 			)
 			.orderBy(asc(storyI18n.lang)),
-		listIndexableHubs(db, lang),
+		listIndexableHubs(db, lang, now),
 	]);
 
 	const chaptersByStory = new Map<string, number[]>();
@@ -629,8 +702,12 @@ export type FeedItem = {
  * newest `ready` audio version (a tale without a ready master is not an
  * episode). Ordered newest-first.
  */
-export async function listFeedItems(db: Db, lang: string): Promise<FeedItem[]> {
-	const now = Date.now();
+export async function listFeedItems(
+	db: Db,
+	lang: string,
+	opts: { now?: number } = {},
+): Promise<FeedItem[]> {
+	const now = opts.now ?? Date.now();
 	const taleRows = await db
 		.select({
 			storyId: stories.id,
@@ -664,10 +741,9 @@ export async function listFeedItems(db: Db, lang: string): Promise<FeedItem[]> {
 		.innerJoin(chapters, eq(chapters.id, chapterI18n.chapterId))
 		.where(
 			and(
-				inArray(
-					chapters.storyId,
-					taleRows.map((row) => row.storyId),
-				),
+				// The tales above as a subquery, not a bound id list (D1's
+				// 100-parameter ceiling).
+				inArray(chapters.storyId, listedStoryIds(db, lang, now, [eq(stories.type, "tale")])),
 				eq(chapterI18n.lang, lang),
 				eq(audioAssets.status, AUDIO_READY),
 			),
@@ -710,14 +786,60 @@ function asStoryType(value: string): StoryType {
 	return value;
 }
 
-/** The collection hubs of a language (slug + creation time for lastmod). */
-async function listIndexableHubs(db: Db, lang: string): Promise<IndexableHub[]> {
+/**
+ * The collection hubs of a language (slug + creation time for lastmod) —
+ * only hubs with at least one listed member in the language; an empty hub
+ * is not an indexable page.
+ */
+async function listIndexableHubs(db: Db, lang: string, now: number): Promise<IndexableHub[]> {
 	return db
 		.select({ slug: collectionI18n.slug, createdAt: collections.createdAt })
 		.from(collectionI18n)
 		.innerJoin(collections, eq(collections.id, collectionI18n.collectionId))
-		.where(eq(collectionI18n.lang, lang))
+		.where(and(eq(collectionI18n.lang, lang), hubHasListedMember(now)))
 		.orderBy(asc(collectionI18n.name));
+}
+
+/**
+ * The language versions of a collection hub that are indexable pages: the
+ * hub's per-language slug in every language where it has at least one
+ * listed member (the hreflang cluster of a hub — per-language slugs differ,
+ * so the addresses are not derivable from the current one).
+ */
+export async function listCollectionVersionLangs(
+	db: Db,
+	collectionId: string,
+	opts: { now?: number } = {},
+): Promise<Array<{ lang: string; slug: string }>> {
+	const now = opts.now ?? Date.now();
+	return db
+		.select({ lang: collectionI18n.lang, slug: collectionI18n.slug })
+		.from(collectionI18n)
+		.where(and(eq(collectionI18n.collectionId, collectionId), hubHasListedMember(now)))
+		.orderBy(asc(collectionI18n.lang));
+}
+
+/**
+ * The ids of a collection's listed members in a language (published,
+ * market-visible) — the same membership {@link getCollectionStories}
+ * returns, without the per-row length computation. The hub's cache tags
+ * need only these.
+ */
+export async function listCollectionMemberIds(
+	db: Db,
+	collectionId: string,
+	lang: string,
+	opts: { now?: number } = {},
+): Promise<string[]> {
+	const now = opts.now ?? Date.now();
+	const rows = await listedStoryIds(db, lang, now, [
+		sql`EXISTS (
+			SELECT 1 FROM ${storyCollections}
+			WHERE ${storyCollections.storyId} = ${stories.id}
+				AND ${storyCollections.collectionId} = ${collectionId}
+		)`,
+	]);
+	return rows.map((row) => row.id);
 }
 
 /**
@@ -734,8 +856,8 @@ export type CatalogEntryWithCollections = CatalogEntry & {
  * in (same rules as {@link listCatalog}: published, unrestricted, filters in
  * SQL, ordered by title; the query layer stays the single content read
  * surface — add-story-pages design decision 3). Stories without a collection
- * carry an empty array. The memberships ride in one extra query; the catalog
- * is tens of rows at launch, so two round trips stay inside the budget.
+ * carry an empty array. The memberships ride in one extra query (selected by
+ * subquery, never by a bound id list — D1's 100-parameter ceiling).
  */
 export async function listCatalogWithCollections(
 	db: Db,
@@ -757,10 +879,12 @@ export async function listCatalogWithCollections(
 		.innerJoin(collectionI18n, eq(collectionI18n.collectionId, storyCollections.collectionId))
 		.where(
 			and(
-				inArray(
-					storyCollections.storyId,
-					entries.map((entry) => entry.story.id),
-				),
+				// Every listed story of the language as a subquery (a superset of
+				// a filtered listing — the map below keeps only the entries), not a
+				// bound id list: D1 caps a statement at 100 parameters.
+				filters.includeUnpublished
+					? undefined
+					: inArray(storyCollections.storyId, listedStoryIds(db, lang, filters.now ?? Date.now())),
 				eq(collectionI18n.lang, lang),
 			),
 		)

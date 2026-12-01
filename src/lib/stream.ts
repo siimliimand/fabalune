@@ -15,7 +15,8 @@
  * and auth precedes range handling:
  *
  * ```
- *   asset not found or not ready              → 404 { error: "not found" }
+ *   asset not found, not ready, or its story/
+ *   language version not published/beta     → 404 { error: "not found" }
  *   chapter is free                           → 302 Location: <public URL>
  *   free chapter but a malformed r2_key       → 500 { error: "internal error" }
  *   no session                                → 401 { error: "sign in required" }
@@ -56,12 +57,23 @@
 // whose in-workerd resolver does not apply tsconfig path aliases (unlike the
 // node project and `tsc`), so value imports must stay relative — same seam as
 // src/lib/billing/process.ts.
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { type AudioAsset, audioAssets, chapterI18n, chapters, stories } from "../db/schema";
+import {
+	type AudioAsset,
+	audioAssets,
+	chapterI18n,
+	chapters,
+	type StoryI18nStatus,
+	stories,
+	storyI18n,
+} from "../db/schema";
 import { r2KeySchema } from "./audio/r2-key";
-import { isEntitled, isFreeChapter, type SubscriptionForEntitlement } from "./entitlement";
+import { isEntitledByAny, isFreeChapter, type SubscriptionForEntitlement } from "./entitlement";
 import { type ByteRange, parseRangeHeader } from "./range";
+
+/** Language-version statuses whose audio is listenable (their pages are viewable). */
+const LISTENABLE_VERSION_STATUSES: StoryI18nStatus[] = ["published", "beta"];
 
 /** The dependencies `handleStream` needs; the route file wires the real ones. */
 export type StreamDeps = {
@@ -69,8 +81,11 @@ export type StreamDeps = {
 	db: Db;
 	/** The request's better-auth session, or null when signed out. */
 	getSession: () => Promise<{ userId: string } | null>;
-	/** The signed-in user's subscription, or null when they have none. */
-	getSubscription: (userId: string) => Promise<SubscriptionForEntitlement | null>;
+	/**
+	 * Every subscription linked to the signed-in user (empty when none). Access
+	 * is granted when any of them is entitled (`isEntitledByAny`).
+	 */
+	getSubscriptions: (userId: string) => Promise<SubscriptionForEntitlement[]>;
 	/** The private bucket — paid audio is streamed from here. */
 	privateBucket: R2Bucket;
 	/** The public bucket — free chapters redirect to its public URL. */
@@ -99,13 +114,28 @@ export async function handleStream(
 	// One joined query carries everything: the asset row (r2Key, bytes,
 	// version, contentType, status) and the chapter/story the entitlement
 	// rules decide on (decision 11: entitlement needs story + chapter anyway).
+	// Publication is part of the lookup: only a published story whose
+	// language version is viewable (published, or beta — beta pages are
+	// public but noindex) streams; drafts answer 404 like a missing asset, so
+	// an entitled user cannot fetch unreviewed audio by its id
+	// (harden-review-findings 1.3).
 	const [row] = await deps.db
 		.select({ asset: audioAssets, chapter: chapters, story: stories })
 		.from(audioAssets)
 		.innerJoin(chapterI18n, eq(chapterI18n.id, audioAssets.chapterI18nId))
 		.innerJoin(chapters, eq(chapters.id, chapterI18n.chapterId))
 		.innerJoin(stories, eq(stories.id, chapters.storyId))
-		.where(eq(audioAssets.id, assetId));
+		.innerJoin(
+			storyI18n,
+			and(eq(storyI18n.storyId, stories.id), eq(storyI18n.lang, chapterI18n.lang)),
+		)
+		.where(
+			and(
+				eq(audioAssets.id, assetId),
+				eq(stories.status, "published"),
+				inArray(storyI18n.status, LISTENABLE_VERSION_STATUSES),
+			),
+		);
 
 	if (row === undefined || row.asset.status !== "ready") {
 		return Response.json({ error: "not found" }, { status: 404 });
@@ -139,8 +169,8 @@ export async function handleStream(
 		return Response.json({ error: "sign in required" }, { status: 401 });
 	}
 
-	const subscription = await deps.getSubscription(session.userId);
-	if (!isEntitled(subscription, now)) {
+	const subscriptions = await deps.getSubscriptions(session.userId);
+	if (!isEntitledByAny(subscriptions, now)) {
 		return Response.json({ error: "not entitled" }, { status: 403 });
 	}
 

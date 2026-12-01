@@ -286,15 +286,41 @@ pnpm pipeline master $SLUG --lang en --chapter 1
 #    loudness/duration re-measured on the MASTERED file. Failures name the lines.
 pnpm pipeline qa $SLUG --lang en --chapter 1
 
-# 8. Publish: gates → D1 → R2 placement → cache purge. --dry-run writes nothing.
+# 8. Publish: config check → gates → R2 uploads → D1 → cache purge.
+#    --dry-run writes nothing and says whether the version would be
+#    `published` or `beta`.
 pnpm pipeline publish $SLUG --lang en --dry-run
-pnpm pipeline publish $SLUG --lang en --edited-by "Your Name" --approved-by "Your Name"
+pnpm pipeline publish $SLUG --lang en --edited-by "Your Name" --approved-by "Your Name" \
+  --reviewed-by "Your Name"
+#    --reviewed-by records the reviewer sign-off (reviewed_by/reviewed_at) and
+#    publishes the version as `published` (indexable). WITHOUT it the version
+#    publishes as `beta`: noindex, a beta label, and kept out of sitemaps,
+#    feeds and alternate links (localization "Review before indexing"). This
+#    applies to EVERY language, English too (EN is owner-reviewed, so you
+#    pass your own name); German needs Sandmann's name, given only after his
+#    sign-off. A review once recorded is kept: re-publishing without the flag
+#    never downgrades a reviewed version to beta (pass the flag again after a
+#    substantive text change to refresh the review date).
+#    Book episodes 2+ open with the recap from the retell/localize draft:
+#    apply stores it as the first paragraph of the episode text and records
+#    it; publish refuses an episode without one.
 
 # Any time:
 pnpm pipeline status            # what waits at which step, and the cost so far
 ```
 
 Interruptions are safe: every step is resumable and idempotent against the state manifest (`pipeline/<slug>/<lang>/manifest.json` in the private bucket). Generated audio never regenerates silently — only `--redo` does. A refused publish names every missing approval; fix exactly those and re-run.
+
+Safety rails (harden-review-findings, 2026-12-01):
+
+- **Production target.** Every mutating command (`source`, `retell`, `localize`, `script`, `voice`, `master`, `qa`, `publish` without `--dry-run`, `cast set`/`set-voice`, `dictionary`; `pnpm email weekly` without `--dry-run`; `pnpm metrics rollup`/`revenue`) asks you to type `production` when run with `--env production` in a terminal; a non-interactive run needs `--yes`. Config loading refuses a `.env.pipeline` whose staging and production D1 ids or buckets are equal.
+- **Slugs** must match `^[a-z0-9]+(?:-[a-z0-9]+)*$` (lowercase, digits, single hyphens).
+- **Voice spend is never lost.** The manifest is saved after every generated segment. Only failures known not to be billed are retried (HTTP 429/5xx, a connection that never opened); a timeout or a broken stream fails at once, since the request may already be paid for. If the private-bucket upload fails after generation, the audio is kept under `pipeline/work/<slug>/rescue/<lang>/` and the next `voice` run uploads it without a new request.
+- **Stale line audio.** In `--mode line`, a finished line whose inputs changed (script text, voice, settings, model, dictionary) makes `voice` stop and name the lines. Re-run with `--redo all` or `--redo <line>`; nothing regenerates without being asked.
+- **Script text** may not contain `[bracket]` audio tags (eleven_v4 acts them out); `script --apply` names the line.
+- **QA is bound to the master's bytes.** `master` records a sha256 of the mastered MP3 and clears that chapter's QA when it re-encodes; `qa` records the digest it heard; `publish` refuses a QA that does not match the current master. A master from before this change gets its digest backfilled on the next `master` run (no re-encode), then re-run `qa`. A new master publishes under the next asset version (`chN-v2.mp3`), so caches never serve the old audio.
+- **Publish order.** Publish checks the revalidate token first, uploads the audio, then writes D1 (the language version flips last), then purges caches. A failed run can be repeated and ends on the same asset version. Tales always go to the public bucket (all tale audio is free); book chapters beyond `--free-chapters` stay private.
+- **`source` re-runs** refresh the story's metadata without touching its publication status.
 
 Localization (German catalog = C17/C18, the machinery exists now):
 
@@ -664,3 +690,15 @@ Two traps cost real time during the first design pass — both are silent:
   (`pnpm exec tsx scripts/bedtime-shots.ts http://localhost:8787`), which the
   regular pipeline could not do — anything near-white on the warm-dark palette
   is a remap gap.
+
+## Review hardening (harden-review-findings, 2026-12-01)
+
+Code-side fixes from the 2026-12-01 code-quality and security review are in the working tree (see `openspec/changes/harden-review-findings/`). Owner follow-ups that code cannot do:
+
+1. **Separate staging backups bucket.** Staging and production both bind `fabaluna-backups`, so the staging Worker can read and delete production exports. Create `fabaluna-backups-staging` (EU jurisdiction), then point the staging `BACKUPS_BUCKET` binding in `wrangler.jsonc` at it. (Exports now omit `session`/`verification` rows and OAuth tokens, which lowers the stakes but does not remove them.)
+2. **Custom audio domain.** The CSP allows `media-src https://*.r2.dev` (every r2.dev bucket; r2.dev is rate-limited and not meant for production). Attach a custom domain to the public audio bucket (e.g. `audio.fabaluna.com`), switch the audio base URL to it and narrow `media-src` to that host.
+3. **GitHub `production` environment:** add required reviewers (repo Settings → Environments → production). The "Deploy production" workflow now runs only from `main` and only when the `confirm` input is exactly `deploy dark production` (it builds DARK, which de-indexes a launched site).
+4. **Native-review sign-off is now enforced at publish.** Every language version (English included) publishes as `beta` (noindex, "beta" label) unless `pnpm pipeline publish ... --reviewed-by <name>` is passed; the sign-off is recorded in `reviewed_by`/`reviewed_at` and kept on later re-publishes. Re-applying text (`retell --apply`, `localize --apply`) clears the sign-off and returns the version to draft. Titles published before this change (`hansel-and-gretel`, `cinderella` en + de on production) have no recorded reviewer (the old pipeline never wrote one): they stay `published` as they are, but the next publish without `--reviewed-by` turns them `beta`. Re-publish each with `--reviewed-by` (e.g. `--reviewed-by Sandmann` for German) to record the sign-off.
+5. **Production confirmation.** Mutating `pnpm pipeline` / `pnpm email` / `pnpm metrics` commands against production ask for the environment name on a TTY; pass `--yes` in non-interactive use.
+6. **`/dev` pages** now 404 on production (they render only in development and on staging). The Phase 5 device checklist's `/dev/stream-test` step therefore runs on staging; C13 task 5.4's "against production" wording needs that adjustment.
+7. **New rate-limit binding** `LISTEN_LIMITER` (60 requests / 60 s per IP on `/api/listen`) deploys with the next Worker deploy; no dashboard step.

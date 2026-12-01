@@ -105,14 +105,16 @@ export async function runSource(io: PipelineIo, options: SourceOptions): Promise
 	const storyId = manifest.rowIds.storyId;
 	const now = Date.now();
 
-	// 3. The story master row: create or refresh (same id every time).
+	// 3. The story master row: create or refresh (same id every time). A
+	//    refresh NEVER touches status — re-running source on a live story
+	//    must not unpublish it (only a new row starts as draft).
 	const existing = await io.d1.rows(
 		{ sql: "SELECT id FROM stories WHERE id = ?", params: [storyId] },
 		storyRowSchema,
 	);
 	if (existing.length > 0) {
 		await io.d1.execute({
-			sql: "UPDATE stories SET type = ?, origin_lang = ?, source_collection = ?, pd_source_ref = ?, pd_notes = ?, original_author = ?, age_min = ?, age_max = ?, free_chapters = ?, status = 'draft', updated_at = ? WHERE id = ?",
+			sql: "UPDATE stories SET type = ?, origin_lang = ?, source_collection = ?, pd_source_ref = ?, pd_notes = ?, original_author = ?, age_min = ?, age_max = ?, free_chapters = ?, updated_at = ? WHERE id = ?",
 			params: [
 				options.kind,
 				options.originLang,

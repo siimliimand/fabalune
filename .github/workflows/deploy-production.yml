@@ -25,6 +25,14 @@ name: Deploy production
 
 on:
   workflow_dispatch:
+    inputs:
+      # A dispatch builds DARK production (see INDEXING POSTURE above). After
+      # launch that de-indexes the live site, so the operator must type the
+      # phrase to show they mean it (harden-review-findings 5.1).
+      confirm:
+        description: 'Type "deploy dark production" — this build is noindex (de-indexes a launched site)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -41,21 +49,25 @@ defaults:
 jobs:
   e2e:
     name: Playwright e2e
+    # Production deploys only from main (harden-review-findings 5.1): a
+    # dispatch from any other branch would migrate and deploy unreviewed code.
+    # inputs.confirm is compared here, never interpolated into a run: script.
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'deploy dark production'
     runs-on: ubuntu-latest
     # Generous: chromium install + two OpenNext builds + tests with CI retries.
     timeout-minutes: 40
     steps:
-      # Latest major versions as of 2026-11 (verified against the actions'
-      # release pages): actions/checkout v7, actions/setup-node v7,
-      # pnpm/action-setup v6.
-      - uses: actions/checkout@v7
+      # Pinned by commit SHA (harden-review-findings 5.1); the trailing comment
+      # names the release. Bump SHA and comment together (Dependabot can do it):
+      # actions/checkout v7, pnpm/action-setup v6, actions/setup-node v7.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Installs the pnpm version declared in package.json "packageManager"
       # (pnpm@9.15.9); no version input, the manifest decides.
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       # `cache: pnpm` needs pnpm on PATH first — keep this step order.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: pnpm
@@ -92,6 +104,7 @@ jobs:
   deploy:
     name: Migrate and deploy to production
     needs: e2e
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -99,17 +112,17 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      # Latest major versions as of 2026-11 (verified against the actions'
-      # release pages): actions/checkout v7, actions/setup-node v7,
-      # pnpm/action-setup v6.
-      - uses: actions/checkout@v7
+      # Pinned by commit SHA (harden-review-findings 5.1); the trailing comment
+      # names the release. Bump SHA and comment together (Dependabot can do it):
+      # actions/checkout v7, pnpm/action-setup v6, actions/setup-node v7.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Installs the pnpm version declared in package.json "packageManager"
       # (pnpm@9.15.9); no version input, the manifest decides.
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       # `cache: pnpm` needs pnpm on PATH first — keep this step order.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: pnpm

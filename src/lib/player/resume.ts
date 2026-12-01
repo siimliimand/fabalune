@@ -13,10 +13,28 @@
  * the episode (≥ ~5 s — otherwise start from the top) and safely away from
  * the end (≥ ~15 s before it — a position at the tail means the listener
  * finished, or nearly did). Completion clears the entry.
+ *
+ * Storage failures never throw (blocked site data, quota exceeded): the
+ * player calls these from play/pause/timeupdate/ended handlers, and a throw
+ * there would skip playback, autoplay and progress sync.
  */
 
 /** The storage interface the player hands in (injected, never imported). */
 export type KeyValueStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+/**
+ * A storage accessor that never throws: reading `window.localStorage` itself
+ * throws a SecurityError when site data is blocked, so the access goes
+ * through a getter evaluated inside a try. Null when storage is unavailable
+ * — every function below accepts null and degrades to "nothing stored".
+ */
+export function safeStorage(get: () => KeyValueStorage | null | undefined): KeyValueStorage | null {
+	try {
+		return get() ?? null;
+	} catch {
+		return null;
+	}
+}
 
 export const RESUME_KEY_PREFIX = "fab:pos:";
 
@@ -41,12 +59,18 @@ export function resumeKey(chapterId: string): string {
  * record is corrupt (hand-edited localStorage must never throw in the
  * player).
  */
-export function loadPosition(storage: KeyValueStorage, chapterId: string): StoredPosition | null {
-	const raw = storage.getItem(resumeKey(chapterId));
-	if (raw === null) {
+export function loadPosition(
+	storage: KeyValueStorage | null,
+	chapterId: string,
+): StoredPosition | null {
+	if (storage === null) {
 		return null;
 	}
 	try {
+		const raw = storage.getItem(resumeKey(chapterId));
+		if (raw === null) {
+			return null;
+		}
 		const parsed = JSON.parse(raw) as Partial<StoredPosition>;
 		if (
 			typeof parsed.positionSec === "number" &&
@@ -58,7 +82,8 @@ export function loadPosition(storage: KeyValueStorage, chapterId: string): Store
 			return { positionSec: parsed.positionSec, updatedAt: parsed.updatedAt };
 		}
 	} catch {
-		// fall through: corrupt JSON is treated like a missing record
+		// fall through: corrupt JSON (or a throwing storage) is treated like a
+		// missing record
 	}
 	return null;
 }
@@ -69,24 +94,38 @@ export function loadPosition(storage: KeyValueStorage, chapterId: string): Store
  * event-driven saves (pause, pagehide) that must land immediately.
  */
 export function savePosition(
-	storage: KeyValueStorage,
+	storage: KeyValueStorage | null,
 	chapterId: string,
 	positionSec: number,
 	nowMs: number,
 	opts: { force?: boolean } = {},
 ): void {
+	if (storage === null) {
+		return;
+	}
 	if (!opts.force) {
 		const stored = loadPosition(storage, chapterId);
 		if (stored !== null && nowMs - stored.updatedAt < SAVE_THROTTLE_MS) {
 			return;
 		}
 	}
-	storage.setItem(resumeKey(chapterId), JSON.stringify({ positionSec, updatedAt: nowMs }));
+	try {
+		storage.setItem(resumeKey(chapterId), JSON.stringify({ positionSec, updatedAt: nowMs }));
+	} catch {
+		// quota exceeded / storage blocked: the position is simply not kept
+	}
 }
 
 /** Forget a chapter's position (natural completion clears it). */
-export function clearPosition(storage: KeyValueStorage, chapterId: string): void {
-	storage.removeItem(resumeKey(chapterId));
+export function clearPosition(storage: KeyValueStorage | null, chapterId: string): void {
+	if (storage === null) {
+		return;
+	}
+	try {
+		storage.removeItem(resumeKey(chapterId));
+	} catch {
+		// storage blocked: nothing to forget
+	}
 }
 
 /**
