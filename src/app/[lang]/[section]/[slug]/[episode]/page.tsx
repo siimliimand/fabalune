@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { BedtimeToggle } from "@/components/player/BedtimeToggle";
 import { Player } from "@/components/player/Player";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { AboutBlock } from "@/components/story/AboutBlock";
@@ -13,7 +12,7 @@ import { Paragraphs } from "@/components/story/Paragraphs";
 import { isLang } from "@/lib/languages";
 import { coverUrl } from "@/lib/player/artwork";
 import { getPublicAudioBaseUrl, resolveCoverOgUrl } from "@/lib/player/artwork-server";
-import { getBedtimeStrings, getPlayerStrings } from "@/lib/player/page-strings";
+import { getPlayerStrings } from "@/lib/player/page-strings";
 import { resolveSection, sectionPath } from "@/lib/sections";
 import { breadcrumbNode, chapterAudiobookNode } from "@/lib/seo/jsonld";
 import { socialMetadata, storyVersionPaths } from "@/lib/seo/page-metadata";
@@ -155,57 +154,66 @@ export default async function EpisodePage({
 
 			{isFree ? (
 				audio && (
-					<>
-						<Player
-							assetId={audio.id}
-							chapterId={current.chapter.id}
-							chapterI18nId={current.i18n.id}
-							title={i18n.title}
-							storyTitle={page.i18n.title}
-							label={`${t("listenEpisode", { number })}: ${i18n.title}`}
-							// Autoplay hands off ONLY to a free next episode with
-							// ready audio; a locked or absent one stops — and when
-							// the stop is the paywall's, the player says where the
-							// story went (lockedNextHref below).
-							nextHref={next?.isFree && next.audio ? episodeHref(next.chapter.number) : null}
-							lockedNextHref={
-								next && !(next.isFree && next.audio) ? episodeHref(next.chapter.number) : null
-							}
-							artworkUrl={coverUrl(await getPublicAudioBaseUrl(), lang, slug)}
-							strings={await getPlayerStrings()}
-						/>
-						<div className="mb-4">
-							<BedtimeToggle strings={await getBedtimeStrings()} />
-						</div>
-					</>
+					<Player
+						assetId={audio.id}
+						chapterId={current.chapter.id}
+						chapterI18nId={current.i18n.id}
+						title={i18n.title}
+						storyTitle={page.i18n.title}
+						label={`${t("listenEpisode", { number })}: ${i18n.title}`}
+						// Autoplay hands off ONLY to a free next episode with
+						// ready audio; a locked or absent one stops — and when
+						// the stop is the paywall's, the player says where the
+						// story went (lockedNextHref below).
+						nextHref={next?.isFree && next.audio ? episodeHref(next.chapter.number) : null}
+						lockedNextHref={
+							next && !(next.isFree && next.audio) ? episodeHref(next.chapter.number) : null
+						}
+						artworkUrl={coverUrl(await getPublicAudioBaseUrl(), lang, slug)}
+						strings={await getPlayerStrings()}
+						durationS={audio.durationS}
+						// A chapter's end belongs to autoplay or the locked stop.
+						endPresentation="none"
+					/>
 				)
 			) : (
 				<LockedPanel />
 			)}
 			{isFree && !audio && <p className="mt-4 text-sm text-neutral-500">{t("audioPending")}</p>}
 
-			<div className="mt-4 space-y-4 text-lg leading-relaxed text-neutral-900">
+			<div className="mt-4 max-w-prose space-y-4 text-lg leading-relaxed text-neutral-900">
 				<Paragraphs md={i18n.textMd} />
 			</div>
 
-			<nav aria-label={t("episodes")} className="mt-8 flex justify-between text-sm">
-				{previous ? (
-					<Link href={episodeHref(previous.chapter.number)} className="hover:underline">
-						← {t("previousEpisode")}
+			{/* A fixed three-column grid (refine-bedtime-ritual decision 8): "All
+			    chapters" holds the centre on every chapter, first and last
+			    included; each link is a 44 px target for one-handed use. */}
+			<nav aria-label={t("episodes")} className="mt-8 grid grid-cols-3 items-center text-sm">
+				<div>
+					{previous && (
+						<Link
+							href={episodeHref(previous.chapter.number)}
+							className="inline-flex min-h-11 items-center hover:underline"
+						>
+							← {t("previousEpisode")}
+						</Link>
+					)}
+				</div>
+				<div className="text-center">
+					<Link href={bookHref} className="inline-flex min-h-11 items-center hover:underline">
+						{t("allEpisodes")}
 					</Link>
-				) : (
-					<span />
-				)}
-				<Link href={bookHref} className="hover:underline">
-					{t("allEpisodes")}
-				</Link>
-				{next ? (
-					<Link href={episodeHref(next.chapter.number)} className="hover:underline">
-						{t("nextEpisode")} →
-					</Link>
-				) : (
-					<span />
-				)}
+				</div>
+				<div className="text-right">
+					{next && (
+						<Link
+							href={episodeHref(next.chapter.number)}
+							className="inline-flex min-h-11 items-center hover:underline"
+						>
+							{t("nextEpisode")} →
+						</Link>
+					)}
+				</div>
 			</nav>
 
 			<AboutBlock

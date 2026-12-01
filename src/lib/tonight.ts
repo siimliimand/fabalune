@@ -52,3 +52,34 @@ export function pickTonightsStory<C extends TonightCandidate>(
 	}
 	return tales[((day % tales.length) + tales.length) % tales.length] ?? null;
 }
+
+/** What the home page needs to play tonight's tale in place. */
+export type TonightPlayback = {
+	chapterId: string;
+	chapterI18nId: string;
+	audio: { id: string; durationS: number };
+};
+
+/**
+ * Tonight's in-place playback (refine-bedtime-ritual task 1.3, content-catalog
+ * "Home page" — "Tonight's story played in place"): the tale's first chapter
+ * version with its newest READY master, or null when no narration is ready
+ * (the home page then links to the story page instead).
+ */
+export function tonightPlayback(
+	episodes: ReadonlyArray<{
+		chapter: { id: string };
+		i18n: { id: string };
+		audio: { id: string; durationS: number } | null;
+	}>,
+): TonightPlayback | null {
+	const first = episodes[0];
+	if (!first?.audio) {
+		return null;
+	}
+	return {
+		chapterId: first.chapter.id,
+		chapterI18nId: first.i18n.id,
+		audio: { id: first.audio.id, durationS: first.audio.durationS },
+	};
+}

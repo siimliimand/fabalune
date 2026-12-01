@@ -55,7 +55,13 @@ import type {
 } from "@/db/schema";
 import { collectionI18n, storyCollections } from "@/db/schema";
 import { catalogTags, collectionTags, storyTags } from "./cache-tags";
-import { daysSinceEpochUtc, pickTonightsStory, secondsUntilNextUtcMidnight } from "./tonight";
+import {
+	daysSinceEpochUtc,
+	pickTonightsStory,
+	secondsUntilNextUtcMidnight,
+	type TonightPlayback,
+	tonightPlayback,
+} from "./tonight";
 
 // ---------------------------------------------------------------------------
 // Tag assembly — defined in ./cache-tags (pure; pinned by its unit tests)
@@ -246,6 +252,12 @@ export function getCatalogPage(lang: string): Promise<CatalogPage> {
 
 export type HomePage = {
 	tonightsStory: CatalogEntry | null;
+	/**
+	 * Tonight's tale playable in place (refine-bedtime-ritual decision 1), or
+	 * null without a ready narration. Refreshed by the same tags: publish
+	 * always revalidates `catalog:<lang>`.
+	 */
+	tonightsPlayback: TonightPlayback | null;
 	/** The catalog minus tonight's story, until curation exists (Stage 4). */
 	highlights: CatalogEntry[];
 };
@@ -259,7 +271,10 @@ export function getHomePage(lang: string): Promise<HomePage> {
 			const highlights = tonightsStory
 				? entries.filter((entry) => entry.story.id !== tonightsStory.story.id)
 				: entries;
-			return { tonightsStory, highlights };
+			const tonightsPlayback = tonightsStory
+				? tonightPlayback(await getStoryEpisodes(db, tonightsStory.story, lang))
+				: null;
+			return { tonightsStory, highlights, tonightsPlayback };
 		},
 		["home-page", lang],
 		{

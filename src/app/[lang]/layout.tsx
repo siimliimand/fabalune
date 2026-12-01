@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AnalyticsBeacon } from "@/components/analytics/AnalyticsBeacon";
+import { BedtimeToggle } from "@/components/player/BedtimeToggle";
 import { readAnalyticsToken } from "@/lib/analytics/web-beacon";
 import { isLang } from "@/lib/languages";
 import { BEDTIME_BOOTSTRAP_SCRIPT } from "@/lib/player/bedtime";
+import { getBedtimeStrings } from "@/lib/player/page-strings";
 import { sectionPath } from "@/lib/sections";
 
 /**
@@ -57,21 +59,27 @@ export default async function LangLayout({
 			    /account and /admin never apply inside this tree. */}
 			{/* biome-ignore lint/security/noDangerouslySetInnerHtml: the bootstrap is a fixed string built in src/lib/player/bedtime.ts — no user input can reach it — and an INLINE script is the point: it must run before first paint. Allowed by the nonce-free CSP of public pages (design decision 7). */}
 			<script dangerouslySetInnerHTML={{ __html: BEDTIME_BOOTSTRAP_SCRIPT }} />
-			<header className="flex items-baseline justify-between py-4">
+			<header className="flex items-center justify-between gap-3 py-3">
 				<Link href={`/${lang}`} className="text-lg font-semibold">
 					{t("siteName")}
 				</Link>
-				<nav aria-label={t("stories")} className="flex gap-4 text-sm">
-					<Link href={storiesHref} className="hover:underline">
-						{t("stories")}
-					</Link>
-					{/* Plain link, no per-user state: ISR-safe by design (design
+				<div className="flex items-center gap-4">
+					<nav aria-label={t("stories")} className="flex gap-4 text-sm">
+						<Link href={storiesHref} className="hover:underline">
+							{t("stories")}
+						</Link>
+						{/* Plain link, no per-user state: ISR-safe by design (design
 					    decision 1). Signed-out visitors get the account page's
 					    sign-in prompt. */}
-					<Link href={`/${lang}/account`} className="hover:underline">
-						{t("account")}
-					</Link>
-				</nav>
+						<Link href={`/${lang}/account`} className="hover:underline">
+							{t("account")}
+						</Link>
+					</nav>
+					{/* Bedtime on every page of the tree (refine-bedtime-ritual
+				    decision 2): the parent can dim the home page before the
+				    first story, not only beside a player. */}
+					<BedtimeToggle strings={await getBedtimeStrings()} />
+				</div>
 			</header>
 			<main className="flex-1">{children}</main>
 			{/* Cookieless Web Analytics beacon while its token is configured

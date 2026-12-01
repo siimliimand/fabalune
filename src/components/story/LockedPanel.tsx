@@ -17,9 +17,10 @@ export async function LockedPanel() {
 		<aside className="my-6 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
 			<h2 className="font-semibold">{t("title")}</h2>
 			<p className="mt-2 text-sm text-neutral-600">{t("body")}</p>
-			<p className="mt-2 text-xs text-neutral-500">{t("note")}</p>
+			<p className="mt-2 text-sm text-neutral-500">{t("note")}</p>
 			<p className="mt-3 text-sm">
-				<Link href={`/${locale}/signin`} className="font-medium hover:underline">
+				{/* A link that looks like one (the 2026-12-01 critique). */}
+				<Link href={`/${locale}/signin`} className="font-medium underline hover:no-underline">
 					{t("signIn")}
 				</Link>{" "}
 				<span className="text-neutral-600">{t("signInHint")}</span>

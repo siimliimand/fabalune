@@ -18,14 +18,45 @@ export const BEDTIME_ATTRIBUTE = "data-bedtime";
 
 export const BEDTIME_ON = "on";
 
+/** The stored value of an explicit daylight choice. */
+export const BEDTIME_OFF = "off";
+
 /**
- * The pre-paint bootstrap: reads the stored preference and sets the theme
- * attribute on <html> synchronously, so a returning bedtime listener never
- * sees a light flash. Failure-tolerant (private mode, disabled storage).
+ * The Evening Default (refine-bedtime-ritual design decision 3): a listener
+ * who never chose on this device gets bedtime mode from 19:00 until 06:00 on
+ * the device's LOCAL clock. The hour is read in the browser only — it never
+ * reaches the server, and the server render stays identical for everyone.
  */
-export const BEDTIME_BOOTSTRAP_SCRIPT = `(function(){try{if(localStorage.getItem(${JSON.stringify(
+export const EVENING_START_HOUR = 19;
+export const MORNING_END_HOUR = 6;
+
+/**
+ * Whether a page should open in bedtime mode: an explicit stored choice
+ * ("on"/"off") always wins; anything else (never chose, junk) follows the
+ * evening window. The bootstrap below inlines exactly this logic.
+ */
+export function resolveBedtime(stored: string | null, localHour: number): boolean {
+	if (stored === BEDTIME_ON) {
+		return true;
+	}
+	if (stored === BEDTIME_OFF) {
+		return false;
+	}
+	return localHour >= EVENING_START_HOUR || localHour < MORNING_END_HOUR;
+}
+
+/**
+ * The pre-paint bootstrap: resolves the stored preference against the local
+ * hour ({@link resolveBedtime}) and sets the theme attribute on <html>
+ * synchronously, so neither a returning bedtime listener nor an evening
+ * first-time visitor sees a light flash. Failure-tolerant (private mode,
+ * disabled storage — storage failure falls back to the clock alone).
+ */
+export const BEDTIME_BOOTSTRAP_SCRIPT = `(function(){var s=null;try{s=localStorage.getItem(${JSON.stringify(
 	BEDTIME_STORAGE_KEY,
-)})===${JSON.stringify(BEDTIME_ON)})document.documentElement.setAttribute(${JSON.stringify(
+)})}catch(e){}try{var h=new Date().getHours();if(s===${JSON.stringify(BEDTIME_ON)}||(s!==${JSON.stringify(
+	BEDTIME_OFF,
+)}&&(h>=${EVENING_START_HOUR}||h<${MORNING_END_HOUR})))document.documentElement.setAttribute(${JSON.stringify(
 	BEDTIME_ATTRIBUTE,
 )},${JSON.stringify(BEDTIME_ON)})}catch(e){}})()`;
 
@@ -46,7 +77,7 @@ export function setBedtime(on: boolean, document_: Document = document): void {
 /** Persist the preference (best effort — storage may be unavailable). */
 export function storeBedtime(on: boolean): void {
 	try {
-		localStorage.setItem(BEDTIME_STORAGE_KEY, on ? BEDTIME_ON : "off");
+		localStorage.setItem(BEDTIME_STORAGE_KEY, on ? BEDTIME_ON : BEDTIME_OFF);
 	} catch {
 		// private mode / storage disabled: the toggle still works for this view
 	}

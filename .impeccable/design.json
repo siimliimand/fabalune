@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-11-28",
+	"generatedAt": "2026-12-01",
 	"title": "Design System: Fabaluna",
 	"extensions": {
 		"colorMeta": {
@@ -183,6 +183,86 @@
 				"role": "neutral",
 				"displayName": "Bedtime Border",
 				"canonical": "#332e28"
+			},
+			"bedtime-text-secondary": {
+				"role": "neutral",
+				"displayName": "Bedtime Text Secondary"
+			},
+			"bedtime-text-muted-strong": {
+				"role": "neutral",
+				"displayName": "Bedtime Text Muted Strong"
+			},
+			"bedtime-text-faint": {
+				"role": "neutral",
+				"displayName": "Bedtime Text Faint"
+			},
+			"bedtime-border-strong": {
+				"role": "neutral",
+				"displayName": "Bedtime Border Strong"
+			},
+			"bedtime-border-touch": {
+				"role": "neutral",
+				"displayName": "Bedtime Border Touch"
+			},
+			"bedtime-border-edge": {
+				"role": "neutral",
+				"displayName": "Bedtime Edge"
+			},
+			"bedtime-surface": {
+				"role": "neutral",
+				"displayName": "Bedtime Surface"
+			},
+			"bedtime-hover": {
+				"role": "neutral",
+				"displayName": "Bedtime Hover Wash"
+			},
+			"bedtime-chip": {
+				"role": "neutral",
+				"displayName": "Bedtime Chip"
+			},
+			"bedtime-button": {
+				"role": "neutral",
+				"displayName": "Bedtime Button"
+			},
+			"bedtime-amber": {
+				"role": "neutral",
+				"displayName": "Bedtime Amber"
+			},
+			"bedtime-amber-deep": {
+				"role": "neutral",
+				"displayName": "Bedtime Amber Deep"
+			},
+			"bedtime-amber-soft": {
+				"role": "neutral",
+				"displayName": "Bedtime Amber Soft"
+			},
+			"bedtime-green": {
+				"role": "neutral",
+				"displayName": "Bedtime Green"
+			},
+			"bedtime-green-soft": {
+				"role": "neutral",
+				"displayName": "Bedtime Green Soft"
+			},
+			"bedtime-red": {
+				"role": "neutral",
+				"displayName": "Bedtime Red"
+			},
+			"bedtime-red-soft": {
+				"role": "neutral",
+				"displayName": "Bedtime Red Soft"
+			},
+			"bedtime-red-border": {
+				"role": "neutral",
+				"displayName": "Bedtime Red Border"
+			},
+			"bedtime-red-solid": {
+				"role": "neutral",
+				"displayName": "Bedtime Red Solid"
+			},
+			"bedtime-red-hover": {
+				"role": "neutral",
+				"displayName": "Bedtime Red Hover"
 			}
 		},
 		"typographyMeta": {
@@ -258,10 +338,18 @@
 		{
 			"name": "Play Button",
 			"kind": "button",
+			"refersTo": "button-primary",
+			"description": "The 56px solid ink play circle — the one solid round control; the parent's thumb finds it in the dark.",
+			"html": "<button class=\"ds-play\" aria-label=\"Play\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 5v14l11-7z\"/></svg></button>",
+			"css": ".ds-play { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 9999px; background: #171717; color: #ffffff; border: 1px solid #171717; cursor: pointer; transition: background-color 150ms; } .ds-play:hover { background: #404040; } .ds-play:focus-visible { outline: 2px solid #171717; outline-offset: 2px; }"
+		},
+		{
+			"name": "Bedtime Control",
+			"kind": "button",
 			"refersTo": "button-secondary",
-			"description": "The player's 40px circle — the only circle in the system, reserved for the control a sleepy parent taps by feel.",
-			"html": "<button class=\"ds-btn-icon\" aria-label=\"Play\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 5v14l11-7z\"/></svg></button>",
-			"css": ".ds-btn-icon { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: #171717; border: 1px solid #d4d4d4; border-radius: 9999px; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-icon:hover { background: #f5f5f5; }"
+			"description": "Header control on every public page: crescent glyph (filled when on) + 'Bedtime' from sm up, aria-pressed carries the state.",
+			"html": "<button class=\"ds-bedtime\" aria-pressed=\"false\" aria-label=\"Bedtime mode\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" aria-hidden=\"true\"><path d=\"M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z\"/></svg><span>Bedtime</span></button>",
+			"css": ".ds-bedtime { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 8px; border: 1px solid #d4d4d4; border-radius: 4px; background: transparent; color: #525252; font: 400 14px/20px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; cursor: pointer; transition: background-color 150ms; } .ds-bedtime:hover { background: #f5f5f5; } .ds-bedtime[aria-pressed=\"true\"] svg { fill: currentColor; }"
 		},
 		{
 			"name": "Story Card",
@@ -310,6 +398,14 @@
 			"description": "The paid-episode presentation — the system's one tonal lift (Paper Dim) inside a hairline border.",
 			"html": "<aside class=\"ds-locked\"><h2 class=\"ds-locked-title\">Listen to the whole book</h2><p class=\"ds-locked-body\">The first episode is free; the rest of the book is for members.</p><p class=\"ds-locked-note\">Prices at checkout. Cancel anytime.</p></aside>",
 			"css": ".ds-locked { border: 1px solid #e5e5e5; background: #fafafa; border-radius: 8px; padding: 16px; } .ds-locked-title { margin: 0; font-size: 16px; font-weight: 600; } .ds-locked-body { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: #525252; } .ds-locked-note { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #737373; }"
+		},
+		{
+			"name": "Language Row",
+			"kind": "nav",
+			"refersTo": "card",
+			"description": "The chooser's shelf row: full-width, 56px tall, hairline above and below, the language named in its own language.",
+			"html": "<a class=\"ds-lang-row\" href=\"#\" lang=\"en\">English <span aria-hidden=\"true\">→</span></a>",
+			"css": ".ds-lang-row { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 4px; border-top: 1px solid #e5e5e5; border-bottom: 1px solid #e5e5e5; color: #171717; font: 500 18px/28px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-decoration: none; transition: background-color 150ms; } .ds-lang-row:hover { background: #f5f5f5; } .ds-lang-row span { color: #737373; }"
 		}
 	],
 	"narrative": {
@@ -320,8 +416,9 @@
 			"Flat by default — zero box-shadows; hairline borders and tonal steps carry all structure",
 			"System font stack only, no webfonts; personality from weight, case, and tracking",
 			"Color is status-only: amber = beta, green = free, red = favorite/error",
-			"One centered reading column (max-w-3xl), airy but compact vertical rhythm",
-			"Bedtime mode is a first-class second presentation with its own warm palette and remap table",
+			"One centered reading column (`max-w-3xl`), airy but compact vertical rhythm",
+			"Bedtime mode is a first-class second presentation with its own warm palette and remap table — the default in the evening, switchable from every page's header",
+			"One solid round control: the 56px ink play circle — the thing a sleepy thumb finds",
 			"No imagery or illustration in content surfaces — text, hairlines, and tiny SVG glyphs"
 		],
 		"rules": [
@@ -332,7 +429,17 @@
 			},
 			{
 				"name": "The Bedtime Remap Rule",
-				"body": "Every color a new surface introduces must have a bedtime mapping in the remap table (globals.css, [data-bedtime=\"on\"] .bedtime-scope …). A surface that only works in daylight is broken.",
+				"body": "Every color a new surface introduces must have a bedtime mapping in the remap table (`globals.css`, `[data-bedtime=\"on\"] .bedtime-scope …`). A surface that only works in daylight is broken.",
+				"section": "colors"
+			},
+			{
+				"name": "The Sanctioned Warmth Rule",
+				"body": "Daylight paper stays #ffffff on every surface except one: the tonight's-story card on the home page — the product's emotional peak — sits on **Paper Warm** #faf7ef inside a **Hairline Warm** #e7e0d2 border: lamplight hinted, not drawn. Warmth is reserved for that surface exactly as amber is reserved for beta; a second warm surface needs its own named rule, never a quiet extension. In bedtime mode the warm card remaps onto the hover-wash tone (#1f1a15) over the standard bedtime border (#3a342d).",
+				"section": "colors"
+			},
+			{
+				"name": "The Evening Default Rule",
+				"body": "A visitor who never chose gets bedtime mode from 19:00 to 06:00 on the device's local clock, decided by the pre-paint bootstrap (`resolveBedtime` in `src/lib/player/bedtime.ts`) before anything is shown. An explicit choice — on or off, made with the header's bedtime control — always wins and is remembered on the device. The clock is read in the browser only; the server render is the same for everyone. The page never switches theme under an open page when the clock crosses the boundary. This rule replaces, and is never to be confused with, `prefers-color-scheme`.",
 				"section": "colors"
 			},
 			{
@@ -352,26 +459,29 @@
 			},
 			{
 				"name": "The Hover-Deepens Rule",
-				"body": "Hover responses deepen an existing edge (border #e5e5e5 → #a3a3a3) or tint a surface (#f5f5f5), via transition-colors. No transforms, no translate, no scale.",
+				"body": "Hover responses deepen an existing edge (border #e5e5e5 → #a3a3a3) or tint a surface (#f5f5f5), via `transition-colors`. No transforms, no translate, no scale.",
 				"section": "elevation"
 			}
 		],
 		"dos": [
-			"Do give every new color a bedtime remap entry in globals.css (the Bedtime Remap Rule) — new surfaces ship dark-ready.",
+			"Do give every new color a bedtime remap entry in `globals.css` (the Bedtime Remap Rule) — new surfaces ship dark-ready.",
 			"Do keep bedtime text below full white; the ceiling is #c9beb0 (strong text).",
 			"Do use the \" · \" dot separator for metadata lines, and 14px Ink Soft for them.",
 			"Do use overline eyebrows (14px semibold uppercase, tracked, Ink Soft) to open a section.",
 			"Do draw structure with 1px hairlines (#e5e5e5 surfaces, #d4d4d4 touchable) and Paper Dim tonal steps.",
 			"Do keep the disclosure line 12px Ink Soft on every page that plays audio — it is mandatory and part of the visual system.",
-			"Do use tabular-nums for any time or count that updates in place."
+			"Do use `tabular-nums` for any time or count that updates in place.",
+			"Do show lengths from the finished narration when one exists (cards, tonight's card, meta lines, chapter rows) — the estimate is only the fallback.",
+			"Do give every phone-tappable control a 44px hit area."
 		],
 		"donts": [
 			"Don't add box-shadows, gradients, transforms, or motion curves — hover deepens a border or tints a background, nothing else.",
 			"Don't introduce a webfont, a new type size, or colored text that isn't amber/green/red with its assigned meaning.",
 			"Don't brighten the bedtime palette or add full-white/near-white elements to it.",
-			"Don't build dark styling on prefers-color-scheme — bedtime mode, driven by the listener's persisted choice, is the sanctioned dark presentation.",
-			"Don't decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play, heart); the page is text on paper.",
-			"Don't widen the reading column beyond max-w-3xl or let prose exceed max-w-prose without a measured reason.",
+			"Don't build dark styling on `prefers-color-scheme` — bedtime mode, driven by the listener's persisted choice or the Evening Default Rule, is the sanctioned dark presentation.",
+			"Don't decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play/pause, replay, heart, crescent); the page is text on paper.",
+			"Don't add a second solid round control — the play circle is the only one.",
+			"Don't widen the reading column beyond `max-w-3xl` or let prose exceed `max-w-prose` without a measured reason.",
 			"Don't put the free badge's green on anything but \"free\", or amber on anything but beta."
 		]
 	}

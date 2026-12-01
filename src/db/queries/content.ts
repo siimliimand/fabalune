@@ -265,17 +265,48 @@ export type CatalogFilters = {
 
 export type CatalogEntry = FoundStory & {
 	/**
-	 * The story's estimated listening minutes in this language: the sum of
-	 * its chapters' est_minutes. Null when no chapter version in the language
-	 * carries est_minutes — such stories never match a length-bucket filter.
+	 * The story's displayed listening minutes in this language: per chapter,
+	 * the finished narration's minutes or else its est_minutes, summed
+	 * (refine-bedtime-ritual design decision 7). Null when no chapter version
+	 * in the language has either — such stories never match a length bucket.
 	 */
 	totalMinutes: number | null;
 };
 
-/** The SQL fragment summing a story's est_minutes in one language. */
+/**
+ * Displayed minutes of one chapter version (refine-bedtime-ritual design
+ * decision 7, content-catalog "Displayed story length"): the finished
+ * narration's length when one exists, rounded to the nearest minute and never
+ * 0; otherwise the text estimate. The SQL in {@link totalMinutesInLang}
+ * computes exactly this per chapter.
+ */
+export function displayMinutes(durationS: number | null, estMinutes: number | null): number | null {
+	if (durationS !== null && durationS > 0) {
+		return Math.max(1, Math.floor((durationS + 30) / 60));
+	}
+	return estMinutes;
+}
+
+/**
+ * The SQL fragment summing a story's displayed minutes in one language: per
+ * chapter version, the newest READY master's minutes (integer arithmetic:
+ * round-to-nearest, at least 1) or, without one, its est_minutes. Every
+ * listing (cards, tonight's story, related stories, the length filter) reads
+ * this one fragment, so lengths agree with the audio everywhere.
+ */
 function totalMinutesInLang(lang: string): SQL<number | null> {
 	return sql<number | null>`(
-		SELECT SUM(${chapterI18n.estMinutes})
+		SELECT SUM(COALESCE(
+			(
+				SELECT MAX(1, (${audioAssets.durationS} + 30) / 60)
+				FROM ${audioAssets}
+				WHERE ${audioAssets.chapterI18nId} = ${chapterI18n.id}
+					AND ${audioAssets.status} = ${AUDIO_READY}
+				ORDER BY ${audioAssets.version} DESC
+				LIMIT 1
+			),
+			${chapterI18n.estMinutes}
+		))
 		FROM ${chapterI18n}
 		JOIN ${chapters} ON ${chapters.id} = ${chapterI18n.chapterId}
 		WHERE ${chapters.storyId} = ${stories.id} AND ${chapterI18n.lang} = ${lang}

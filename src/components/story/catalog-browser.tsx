@@ -22,6 +22,9 @@ import {
 export type CatalogBrowserStrings = {
 	legend: string;
 	clear: string;
+	/** The phone-width disclosure button's label, and its "{count}" variant. */
+	filterToggle: string;
+	filterToggleActive: string;
 	typeLabel: string;
 	typeAll: string;
 	typeTale: string;
@@ -69,6 +72,16 @@ export function CatalogBrowser({
 	const [state, setState] = useState<CatalogFilterState>({});
 	const filtered = useMemo(() => filterStories(stories, state), [stories, state]);
 	const dirty = !isFilterEmpty(state);
+	// Phones see a single "Filter" disclosure instead of five selects above
+	// the first story (refine-bedtime-ritual task 5.1); from `sm` up the panel
+	// is always visible. The age range counts as one active filter.
+	const [filtersOpen, setFiltersOpen] = useState(false);
+	const activeCount = [
+		state.type,
+		state.collectionSlug,
+		state.ageMin ?? state.ageMax,
+		state.lengthBucket,
+	].filter((value) => value !== undefined).length;
 
 	const resultLabel =
 		filtered.length === 0
@@ -79,9 +92,24 @@ export function CatalogBrowser({
 
 	return (
 		<div>
+			<button
+				type="button"
+				onClick={() => setFiltersOpen((open) => !open)}
+				aria-expanded={filtersOpen}
+				aria-controls="catalog-filters"
+				className="my-3 inline-flex min-h-11 items-center gap-2 rounded border border-neutral-300 px-3 text-sm font-medium transition-colors hover:bg-neutral-100 sm:hidden"
+			>
+				{activeCount > 0
+					? format(strings.filterToggleActive, { count: activeCount })
+					: strings.filterToggle}
+				<span aria-hidden="true" className="text-neutral-500">
+					{filtersOpen ? "▴" : "▾"}
+				</span>
+			</button>
 			<form
+				id="catalog-filters"
 				aria-label={strings.legend}
-				className="my-4 grid gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2 lg:grid-cols-4"
+				className={`${filtersOpen ? "grid" : "hidden"} my-4 gap-3 rounded-lg border border-neutral-200 p-3 sm:grid sm:grid-cols-2 lg:grid-cols-4`}
 			>
 				<label className="text-sm">
 					<span className="mb-1 block font-medium">{strings.typeLabel}</span>

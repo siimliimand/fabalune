@@ -309,7 +309,9 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 					status: "ready",
 					r2Key: "en/q-tale/tale-v2.mp3",
 					bytes: 11,
-					durationS: 60,
+					// 5:28 against a 4-minute estimate: the displayed length is 5
+					// (refine-bedtime-ritual task 1.2).
+					durationS: 328,
 					contentType: "audio/mpeg",
 				},
 				{
@@ -329,7 +331,8 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 					status: "ready",
 					r2Key: "en/q-book/book-ch1.mp3",
 					bytes: 13,
-					durationS: 60,
+					// Matches the chapter's 2-minute estimate.
+					durationS: 120,
 					contentType: "audio/mpeg",
 				},
 			]),
@@ -492,18 +495,23 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 
 		it("buckets by summed est_minutes: under 6 / 6-10 / over 10", async () => {
 			const short = await listCatalog(db, "en", { lengthBucket: "short", now: NOW });
-			expect(short.map((entry) => entry.i18n.slug)).toEqual(["q-tale"]); // 4
+			expect(short.map((entry) => entry.i18n.slug)).toEqual(["q-tale"]); // 5 (narration)
 			const medium = await listCatalog(db, "en", { lengthBucket: "medium", now: NOW });
 			expect(medium.map((entry) => entry.i18n.slug)).toEqual(["q-edge", "q-medium"]); // 6, 8 — 6 is the inclusive boundary
 			const long = await listCatalog(db, "en", { lengthBucket: "long", now: NOW });
 			expect(long.map((entry) => entry.i18n.slug)).toEqual(["q-book"]); // 20
 		});
 
-		it("carries the summed est_minutes and null when no chapter has one", async () => {
+		it("carries the summed displayed minutes and null when no chapter has one", async () => {
 			const entries = await listCatalog(db, "en", { now: NOW });
 			const bySlug = new Map(entries.map((entry) => [entry.i18n.slug, entry]));
+			// Chapter 1's 120 s master (2) + est 3+4+5+6 for the unnarrated rest.
 			expect(bySlug.get("q-book")?.totalMinutes).toBe(20);
-			expect(bySlug.get("q-tale")?.totalMinutes).toBe(4);
+			// The NEWEST ready master (v2, 328 s → 5) wins over the 4-minute
+			// estimate; the newer generating v3 is ignored.
+			expect(bySlug.get("q-tale")?.totalMinutes).toBe(5);
+			// No narration: the estimate stands.
+			expect(bySlug.get("q-medium")?.totalMinutes).toBe(8);
 			// q-restricted has no chapters at all.
 			expect(bySlug.get("q-restricted")?.totalMinutes).toBeNull();
 		});
@@ -900,7 +908,7 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 			// v1 and v2 are ready, v3 is generating: v2 must win (bytes 11).
 			expect(tale?.bytes).toBe(11);
 			expect(tale?.r2Key).toBe("en/q-tale/tale-v2.mp3");
-			expect(tale?.durationSeconds).toBe(60);
+			expect(tale?.durationSeconds).toBe(328);
 		});
 
 		it("excludes market-restricted versions", async () => {

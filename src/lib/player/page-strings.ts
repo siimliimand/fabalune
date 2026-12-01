@@ -29,18 +29,21 @@ export async function getPlayerStrings(): Promise<PlayerStrings> {
 		audioError: t("audioError"),
 		narrationNote: t("narrationNote"),
 		fallback: t("fallback"),
+		// Templates filled in by the Player at runtime (the sleepMinutes
+		// pattern above): t.raw keeps the placeholders intact.
+		positionOf: t.raw("positionOf") as string,
+		goodNight: t("goodNight"),
+		listenAgain: t("listenAgain"),
 	};
 }
 
 export async function getBedtimeStrings(): Promise<{
 	label: string;
-	on: string;
-	off: string;
+	short: string;
 }> {
 	const t = await getTranslations("player");
 	return {
 		label: t("bedtime"),
-		on: t("bedtimeOn"),
-		off: t("bedtimeOff"),
+		short: t("bedtimeShort"),
 	};
 }

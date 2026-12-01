@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { daytimeTimezone } from "./e2e/daytime-timezone";
 
 // End-to-end tests run against the OpenNext preview (workerd) server.
 export default defineConfig({
@@ -15,6 +16,9 @@ export default defineConfig({
 	use: {
 		baseURL: "http://localhost:8787",
 		trace: "on-first-retry",
+		// Local noon at the start of the run, so the evening bedtime default
+		// never flips daylight assertions (e2e/daytime-timezone.ts).
+		timezoneId: daytimeTimezone(),
 	},
 	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 	webServer: {

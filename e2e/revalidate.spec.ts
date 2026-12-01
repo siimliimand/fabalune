@@ -173,7 +173,7 @@ test.beforeAll(() => {
 	).toBe(1);
 });
 
-test.afterAll(() => {
+test.afterAll(async ({ request }) => {
 	// Delete the fixture rows, child tables first, by the fixed per-run ids.
 	d1(
 		[
@@ -193,6 +193,17 @@ test.afterAll(() => {
 		0,
 	);
 	expect(d1Scalar(`SELECT COUNT(*) FROM stories WHERE id = ${sqlString(STORY_ID)}`)).toBe(0);
+
+	// The fixture is a published TALE: while it existed, the listing caches
+	// (catalog, home — tonight's story) may have been rendered with it. Purge
+	// them now that it is gone, or later suites see a deleted tale as
+	// tonight's story (found by refine-bedtime-ritual's home-player test in
+	// the device matrix). `lang:en` is on every English listing entry.
+	const purge = await request.post("/api/admin/revalidate", {
+		headers: { authorization: `Bearer ${REVALIDATE_TOKEN}` },
+		data: { tags: ["catalog:en", "lang:en"], paths: ["/en", "/en/stories"] },
+	});
+	expect(purge.status()).toBe(200);
 });
 
 // ---------------------------------------------------------------------------

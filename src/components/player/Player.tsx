@@ -80,6 +80,12 @@ export type PlayerStrings = {
 	audioError: string;
 	narrationNote: string;
 	fallback: string;
+	/** ICU-free template "{current} of {total}" — the slider's aria-valuetext. */
+	positionOf: string;
+	/** The good-night close after a tale's natural end. */
+	goodNight: string;
+	/** The replay control's label in the good-night close. */
+	listenAgain: string;
 };
 
 /** "m:ss", or "h:mm:ss" past an hour; "–:––" until the duration is known. */
@@ -108,6 +114,8 @@ export function Player({
 	lockedNextHref,
 	artworkUrl,
 	strings,
+	durationS = null,
+	endPresentation = "none",
 }: {
 	assetId: string;
 	/** The resume key (one chapter language version row's id). */
@@ -136,6 +144,18 @@ export function Player({
 	/** The cover-convention artwork URL, or null until covers exist. */
 	artworkUrl: string | null;
 	strings: PlayerStrings;
+	/**
+	 * The finished narration's length from the server (refine-bedtime-ritual
+	 * decision 5, player "Known length before playback"): shown at rest so
+	 * the player never reads "0:00 / 0:00" — no audio is fetched for it.
+	 */
+	durationS?: number | null;
+	/**
+	 * What a NATURAL end shows (decision 6, player "Good-night close"):
+	 * tales close with "goodnight"; book episodes ("none") end through
+	 * autoplay or the locked stop. A sleep-timer stop is a pause, never this.
+	 */
+	endPresentation?: "goodnight" | "none";
 }) {
 	const router = useRouter();
 	const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -159,6 +179,8 @@ export function Player({
 	const [currentTime, setCurrentTime] = useState(0);
 	const [duration, setDuration] = useState(0);
 	const [lockedHintShown, setLockedHintShown] = useState(false);
+	/** The good-night close is showing (a tale reached its natural end). */
+	const [closed, setClosed] = useState(false);
 	/** Audio is buffering (waiting) after a play request — the clock shows "…". */
 	const [audioBusy, setAudioBusy] = useState(false);
 	/** The audio element reported a load error — the line below the controls. */
@@ -503,6 +525,7 @@ export function Player({
 		};
 		const onPlay = () => {
 			setPlaying(true);
+			setClosed(false);
 			listenTracker.onPlay();
 			updateMediaSession(audio);
 		};
@@ -560,6 +583,19 @@ export function Player({
 				}
 			} catch {
 				// storage unavailable: treat as a plain stop
+			}
+			// The good-night close (decision 6): the tale is over — no scroll, no
+			// focus move (the play button stays mounted as "Listen again"),
+			// nothing starts. The lock screen is told playback is done.
+			if (endPresentation === "goodnight") {
+				setClosed(true);
+				try {
+					if ("mediaSession" in navigator) {
+						navigator.mediaSession.playbackState = "none";
+					}
+				} catch {
+					// best effort
+				}
 			}
 			// A quiet stop is only honest when there is nowhere to go. When the
 			// story continues behind the paywall, say so and point at it — the
@@ -621,7 +657,15 @@ export function Player({
 			window.removeEventListener("pagehide", onPageHide);
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 		};
-	}, [chapterId, chapterI18nId, nextHref, lockedNextHref, router, updateMediaSession]);
+	}, [
+		chapterId,
+		chapterI18nId,
+		nextHref,
+		lockedNextHref,
+		endPresentation,
+		router,
+		updateMediaSession,
+	]);
 
 	const onTogglePlay = useCallback(() => {
 		const audio = audioRef.current;
@@ -635,6 +679,12 @@ export function Player({
 			audio.load();
 		}
 		if (audio.paused) {
+			if (closed) {
+				// "Listen again" from the good-night close: from the top.
+				setClosed(false);
+				audio.currentTime = 0;
+				setCurrentTime(0);
+			}
 			if (!resumeAttemptedRef.current) {
 				resumeAttemptedRef.current = true;
 				// The progress sync may already have decided the winner (local
@@ -650,7 +700,7 @@ export function Player({
 		} else {
 			audio.pause();
 		}
-	}, [chapterId, ensureGainGraph]);
+	}, [chapterId, closed, ensureGainGraph]);
 
 	const onSeek = useCallback((value: number) => {
 		const audio = audioRef.current;
@@ -661,8 +711,13 @@ export function Player({
 		setCurrentTime(value);
 	}, []);
 
-	const seekMax = duration > 0 ? duration : 1;
-	const sliderValue = duration > 0 ? Math.min(currentTime, duration) : 0;
+	// The known length: the element's once metadata arrived, else the
+	// server's (decision 5). "At rest" = nothing played yet in this view.
+	const knownDuration = duration > 0 ? duration : (durationS ?? 0);
+	const atRest = !playing && currentTime === 0 && duration === 0;
+	const seekMax = knownDuration > 0 ? knownDuration : 1;
+	const sliderValue = knownDuration > 0 ? Math.min(currentTime, knownDuration) : 0;
+	const playLabel = closed ? strings.listenAgain : playing ? strings.pause : strings.play;
 
 	return (
 		<section aria-label={label} className="my-3" aria-busy={audioBusy || undefined}>
@@ -677,42 +732,77 @@ export function Player({
 			>
 				{strings.fallback}
 			</audio>
-			<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+			{/* Play is the page's one solid round control (DESIGN.md, refine-
+			    bedtime-ritual decision 4): 56 px ink, white glyph — the
+			    dominant object the parent's thumb finds in the dark. */}
+			<div className="flex items-center gap-4">
 				<button
 					type="button"
 					onClick={onTogglePlay}
-					aria-label={playing ? strings.pause : strings.play}
-					className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-300 hover:bg-neutral-100"
+					aria-label={playLabel}
+					data-testid="player-play"
+					className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-neutral-900 bg-neutral-900 text-white transition-colors hover:bg-neutral-700"
 				>
-					{playing ? (
-						<svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+					{closed ? (
+						<svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
+							<path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" />
+						</svg>
+					) : playing ? (
+						<svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
 							<rect x="6" y="5" width="4" height="14" />
 							<rect x="14" y="5" width="4" height="14" />
 						</svg>
 					) : (
-						<svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+						<svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
 							<path d="M8 5v14l11-7z" />
 						</svg>
 					)}
 				</button>
-				<span className="text-xs tabular-nums text-neutral-600" aria-hidden="true">
-					{audioBusy ? "…" : formatTime(currentTime)} / {formatTime(duration)}
-				</span>
-				<input
-					type="range"
-					min={0}
-					max={seekMax}
-					step={1}
-					value={sliderValue}
-					onChange={(event) => onSeek(Number(event.currentTarget.value))}
-					aria-label={strings.seek}
-					aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
-					className="min-w-40 flex-1 accent-current"
-				/>
-				{/* The sleep timer is tonight's most valuable control — the visible
-			    label names it (the critique's P2: "Off" alone says state, not
-			    affordance); the armed countdown is visual sugar, aria-hidden so
-			    the select's accessible name stays stable. */}
+				<div className="min-w-0 flex-1">
+					{/* The good-night close lives in a polite live region that is
+					    always mounted, so its arrival is announced without moving
+					    focus (player "Good-night close"). */}
+					<p
+						aria-live="polite"
+						className="text-base text-neutral-700"
+						data-testid="player-goodnight"
+					>
+						{closed ? strings.goodNight : ""}
+					</p>
+					{!closed && (
+						<div className="flex items-center gap-3">
+							<input
+								type="range"
+								min={0}
+								max={seekMax}
+								step={1}
+								value={sliderValue}
+								onChange={(event) => onSeek(Number(event.currentTarget.value))}
+								aria-label={strings.seek}
+								aria-valuetext={strings.positionOf
+									.replace("{current}", formatTime(currentTime))
+									.replace("{total}", formatTime(knownDuration > 0 ? knownDuration : Number.NaN))}
+								className="h-11 min-w-0 flex-1 accent-current"
+							/>
+							<span
+								className="shrink-0 text-sm tabular-nums text-neutral-600"
+								aria-hidden="true"
+								data-testid="player-time"
+							>
+								{atRest
+									? formatTime(knownDuration > 0 ? knownDuration : Number.NaN)
+									: `${audioBusy ? "…" : formatTime(currentTime)} / ${formatTime(
+											knownDuration > 0 ? knownDuration : Number.NaN,
+										)}`}
+							</span>
+						</div>
+					)}
+				</div>
+			</div>
+			{/* Secondary row: the sleep timer, quiet (14 px Ink Soft). The armed
+			    countdown is visual sugar, aria-hidden so the select's accessible
+			    name stays stable. */}
+			<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
 				<label htmlFor="sleep-select" className="text-sm text-neutral-500">
 					{strings.sleep}
 					{sleepRemainingS !== null && (
@@ -726,7 +816,7 @@ export function Player({
 					id="sleep-select"
 					value={sleepChoice}
 					onChange={(event) => onSleepChange(event.currentTarget.value)}
-					className="rounded border border-neutral-300 bg-transparent px-2 py-1 text-sm"
+					className="min-h-11 rounded border border-neutral-300 bg-transparent px-2 text-sm text-neutral-600"
 				>
 					<option value="off">{strings.sleepOff}</option>
 					{SLEEP_MINUTES.map((minutes) => (

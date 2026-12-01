@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Player } from "@/components/player/Player";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { StoryCard } from "@/components/story/StoryCard";
 import { isLang } from "@/lib/languages";
+import { coverUrl } from "@/lib/player/artwork";
+import { getPublicAudioBaseUrl } from "@/lib/player/artwork-server";
+import { getPlayerStrings } from "@/lib/player/page-strings";
 import { sectionPath } from "@/lib/sections";
 import { organizationNode, websiteNode } from "@/lib/seo/jsonld";
 import { socialMetadata } from "@/lib/seo/page-metadata";
@@ -69,6 +73,8 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 		getSiteUrl(),
 	]);
 	const storiesBase = sectionPath(lang, "stories");
+	const tonightHref = home.tonightsStory ? `${storiesBase}/${home.tonightsStory.i18n.slug}` : null;
+	const playback = home.tonightsPlayback;
 
 	return (
 		<div className="py-4">
@@ -92,10 +98,7 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 					    this card exists for. */}
 					<div className="tonight-card mt-3 rounded-lg border p-5">
 						<h2 className="text-2xl font-semibold leading-tight tracking-tight">
-							<Link
-								href={`${storiesBase}/${home.tonightsStory.i18n.slug}`}
-								className="hover:underline"
-							>
+							<Link href={tonightHref ?? storiesBase} className="hover:underline">
 								{home.tonightsStory.i18n.title}
 							</Link>
 						</h2>
@@ -114,12 +117,44 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 							})}
 						</p>
 						<p className="mt-2 text-sm text-neutral-700">{home.tonightsStory.i18n.summary}</p>
-						<Link
-							href={`${storiesBase}/${home.tonightsStory.i18n.slug}`}
-							className="mt-4 inline-block rounded border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
-						>
-							{t("listen")}
-						</Link>
+						{/* Tonight's tale plays HERE (refine-bedtime-ritual decision 1,
+						    content-catalog "Tonight's story played in place"): the tap
+						    is the gesture, play() runs in this document — a deep link
+						    that autoplays after navigating fails on iOS Safari (C07).
+						    Text first still holds: preload="none", nothing is fetched
+						    before the press. Without a ready narration the card keeps
+						    its link to the story page. */}
+						{playback && tonightHref ? (
+							<div className="mt-3">
+								<Player
+									assetId={playback.audio.id}
+									chapterId={playback.chapterId}
+									chapterI18nId={playback.chapterI18nId}
+									title={home.tonightsStory.i18n.title}
+									storyTitle={home.tonightsStory.i18n.title}
+									label={`${story("listen")}: ${home.tonightsStory.i18n.title}`}
+									nextHref={null}
+									lockedNextHref={null}
+									artworkUrl={coverUrl(
+										await getPublicAudioBaseUrl(),
+										lang,
+										home.tonightsStory.i18n.slug,
+									)}
+									strings={await getPlayerStrings()}
+									durationS={playback.audio.durationS}
+									endPresentation="goodnight"
+								/>
+							</div>
+						) : (
+							tonightHref && (
+								<Link
+									href={tonightHref}
+									className="mt-4 inline-flex min-h-11 items-center rounded border border-neutral-900 bg-neutral-900 px-4 text-sm font-medium text-white transition-colors hover:bg-neutral-700"
+								>
+									{t("listen")}
+								</Link>
+							)
+						)}
 					</div>
 				</section>
 			) : (

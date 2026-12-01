@@ -19,15 +19,13 @@ export async function DisclosureLabel({
 	policyHref: string;
 }) {
 	const t = await getTranslations("disclosure");
+	// PRODUCT.md's binding wording (refine-bedtime-ritual decision 8):
+	// "Public-domain classic, retold with AI and edited by ⟨name⟩. Narrated by
+	// AI voices." Without an editor (beta versions only) the edit clause
+	// drops; the reviewer line and the policy link follow.
 	return (
-		<p className="mt-2 text-xs text-neutral-500">
-			{t("aiNote")}
-			{editedBy && (
-				<>
-					{" · "}
-					{t("editedBy", { name: editedBy })}
-				</>
-			)}
+		<p className="mt-2 text-xs text-neutral-500" data-testid="disclosure">
+			{editedBy ? t("retoldEditedBy", { name: editedBy }) : t("retold")} {t("narrated")}
 			{reviewedBy && (
 				<>
 					{" · "}

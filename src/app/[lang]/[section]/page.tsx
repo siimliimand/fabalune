@@ -88,6 +88,9 @@ export default async function SectionPage({
 	const strings: CatalogBrowserStrings = {
 		legend: t("filters.legend"),
 		clear: t("filters.clear"),
+		filterToggle: t("filters.toggle"),
+		// Template filled in by the browser (t.raw keeps "{count}").
+		filterToggleActive: t.raw("filters.toggleActive") as string,
 		typeLabel: t("filters.type.label"),
 		typeAll: t("filters.type.all"),
 		typeTale: t("filters.type.tale"),

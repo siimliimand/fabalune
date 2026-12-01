@@ -211,12 +211,12 @@ test("the sleep menu drives the timer state (keyboard-operable select)", async (
 // End-of-episode decision: stop-after, autoplay handoff, quiet stop
 // ---------------------------------------------------------------------------
 
-test("'End of this episode' stops at the natural end and prevents navigation", async ({ page }) => {
+test("'Stop at the end' stops at the natural end and prevents navigation", async ({ page }) => {
 	await page.goto(`${SLEEPY_PATH}/1`);
 	await pressPlay(page);
 	await page
 		.getByRole("combobox", { name: "Sleep timer" })
-		.selectOption({ label: "End of this episode" });
+		.selectOption({ label: "Stop at the end" });
 	await seekNearEnd(page);
 	// The episode finishes; episode 2 must NOT start.
 	await expect.poll(async () => (await audioState(page))?.paused, { timeout: 15_000 }).toBe(true);

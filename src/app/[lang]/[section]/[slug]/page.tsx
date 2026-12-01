@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { BedtimeToggle } from "@/components/player/BedtimeToggle";
 import { Player } from "@/components/player/Player";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { AboutBlock } from "@/components/story/AboutBlock";
@@ -12,11 +11,12 @@ import { EpisodeListItem } from "@/components/story/EpisodeListItem";
 import { FavoriteToggle } from "@/components/story/FavoriteToggle";
 import { Paragraphs } from "@/components/story/Paragraphs";
 import { StoryCard } from "@/components/story/StoryCard";
+import { displayMinutes } from "@/db/queries/content";
 import type { Lang } from "@/lib/languages";
 import { isLang } from "@/lib/languages";
 import { coverUrl } from "@/lib/player/artwork";
 import { getPublicAudioBaseUrl, resolveCoverOgUrl } from "@/lib/player/artwork-server";
-import { getBedtimeStrings, getPlayerStrings } from "@/lib/player/page-strings";
+import { getPlayerStrings } from "@/lib/player/page-strings";
 import { resolveSection, sectionPath } from "@/lib/sections";
 import { audiobookNode, breadcrumbNode } from "@/lib/seo/jsonld";
 import { socialMetadata, storyVersionPaths } from "@/lib/seo/page-metadata";
@@ -163,6 +163,15 @@ async function StoryOrBook({
 	const totalAudioSeconds = page.chapters.reduce((sum, chapter) => {
 		return sum + (chapter.audio?.durationS ?? 0);
 	}, 0);
+	// The displayed length (content-catalog "Displayed story length"): per
+	// chapter, the narration's minutes or else the estimate, summed.
+	const chapterMinutes = page.chapters.map(({ audio, i18n }) =>
+		displayMinutes(audio?.durationS ?? null, i18n.estMinutes),
+	);
+	const totalMinutes = chapterMinutes.every((minutes) => minutes === null)
+		? null
+		: chapterMinutes.reduce<number>((sum, minutes) => sum + (minutes ?? 0), 0);
+	const firstChapter = page.chapters[0];
 	const isAccessibleForFree = isBook
 		? page.chapters.length > 0 && page.story.freeChapters >= page.chapters.length
 		: true;
@@ -205,6 +214,14 @@ async function StoryOrBook({
 			</h1>
 			<p className="mt-2 text-neutral-600">{page.i18n.summary}</p>
 			<p className="mt-2 text-sm text-neutral-500">
+				{/* Length leads, as on the tonight card: "is this the right length
+				    for tonight" is the question (refine-bedtime-ritual 3.5). */}
+				{totalMinutes !== null && (
+					<>
+						{t("minutesApprox", { minutes: totalMinutes })}
+						{" · "}
+					</>
+				)}
 				{isBook ? t("typeBook") : t("typeTale")}
 				{" · "}
 				{t("ages", { min: page.story.ageMin, max: page.story.ageMax })}
@@ -231,18 +248,30 @@ async function StoryOrBook({
 
 			{isBook ? (
 				<section aria-labelledby="episodes" className="mt-8">
-					<h2 id="episodes" className="text-lg font-semibold">
+					{/* The book's one primary action (refine-bedtime-ritual 3.6):
+					    where tonight's reading starts, marked free when it is. */}
+					{firstChapter && (
+						<Link
+							href={episodeHref(firstChapter.chapter.number)}
+							className="inline-flex min-h-11 items-center rounded border border-neutral-900 bg-neutral-900 px-4 text-sm font-medium text-white transition-colors hover:bg-neutral-700"
+						>
+							{firstChapter.isFree
+								? t("startWithFirstFree", { number: firstChapter.chapter.number })
+								: t("startWithFirst", { number: firstChapter.chapter.number })}
+						</Link>
+					)}
+					<h2 id="episodes" className="mt-8 text-lg font-semibold">
 						{t("episodes")}
 					</h2>
 					<ul className="mt-2">
-						{page.chapters.map(({ chapter, i18n, isFree }) => (
+						{page.chapters.map(({ chapter, i18n, isFree }, index) => (
 							<EpisodeListItem
 								key={chapter.id}
 								href={episodeHref(chapter.number)}
 								number={chapter.number}
 								title={i18n.title}
 								isFree={isFree}
-								estMinutes={i18n.estMinutes}
+								estMinutes={chapterMinutes[index] ?? null}
 							/>
 						))}
 					</ul>
@@ -250,32 +279,39 @@ async function StoryOrBook({
 			) : (
 				<section className="mt-6" aria-label={t("readAloud")}>
 					{page.chapters[0]?.audio ? (
-						<>
-							<Player
-								assetId={page.chapters[0].audio.id}
-								chapterId={page.chapters[0].chapter.id}
-								chapterI18nId={page.chapters[0].i18n.id}
-								title={page.i18n.title}
-								storyTitle={page.i18n.title}
-								label={`${t("listen")}: ${page.i18n.title}`}
-								// A tale has no next episode: a natural end stops.
-								nextHref={null}
-								lockedNextHref={null}
-								artworkUrl={coverUrl(await getPublicAudioBaseUrl(), lang, slug)}
-								strings={await getPlayerStrings()}
-							/>
-							<div className="mb-4">
-								<BedtimeToggle strings={await getBedtimeStrings()} />
-							</div>
-						</>
+						<Player
+							assetId={page.chapters[0].audio.id}
+							chapterId={page.chapters[0].chapter.id}
+							chapterI18nId={page.chapters[0].i18n.id}
+							title={page.i18n.title}
+							storyTitle={page.i18n.title}
+							label={`${t("listen")}: ${page.i18n.title}`}
+							// A tale has no next episode: a natural end stops.
+							nextHref={null}
+							lockedNextHref={null}
+							artworkUrl={coverUrl(await getPublicAudioBaseUrl(), lang, slug)}
+							strings={await getPlayerStrings()}
+							durationS={page.chapters[0].audio.durationS}
+							endPresentation="goodnight"
+						/>
 					) : (
 						<p className="mt-4 text-sm text-neutral-500">{t("audioPending")}</p>
 					)}
-					<div className="mt-4 space-y-4 text-lg leading-relaxed text-neutral-900">
+					<div className="mt-4 max-w-prose space-y-4 text-lg leading-relaxed text-neutral-900">
 						<Paragraphs md={page.chapters[0]?.i18n.textMd ?? ""} />
 					</div>
 				</section>
 			)}
+
+			{/* The mandatory editorial block follows the story directly; the
+			    recommendations are the page's last thing (refine-bedtime-ritual
+			    decision 6). */}
+			<AboutBlock
+				aboutMd={page.i18n.aboutMd}
+				editedBy={page.i18n.editedBy}
+				reviewedBy={page.i18n.reviewedBy}
+				policyHref={policyHref}
+			/>
 
 			{page.related.length > 0 && (
 				<section aria-labelledby="related-stories" className="mt-10">
@@ -302,13 +338,6 @@ async function StoryOrBook({
 					</ul>
 				</section>
 			)}
-
-			<AboutBlock
-				aboutMd={page.i18n.aboutMd}
-				editedBy={page.i18n.editedBy}
-				reviewedBy={page.i18n.reviewedBy}
-				policyHref={policyHref}
-			/>
 		</article>
 	);
 }

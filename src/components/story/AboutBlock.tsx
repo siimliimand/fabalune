@@ -21,7 +21,7 @@ export async function AboutBlock({
 	return (
 		<section className="my-8 border-t border-neutral-200 pt-6">
 			<h2 className="text-lg font-semibold">{t("title")}</h2>
-			<div className="mt-2 space-y-3 text-neutral-700">
+			<div className="mt-2 max-w-prose space-y-3 text-neutral-700">
 				<Paragraphs md={aboutMd} />
 			</div>
 			<DisclosureLabel editedBy={editedBy} reviewedBy={reviewedBy} policyHref={policyHref} />

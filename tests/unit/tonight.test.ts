@@ -4,6 +4,7 @@ import {
 	pickTonightsStory,
 	secondsUntilNextUtcMidnight,
 	type TonightCandidate,
+	tonightPlayback,
 } from "../../src/lib/tonight";
 
 function entry(title: string, type = "tale", status = "published"): TonightCandidate {
@@ -84,5 +85,22 @@ describe("UTC-day helpers (task 2.2)", () => {
 		expect(secondsUntilNextUtcMidnight(Date.parse("2026-11-27T23:59:30Z"))).toBe(30);
 		// Never zero or negative — unstable_cache needs a positive revalidate.
 		expect(secondsUntilNextUtcMidnight(Date.parse("2026-11-27T23:59:59.500Z"))).toBe(1);
+	});
+});
+
+describe("tonightPlayback (refine-bedtime-ritual task 1.3)", () => {
+	it("returns the first chapter's ready master", () => {
+		expect(
+			tonightPlayback([
+				{ chapter: { id: "c1" }, i18n: { id: "ci1" }, audio: { id: "a1", durationS: 328 } },
+			]),
+		).toEqual({ chapterId: "c1", chapterI18nId: "ci1", audio: { id: "a1", durationS: 328 } });
+	});
+
+	it("is null without a ready narration or chapters", () => {
+		expect(
+			tonightPlayback([{ chapter: { id: "c1" }, i18n: { id: "ci1" }, audio: null }]),
+		).toBeNull();
+		expect(tonightPlayback([])).toBeNull();
 	});
 });
