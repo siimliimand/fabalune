@@ -142,4 +142,4 @@
   - Record evidence in `docs/spikes/`. (Done: `docs/spikes/bedtime-ritual-staging-verification.md`.)
 - [x] 8.3 Production deploy (still dark per `launch-free-mvp`): (2026-12-01 run 46619631307 green: health 200; `X-Robots-Tag: noindex, nofollow` and robots disallow-all; the hansel-and-gretel home card shows ~6 min and 6:20 at rest and plays in place (380 s); disclosure in the binding wording; header toggle present.)
   - Health, noindex posture, the hansel-and-gretel home card plays in place, and its length matches its audio.
-- [ ] 8.4 Run `openspec validate refine-bedtime-ritual --strict` and the pre-archive verification.
+- [x] 8.4 Run `openspec validate refine-bedtime-ritual --strict` and the pre-archive verification. (2026-12-01: strict-valid. 6 requirements and 15 scenarios mapped to code and tests: header toggle and evening-default e2e plus the `resolveBedtime` × bootstrap table; good-night and timer-stop e2e; known length at rest (e2e, staging, production); in-place home play (e2e on Chromium and WebKit, production) with the link fallback covered by the `tonightPlayback` unit test and seen live; displayed lengths (workers, unit and e2e).)
