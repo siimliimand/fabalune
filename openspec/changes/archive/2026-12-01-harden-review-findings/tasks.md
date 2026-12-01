@@ -10,7 +10,7 @@
 
 - [x] 2.1 Shared same-origin guard on account delete, favorites, progress, email preferences, listen
 - [x] 2.2 `/api/listen`: rate limit binding, body size cap, seconds clamp, published-id check
-- [ ] 2.3 Unsubscribe: GET renders confirmation, POST flips; unknown user is a no-op — PARTIAL: unknown-user no-op done; GET confirmation blocked by the accounts spec ("one-step unsubscribe link", asserted by e2e/accounts.spec.ts) — needs an owner decision + MODIFIED delta
+- [x] 2.3 Unsubscribe: GET renders confirmation, POST flips; unknown user is a no-op (owner decision 2026-12-01: the browser flow confirms first — accounts spec MODIFIED, e2e updated; the RFC 8058 one-click POST stays for mailbox clients)
 - [x] 2.4 Deletion: case-insensitive verification wipe, `paused` blocks, subscriptions unlinked
 - [x] 2.5 Nightly purge of expired verification rows; magic-link tokens hashed; Turnstile hostname check
 - [x] 2.6 Sign-in form reflects failed sends and resets Turnstile; no recipient emails in logs; `/dev` 404 outside development
