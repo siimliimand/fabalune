@@ -15,14 +15,22 @@
 - [ ] 3.2 Build `src/components/story/OtherLanguages.tsx` from `storyVersionPaths(page.siblings, …)` via `otherLanguageLinks`. It renders nothing when empty.
 - [ ] 3.3 Render it on the tale/book page and the episode page (linking to the sibling story overview).
 
-## 4. Verification
+## 4. Chooser suggestion and bedtime default
 
-- [ ] 4.1 e2e: the control is present and keyboard-operable on home, catalog, tale and about pages in `en` and `de`; it lists the other language and "All languages"; and the links resolve.
-- [ ] 4.2 e2e: "Also in" on a bilingual seed tale goes to the German slug; a single-language tale shows none; a beta sibling is not offered (seed fixture or unit pin).
-- [ ] 4.3 e2e: switching writes no cookie and no `localStorage` key; `/` still shows the chooser; the header fits at 320px.
-- [ ] 4.4 Run lint (incl. Markdown), types, unit and e2e green. Deploy to staging, check it on a phone in light and bedtime mode, then dispatch the dark production deploy.
+- [ ] 4.1 Add `chooser.continueIn` ("Continue in English →" / "Weiter auf Deutsch →") to `en.json`/`de.json`. Extend the chooser-copy unit test to require it for every enabled language.
+- [ ] 4.2 On `/`, render one hidden `data-suggest` line per enabled language (own-language copy, `lang` set) above the list, followed by a fixed inline reveal script. It reads `navigator.languages`, matches the first enabled primary subtag, unhides that line, and is try-wrapped.
+- [ ] 4.3 Extend `resolveBedtime(stored, localHour, prefersDark)` and the bootstrap with a try-wrapped `matchMedia('(prefers-color-scheme: dark)')`. Update the unit tests: dark + no choice → on; dark + "off" → off; light + 14:00 → off.
+- [ ] 4.4 Update the `globals.css` header comment and the DESIGN.md bedtime section to record the reversal of the "no prefers-color-scheme" decision.
 
-## 5. Docs
+## 5. Verification
 
-- [ ] 5.1 Record the control in DESIGN.md (header composition) and `.impeccable/design.json`.
-- [ ] 5.2 Append a status entry to `docs/status-log.md`.
+- [ ] 5.1 e2e: the control is present and keyboard-operable on home, catalog, tale and about pages in `en` and `de`; it lists the other language and "All languages"; and the links resolve.
+- [ ] 5.2 e2e: "Also in" on a bilingual seed tale goes to the German slug; a single-language tale shows none; a beta sibling is not offered (seed fixture or unit pin).
+- [ ] 5.3 e2e: switching writes no cookie and no `localStorage` key; `/` still shows the chooser; the header fits at 320px.
+- [ ] 5.4 e2e: a `de-DE` browser on `/` shows "Weiter auf Deutsch" and stays on `/`; an `fr-FR` browser shows no suggestion; JS disabled shows no suggestion; `/de` with an `en-US` browser is not redirected; `colorScheme: 'dark'` at 14:00 → bedtime; dark + stored "off" → daylight.
+- [ ] 5.5 Run lint (incl. Markdown), types, unit and e2e green. Deploy to staging, check it on a phone in light and bedtime mode, then dispatch the dark production deploy.
+
+## 6. Docs
+
+- [ ] 6.1 Record the control in DESIGN.md (header composition) and `.impeccable/design.json`.
+- [ ] 6.2 Append a status entry to `docs/status-log.md`.

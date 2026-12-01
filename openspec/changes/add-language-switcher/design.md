@@ -10,13 +10,16 @@ Story pages already load `page.siblings`: the published versions from the publis
 
 - A way out of the current language on every page.
 - A precise jump to the same story where one exists.
-- Zero storage, zero guessing, no rendering-mode change.
+- Zero storage, no redirect, no rendering-mode change.
+- On `/`, a suggestion in the device's language.
+- A bedtime default that also follows the device's dark appearance.
 
 **Non-Goals:**
 
 - Remembering the language (an open owner decision).
+- A separate plain dark theme. Bedtime mode stays the only dark presentation (see decision 7).
 - Precise equivalents for catalog, collection or info pages. They go to the other language's home; the header control covers them.
-- Auto-suggesting a language from `Accept-Language`.
+- Redirecting by `Accept-Language`, or reading it on the server.
 
 ## Decisions
 
@@ -40,7 +43,26 @@ Story pages already load `page.siblings`: the published versions from the publis
 4. **Shared link builder.** A pure `otherLanguageLinks(current, versions)` in `src/lib/seo/alternates.ts` (or `src/lib/languages.ts`) returns `{ lang, name, href }[]` and is used by both components. It is unit-tested.
 5. **Bedtime.** The panel uses the existing tonal classes inside `.bedtime-scope`; any new class gets its remap in `globals.css`.
 
+6. **Chooser suggestion: device-side, reveal-only.**
+   - The server renders one hidden line per enabled language, e.g. `<p hidden data-suggest="de" lang="de"><a href="/de">Weiter auf Deutsch →</a></p>`, above the list. The copy is `chooser.continueIn` from that language's own catalog.
+   - A fixed inline script placed right after them reads `navigator.languages`, takes the first entry whose primary subtag is an enabled language, and removes `hidden` from that line. Because it runs synchronously before the list paints, there is no layout jump.
+   - The script is a constant string, like the bedtime bootstrap, so it is allowed by the nonce-free public CSP and keeps `/` static.
+   - Nothing is stored or sent, and there is never navigation.
+   - Rejected alternatives:
+     - A server redirect: crawlers, cache `Vary`, wrong guesses.
+     - Reordering the rows: moves the thumb target and flickers.
+   - Only `/` does this. A `/<lang>/` URL is already an explicit choice.
+7. **Bedtime default = stored choice, else (prefers dark OR evening window).**
+   - `resolveBedtime(stored, localHour, prefersDark)`. The bootstrap adds `matchMedia('(prefers-color-scheme: dark)').matches`, try-wrapped: an unsupported browser counts as false.
+   - Many phones switch to dark at sunset, which fits the ritual better than a fixed 19:00. It also means a dark-mode parent is never flashed white.
+   - The toggle's explicit "off" still wins, so a dark-mode user who wants daylight at noon can have it.
+   - Bedtime stays bedtime: dim and warm, not a neutral dark theme. Building a separate dark theme is out of scope.
+   - DESIGN.md and the `globals.css` header comment record the reversal.
+
 ## Risks / Trade-offs
+
+- **Dark-mode users get the dim bedtime palette by day.** It is legible, and one tap stores daylight. A neutral dark theme is a possible later change if feedback asks for it.
+- **The browser-language suggestion can be wrong** (shared devices, travelling). It is only a suggestion; the full list stays below it.
 
 - **With more languages the header list grows.** `<details>` scales to ~10 rows, which is fine for the plan's language roadmap.
 - **An open `<details>` does not close on outside click without JS.** That's acceptable: navigation closes it. A tiny progressive-enhancement script is not worth the CSP/ISR care.
