@@ -18,7 +18,7 @@
 
 ## 4. Staging deploy + owner provisioning
 
-- [ ] 4.1 CI staging deploy green (backup cron + binding live); sweep: staging STILL noindex and the allowlist STILL enforced, backup object + heartbeat rows appear after the 04:00 UTC run, beacon absent (token unset in CI), pages/player/feed/stream unchanged
+- [x] 4.1 CI staging deploy green (backup cron + binding live); sweep: staging STILL noindex and the allowlist STILL enforced, backup object + heartbeat rows appear after the 04:00 UTC run, beacon absent (token unset in CI), pages/player/feed/stream unchanged
 - [x] 4.2 Runbook provisioning checklist: `wrangler r2 bucket create fabaluna-backups --jurisdiction=eu`; Turnstile widget + real secrets for production; Resend sending-domain verification + production `EMAIL_FROM` on the real domain; the two Google callback URIs; the Web Analytics token; the owner uptime monitor on the health endpoint
 - [x] 4.3 Runbook launch section: the sequence, the sweep list, the restore-from-JSONL procedure, heartbeat/backup check commands, rollback notes, the G1 clock (four weeks of `pnpm metrics gates --lang en`)
 
