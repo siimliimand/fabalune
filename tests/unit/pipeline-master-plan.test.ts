@@ -7,6 +7,7 @@ import {
 } from "../../pipeline/io/manifest";
 import {
 	buildSegmentPlan,
+	compensatedCeilingDbfs,
 	LIMITER_CEILING_DBFS,
 	LIMITER_CEILING_LINEAR,
 	makeupGainDb,
@@ -142,5 +143,33 @@ describe("makeupGainDb (the true-peak-safety amendment, 2026-11-30)", () => {
 		// ≈ −1.6 dBTP — under the −1.5 gate (measured, 2026-11-30).
 		expect(LIMITER_CEILING_DBFS).toBe(-2.5);
 		expect(LIMITER_CEILING_LINEAR).toBeCloseTo(10 ** (-2.5 / 20), 5);
+	});
+});
+
+describe("compensatedCeilingDbfs (the codec-overshoot re-cap, chain v3)", () => {
+	it("compensates the measured overshoot of the Little Red Riding Hood encode", () => {
+		// The real failure (2026-12-01): ceiling −2.5, the dialogue-dense
+		// encode added +1.4 dB, the master measured −1.08 dBTP — over the
+		// −1.5 bar. The retry ceiling subtracts the added amount again plus
+		// the margin; the predicted re-encode lands ≈ −2.7 dBTP.
+		const ceiling = compensatedCeilingDbfs(-2.5, -1.08);
+		expect(ceiling).toBeCloseTo(-4.12, 5);
+		expect(ceiling + (-1.08 - -2.5)).toBeLessThan(-1.5); // predicted encode under the bar
+	});
+
+	it("compensates the Hansel-sized overshoot", () => {
+		// +0.9 dB of overshoot from −2.5 → −1.6 dBTP: still under the bar,
+		// so no retry fires — but the arithmetic stays correct if it did.
+		const ceiling = compensatedCeilingDbfs(-2.5, -1.6);
+		expect(ceiling).toBeCloseTo(-3.6, 5);
+	});
+
+	it("always lands strictly under the bar it just missed", () => {
+		// Whatever the overshoot, predicted re-encode = newCeiling + added
+		// = ceiling − margin < −1.5.
+		for (const encoded of [-1.0, -1.3, -1.49]) {
+			const ceiling = compensatedCeilingDbfs(-2.5, encoded);
+			expect(ceiling + (encoded - -2.5)).toBeLessThanOrEqual(-1.5 - 0.19);
+		}
 	});
 });

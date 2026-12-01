@@ -26,6 +26,66 @@ export function foldHyphenCompounds(text: string): string {
 	return text.replace(/(\p{L})-(\p{L})/gu, "$1$2");
 }
 
+/**
+ * Canonicalize apostrophes BEFORE tokenizing: the scripts use the
+ * typographic apostrophe (’), Scribe transcribes ASCII ('). Without the
+ * fold, every possessive of the heroine's name compares as a phantom
+ * substitution ("Redcap’s" ≠ "Redcap's"; found with the space-split fold
+ * on the second production title, 2026-12-01). Only the QA comparison
+ * folds — the similarity gate keeps its own §7.7 semantics.
+ */
+export function foldApostrophes(text: string): string {
+	return text.replace(/[’‘]/gu, "'");
+}
+
+/** A token whose letters end here, plus optional closing punctuation. */
+const CLAUSE_END = /[.!?,:;]["”’')\]]*$/u;
+
+/** The word a transcript token carries, stripped of attached punctuation. */
+function tokenWord(token: string): string {
+	return token.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[^\p{L}\p{N}]+$/u, "");
+}
+
+/**
+ * Fold a space-split proper compound in the TRANSCRIPT back to the script's
+ * solid form ("Red Cap" → "Redcap"). Scribe split the heroine's name at
+ * every one of its 24 occurrences on the second production title
+ * (2026-12-01), which cost exactly the 7.0% WER that failed an otherwise
+ * word-perfect read. The fold is evidence-bound and narrow:
+ * - the MERGED form must exist as a script word (it never invents merges);
+ * - both halves must be capitalized — a proper-name split. Ordinary prose
+ *   next to a solid script word ("a cross" beside "across") never merges;
+ * - the first half must not end in clause punctuation (no merge across a
+ *   sentence boundary: "called Red. Cap came home").
+ * Like the hyphen fold, only the QA comparison folds.
+ */
+export function foldSpaceCompounds(transcript: string, scriptText: string): string {
+	const solid = new Set(
+		normalizeWords(foldHyphenCompounds(scriptText)).map((word) => word.toLowerCase()),
+	);
+	const words = transcript.split(/\s+/).filter((token) => token.length > 0);
+	const folded: string[] = [];
+	for (let i = 0; i < words.length; i += 1) {
+		const current = words[i];
+		const next = i + 1 < words.length ? words[i + 1] : null;
+		const a = tokenWord(current);
+		const b = next === null ? "" : tokenWord(next);
+		if (
+			next !== null &&
+			/^\p{Lu}/u.test(a) &&
+			/^\p{Lu}/u.test(b) &&
+			!CLAUSE_END.test(current) &&
+			solid.has(`${a}${b}`.toLowerCase())
+		) {
+			folded.push(`${a}${b}`);
+			i += 1;
+		} else {
+			folded.push(current);
+		}
+	}
+	return folded.join(" ");
+}
+
 /** Classic Levenshtein distance over two word lists. */
 function editDistance(a: readonly string[], b: readonly string[]): number {
 	let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -55,8 +115,11 @@ export type WerVerdict = {
  * An empty script word list never passes vacuously.
  */
 export function wordErrorRate(scriptText: string, transcript: string): WerVerdict {
-	const scriptWords = normalizeWords(foldHyphenCompounds(scriptText));
-	const transcriptWords = normalizeWords(foldHyphenCompounds(transcript));
+	const canonical = foldApostrophes(scriptText);
+	const scriptWords = normalizeWords(foldHyphenCompounds(canonical));
+	const transcriptWords = normalizeWords(
+		foldSpaceCompounds(foldHyphenCompounds(foldApostrophes(transcript)), canonical),
+	);
 	if (scriptWords.length === 0) {
 		return { rate: 1, scriptWords: 0, transcriptWords: transcriptWords.length, ok: false };
 	}
@@ -108,13 +171,16 @@ export function alignSentences(
 	transcript: string,
 ): AlignmentVerdict {
 	// Tokenize with sentence ownership.
+	const scriptText = foldApostrophes(scriptLines.map(({ text }) => text).join(" "));
 	const scriptTokens: Array<{ word: string; line: number }> = [];
 	for (const { line, text } of scriptLines) {
-		for (const word of normalizeWords(foldHyphenCompounds(text))) {
+		for (const word of normalizeWords(foldHyphenCompounds(foldApostrophes(text)))) {
 			scriptTokens.push({ word, line });
 		}
 	}
-	const transcriptWords = normalizeWords(foldHyphenCompounds(transcript));
+	const transcriptWords = normalizeWords(
+		foldSpaceCompounds(foldHyphenCompounds(foldApostrophes(transcript)), scriptText),
+	);
 
 	const n = scriptTokens.length;
 	const m = transcriptWords.length;

@@ -1,7 +1,10 @@
 // The `master` step (task 3.3, §7.7's chain, design decision 6):
 //   segments → concat with pause_after_ms silences (capped at 5 s) and
 //   per-speaker gain → two-pass loudnorm (−16 LUFS, TP ≤ −1.5 dBTP) →
-//   3-second tail fade-out → MP3 CBR 96 kbps mono 44.1 kHz.
+//   3-second tail fade-out → makeup+limiter FIXED-POINT centering
+//   (chain v5: measured POST-limit) → MP3 CBR 96 kbps mono 44.1 kHz,
+//   MEASURED AS ENCODED (chain v3) → compensated-ceiling re-converge when
+//   the codec's true-peak overshoot crosses the bar.
 //
 // The MEASUREMENT is the gate: the second loudnorm pass's measured values
 // and the ffprobe duration are parsed into the state manifest; `qa` (3.4)
@@ -16,7 +19,11 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { TARGET_LUFS } from "../../src/lib/pipeline/qa-metrics";
+import {
+	LUFS_TOLERANCE_LU,
+	MAX_TRUE_PEAK_DBTP,
+	TARGET_LUFS,
+} from "../../src/lib/pipeline/qa-metrics";
 import { MAX_PAUSE_MS } from "../../src/lib/pipeline/script";
 import type { PipelineIo } from "../context";
 import {
@@ -33,9 +40,16 @@ import {
  * It rides the master item's input hash so a chain change re-encodes
  * instead of serving a master from the old chain (the plan hash already
  * covers segment content, gains, the ceiling and the target — the chain
- * SHAPE is the one input they can't see).
+ * SHAPE is the one input they can't see). v3 (2026-12-01) added the
+ * encoded-artifact measurement + compensated-ceiling re-cap; v4 (same
+ * day) re-ran the full converge at the compensated ceiling; v5 (same
+ * day) made the converge itself measure POST-limit — a fixed point on
+ * the limited result — because the limiting removes loudness the
+ * pre-limit measurement never sees (negligible at the shallow default
+ * ceiling, ~1.2 LU at a deep compensated one: Little Red Riding Hood
+ * measured −17.2 LUFS under v4).
  */
-export const MASTER_CHAIN_VERSION = 2;
+export const MASTER_CHAIN_VERSION = 5;
 
 /** The published format: MP3 CBR 96 kbps mono 44.1 kHz (§7.7). */
 export const MASTER_ARGS = [
@@ -57,6 +71,28 @@ export const MASTER_ARGS = [
  */
 export const LIMITER_CEILING_DBFS = -2.5;
 export const LIMITER_CEILING_LINEAR = 10 ** (LIMITER_CEILING_DBFS / 20);
+
+/**
+ * Safety margin under the QA bar on a codec-overshoot retry: the retry
+ * lands at a predicted −1.7 dBTP instead of scraping the −1.5 bar, so a
+ * slightly larger overshoot on the harder-limited audio still passes.
+ */
+export const CODEC_RETRY_MARGIN_DB = 0.2;
+
+/**
+ * The ceiling for a re-encode after the codec's true-peak overshoot pushed
+ * the encoded master over the QA bar (chain v3, 2026-12-01): the WAV-side
+ * converge limits in the PCM domain, but the 96 kbps encode REGENERATES
+ * peaks above the ceiling — +0.9 dB on Hansel and Gretel, +1.4 dB on the
+ * dialogue-dense Little Red Riding Hood read, which landed −1.08 dBTP and
+ * failed QA. The encode ADDED (encoded − ceiling); subtract that amount
+ * again from the ceiling, plus the margin. Pure so tests pin the
+ * arithmetic.
+ */
+export function compensatedCeilingDbfs(ceilingDbfs: number, encodedTruePeakDbtp: number): number {
+	const codecAdded = encodedTruePeakDbtp - ceilingDbfs;
+	return ceilingDbfs - codecAdded - CODEC_RETRY_MARGIN_DB;
+}
 
 /**
  * The static makeup gain that centers the integrated loudness on the target
@@ -86,6 +122,11 @@ export type SegmentPlanEntry = {
 	pauseAfterMs: number;
 	gainDb: number;
 };
+
+/** sha256 hex of a byte buffer (the master content digest). */
+export function sha256Hex(bytes: Uint8Array): string {
+	return createHash("sha256").update(bytes).digest("hex");
+}
 
 /** ffmpeg/ffprobe wrapper: args in, stderr+stdout out. */
 function run(bin: string, args: readonly string[]): Promise<{ stdout: string; stderr: string }> {
@@ -230,12 +271,46 @@ function chunkSegmentEntries(manifest: Manifest, chapterNumber: number): Segment
 	return entries;
 }
 
+/**
+ * The voice items a chapter's master is built from, by the SAME selection
+ * buildSegmentPlan applies (recorded mode → that mode's items; absent mode →
+ * lines first, else chunks). Publish sums these items' costs and records the
+ * model of the mode actually used.
+ */
+export function masterVoiceItems(
+	manifest: Manifest,
+	chapterNumber: number,
+): { mode: "line" | "dialogue"; keys: string[] } {
+	const consecutive = (kind: "line" | "chunk"): string[] => {
+		const keys: string[] = [];
+		for (let index = 1; ; index++) {
+			const key = `voice:ch${chapterNumber}:${kind}:${index}`;
+			if (getItem(manifest, key)?.status !== "done") {
+				break;
+			}
+			keys.push(key);
+		}
+		return keys;
+	};
+	const voiceMode = manifest.steps.voice?.mode;
+	if (voiceMode === "dialogue") {
+		return { mode: "dialogue", keys: consecutive("chunk") };
+	}
+	const lines = consecutive("line");
+	if (voiceMode === "line" || lines.length > 0) {
+		return { mode: "line", keys: lines };
+	}
+	return { mode: "dialogue", keys: consecutive("chunk") };
+}
+
 export type MasterResult = {
 	lufs: number;
 	truePeakDbtp: number;
 	durationS: number;
 	bytes: number;
 	masterKey: string;
+	/** sha256 (hex) of the mastered MP3 bytes — QA and publish bind to it. */
+	masterDigest: string;
 	timings: ReadonlyArray<{ line: number; speaker: string; startS: number; endS: number }>;
 };
 
@@ -299,7 +374,24 @@ export async function runMaster(
 		const previous = getItem(manifest, `master:ch${chapterNumber}`);
 		if (previous?.status === "done" && previous.inputHash === planHash && previous.output) {
 			const output = previous.output as unknown as MasterResult;
-			return output;
+			if (typeof output.masterDigest === "string" && output.masterDigest.length > 0) {
+				return output;
+			}
+			// A master recorded before the digest binding: backfill the digest
+			// of the stored object (no re-encode). QA recorded before the
+			// binding cannot prove it heard these bytes — publish refuses it
+			// until `qa` re-runs against the digest.
+			const stored = await io.privateStore.get(output.masterKey);
+			const backfilled: MasterResult = { ...output, masterDigest: sha256Hex(stored) };
+			await writeManifest(
+				io.state,
+				upsertItem(manifest, `master:ch${chapterNumber}`, {
+					status: "done",
+					inputHash: planHash,
+					output: backfilled as unknown as Record<string, unknown>,
+				}),
+			);
+			return backfilled;
 		}
 
 		const filterParts: string[] = [];
@@ -388,29 +480,44 @@ export async function runMaster(
 			normalized,
 		]);
 
-		// 4. True-peak safety + centering (design amendment, 2026-11-30):
-		//    linear loudnorm cannot hold BOTH −16 LUFS and TP ≤ −1.5 on
-		//    peaky reads, and a single static makeup + limiter is not enough
-		//    either — the limiter's peak shaving pulls the integrated
-		//    loudness back down (measured: ceiling −1.8 → −16.8 LUFS,
-		//    ceiling −2.5 → −17.0 LUFS on this material). So converge:
-		//    measure the limited signal, apply the exact makeup that
-		//    centers −16, limit again — the second pass only re-caps the
-		//    few peaks the makeup pushed over, so the residual error is a
-		//    fraction of the first and both gates land inside.
+		// 4. Loudness centering UNDER the limiter (chain v5, 2026-12-01):
+		//    the pre-v5 converge measured PRE-limit and could not see how
+		//    much loudness the limiting itself removes — negligible at the
+		//    shallow default ceiling (−2.5, Hansel and Gretel), ~1.2 LU at
+		//    a deep compensated one (v4 measured −17.2 LUFS on Little Red
+		//    Riding Hood). Fixed point: apply makeup to the source, limit,
+		//    MEASURE THE LIMITED result, fold the shortfall into the
+		//    makeup, repeat. The final encode re-runs the converged
+		//    (makeup, ceiling) pair — deterministic, so the MP3 inherits
+		//    exactly the measured PCM.
+		// 5. Encoded-artifact gate (chain v3, kept): measure the ENCODED
+		//    master — the artifact QA judges. The encode regenerates true
+		//    peaks ABOVE the PCM ceiling (measured +0.9 dB on Hansel and
+		//    Gretel, +1.4 dB on Little Red Riding Hood — which landed
+		//    −1.08 dBTP and failed QA). When a gate misses, compensate the
+		//    ceiling (compensatedCeilingDbfs) and re-converge at it — from
+		//    the source WAV, never from the MP3 (no double-encode
+		//    generations). Bounded: two compensation rounds; a miss past
+		//    them fails qa loudly and honestly.
 		const limited = join(workDir, "limited.wav");
 		const masteredPath = join(workDir, "master.mp3");
-		const limitRun = (input: string, makeupDb: number, output: string, mp3: boolean) =>
+		const limitRun = (
+			input: string,
+			makeupDb: number,
+			output: string,
+			mp3: boolean,
+			ceilingLinear: number = LIMITER_CEILING_LINEAR,
+		) =>
 			run(ffmpegBin, [
 				"-y",
 				"-i",
 				input,
 				"-af",
-				`${makeupDb === 0 ? "" : `volume=${makeupDb.toFixed(2)}dB,`}alimiter=limit=${LIMITER_CEILING_LINEAR.toFixed(4)}:attack=5:release=80:level=disabled`,
+				`${makeupDb === 0 ? "" : `volume=${makeupDb.toFixed(2)}dB,`}alimiter=limit=${ceilingLinear.toFixed(4)}:attack=5:release=80:level=disabled`,
 				...(mp3 ? MASTER_ARGS : ["-c:a", "pcm_s16le"]),
 				output,
 			]);
-		const measureRun = (input: string) =>
+		const measureFile = (input: string) =>
 			run(ffmpegBin, [
 				"-y",
 				"-i",
@@ -420,20 +527,48 @@ export async function runMaster(
 				"-f",
 				"null",
 				"-",
-			]).then((probe) => parseLoudnormMeasurements(probe.stderr).inputI);
+			]).then((probe) => parseLoudnormMeasurements(probe.stderr));
+		const measureRun = (input: string) => measureFile(input).then((m) => m.inputI);
 
-		let current = normalized;
-		for (const iteration of [1, 2]) {
-			const measuredI = await measureRun(current);
-			const makeupDb = makeupGainDb(measuredI, TARGET_LUFS);
-			const isFinal = iteration === 2;
-			await limitRun(current, makeupDb, isFinal ? masteredPath : limited, isFinal);
-			current = isFinal ? masteredPath : limited;
+		/** Converge makeup+ceiling on the LIMITED loudness, then encode. */
+		const convergeAndEncode = async (ceilingLinear: number) => {
+			let makeupDb = 0;
+			for (let pass = 1; pass <= 4; pass += 1) {
+				await limitRun(normalized, makeupDb, limited, false, ceilingLinear);
+				const measuredI = await measureRun(limited);
+				const shortfall = TARGET_LUFS - measuredI;
+				if (Math.abs(shortfall) <= 0.3) {
+					break;
+				}
+				makeupDb += shortfall;
+			}
+			await limitRun(normalized, makeupDb, masteredPath, true, ceilingLinear);
+		};
+
+		await convergeAndEncode(LIMITER_CEILING_LINEAR);
+		let encoded = await measureFile(masteredPath);
+		let ceilingDbfs = LIMITER_CEILING_DBFS;
+		for (
+			let round = 0;
+			round < 2 &&
+			(encoded.inputTp > MAX_TRUE_PEAK_DBTP ||
+				Math.abs(encoded.inputI - TARGET_LUFS) > LUFS_TOLERANCE_LU);
+			round += 1
+		) {
+			if (encoded.inputTp > MAX_TRUE_PEAK_DBTP) {
+				ceilingDbfs = compensatedCeilingDbfs(ceilingDbfs, encoded.inputTp);
+			}
+			await convergeAndEncode(10 ** (ceilingDbfs / 20));
+			encoded = await measureFile(masteredPath);
 		}
 
-		const bytes = (await readFile(masteredPath)).length;
+		const masteredBytes = new Uint8Array(await readFile(masteredPath));
+		const bytes = masteredBytes.length;
 		const masterKey = `pipeline/${manifest.storySlug}/${manifest.lang}/master/ch${chapterNumber}.mp3`;
-		await io.privateStore.put(masterKey, await readFile(masteredPath), "audio/mpeg");
+		// The master key is a FIXED path per chapter, so the content digest is
+		// what binds QA (and publish's asset version) to these exact bytes.
+		const masterDigest = sha256Hex(masteredBytes);
+		await io.privateStore.put(masterKey, masteredBytes, "audio/mpeg");
 
 		const result: MasterResult = {
 			// The MEASUREMENT is what qa re-checks — the two-pass target lands
@@ -444,9 +579,18 @@ export async function runMaster(
 			durationS: Math.round(durationS * 1000) / 1000,
 			bytes,
 			masterKey,
+			masterDigest,
 			timings,
 		};
-		let updated = upsertItem(manifest, `master:ch${chapterNumber}`, {
+		// A re-encode invalidates the chapter's QA: the verdict was on the
+		// previous bytes (audio-narration quality bar — the gate is on what a
+		// listener hears). Publish also refuses a digest mismatch.
+		const withoutQa = structuredClone(manifest);
+		delete withoutQa.items[`qa:ch${chapterNumber}`];
+		if (withoutQa.steps.qa) {
+			withoutQa.steps.qa = { ...withoutQa.steps.qa, doneAt: null };
+		}
+		let updated = upsertItem(withoutQa, `master:ch${chapterNumber}`, {
 			status: "done",
 			inputHash: planHash,
 			output: result as unknown as Record<string, unknown>,

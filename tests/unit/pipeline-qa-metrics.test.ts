@@ -57,6 +57,58 @@ describe("wordErrorRate (≤ 2%)", () => {
 		);
 		expect(verdict.ok).toBe(false);
 	});
+
+	it("a space-split proper name matches the script's solid form (the Red Cap case)", () => {
+		// Scribe wrote the heroine's name as two words at all 24 occurrences
+		// (2026-12-01: exactly the 7.0% that failed a word-perfect read).
+		const script =
+			"Soon everyone called her Little Redcap. Redcap settled her cap. Redcap picked bluebells. Redcap told Grandma.";
+		const transcript =
+			"soon everyone called her Little Red Cap. Red Cap settled her cap. Red Cap picked bluebells. Red Cap told Grandma.";
+		const verdict = wordErrorRate(script, transcript);
+		expect(verdict.rate).toBe(0);
+		expect(verdict.ok).toBe(true);
+	});
+
+	it("the space fold never merges ordinary prose beside a solid script word", () => {
+		// "a cross" beside script "across": lowercase halves are prose, and a
+		// real wording difference must still fail.
+		const script = "He walked across the bridge. She held a cross of wood.";
+		const transcript = "he walked a cross the bridge she held a cross of wood";
+		const verdict = wordErrorRate(script, transcript);
+		expect(verdict.ok).toBe(false);
+	});
+
+	it("the space fold never merges across a sentence boundary", () => {
+		// "…saw Little Red. Cap smiled." — the period between the halves is a
+		// sentence boundary; without the guard the pair would fold (the
+		// merged form "Redcap" IS a script word) and mask two real misses.
+		const script = "She saw Little Redcap. Redcap smiled at her.";
+		const transcript = "she saw Little Red. Cap smiled at her";
+		const verdict = wordErrorRate(script, transcript);
+		expect(verdict.ok).toBe(false);
+		// The same read with the name intact passes.
+		const fixed = wordErrorRate(script, "she saw Little Redcap. Redcap smiled at her");
+		expect(fixed.rate).toBe(0);
+	});
+
+	it("the space fold requires the merged form to exist in the script", () => {
+		// A split whose merge is NOT a script word stays two words and fails
+		// as the transcription error it is.
+		const script = "Redcap walked into the wood.";
+		const transcript = "Rat Cap walked into the wood";
+		expect(wordErrorRate(script, transcript).ok).toBe(false);
+	});
+
+	it("a possessive with an ASCII apostrophe matches the script's typographic one", () => {
+		// Scribe writes Redcap's; the script writes Redcap’s (2026-12-01:
+		// the last phantom behind the 2.4% that remained after the name fold).
+		const script = "Redcap’s mother tucked cake into a basket. Redcap’s cap suited her.";
+		const transcript = "Redcap's mother tucked cake into a basket. Redcap's cap suited her.";
+		const verdict = wordErrorRate(script, transcript);
+		expect(verdict.rate).toBe(0);
+		expect(verdict.ok).toBe(true);
+	});
 });
 
 describe("alignSentences (zero missing, via word alignment)", () => {
