@@ -32,17 +32,23 @@ export const MORNING_END_HOUR = 6;
 
 /**
  * Whether a page should open in bedtime mode: an explicit stored choice
- * ("on"/"off") always wins; anything else (never chose, junk) follows the
- * evening window. The bootstrap below inlines exactly this logic.
+ * ("on"/"off") always wins; anything else (never chose, junk) opens in
+ * bedtime mode when the device prefers a dark appearance OR the local clock
+ * is in the evening window (add-language-switcher decision 7). The
+ * bootstrap below inlines exactly this logic.
  */
-export function resolveBedtime(stored: string | null, localHour: number): boolean {
+export function resolveBedtime(
+	stored: string | null,
+	localHour: number,
+	prefersDark = false,
+): boolean {
 	if (stored === BEDTIME_ON) {
 		return true;
 	}
 	if (stored === BEDTIME_OFF) {
 		return false;
 	}
-	return localHour >= EVENING_START_HOUR || localHour < MORNING_END_HOUR;
+	return prefersDark || localHour >= EVENING_START_HOUR || localHour < MORNING_END_HOUR;
 }
 
 /**
@@ -50,13 +56,14 @@ export function resolveBedtime(stored: string | null, localHour: number): boolea
  * hour ({@link resolveBedtime}) and sets the theme attribute on <html>
  * synchronously, so neither a returning bedtime listener nor an evening
  * first-time visitor sees a light flash. Failure-tolerant (private mode,
- * disabled storage — storage failure falls back to the clock alone).
+ * disabled storage — storage failure falls back to the appearance + clock;
+ * an unsupported matchMedia counts as a light device).
  */
 export const BEDTIME_BOOTSTRAP_SCRIPT = `(function(){var s=null;try{s=localStorage.getItem(${JSON.stringify(
 	BEDTIME_STORAGE_KEY,
-)})}catch(e){}try{var h=new Date().getHours();if(s===${JSON.stringify(BEDTIME_ON)}||(s!==${JSON.stringify(
+)})}catch(e){}var d=false;try{d=matchMedia("(prefers-color-scheme: dark)").matches}catch(e){}try{var h=new Date().getHours();if(s===${JSON.stringify(BEDTIME_ON)}||(s!==${JSON.stringify(
 	BEDTIME_OFF,
-)}&&(h>=${EVENING_START_HOUR}||h<${MORNING_END_HOUR})))document.documentElement.setAttribute(${JSON.stringify(
+)}&&(d||h>=${EVENING_START_HOUR}||h<${MORNING_END_HOUR})))document.documentElement.setAttribute(${JSON.stringify(
 	BEDTIME_ATTRIBUTE,
 )},${JSON.stringify(BEDTIME_ON)})}catch(e){}})()`;
 

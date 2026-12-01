@@ -205,7 +205,7 @@ The slate-gray ladder (Tailwind `neutral-*`, all load-bearing):
 
 ### The Bedtime Palette
 
-The sanctioned dark presentation (`[data-bedtime="on"]`, applied pre-paint from the listener's persisted choice or, without one, the device's evening clock — see the Evening Default Rule): **Bedtime Background** #14110d (warm near-black), **Bedtime Text** #b3a899 (warm parchment), strong text #c9beb0, muted #8d8275, borders #332e28 / #3a342d, hover wash #1f1a15. The whole `[lang]` content column additionally dims to 0.88 opacity. No bedtime text reaches full white — the palette sits deliberately below it.
+The sanctioned dark presentation (`[data-bedtime="on"]`, applied pre-paint from the listener's persisted choice or, without one, the device's dark-appearance preference or evening clock — see the Evening Default Rule): **Bedtime Background** #14110d (warm near-black), **Bedtime Text** #b3a899 (warm parchment), strong text #c9beb0, muted #8d8275, borders #332e28 / #3a342d, hover wash #1f1a15. The whole `[lang]` content column additionally dims to 0.88 opacity. No bedtime text reaches full white — the palette sits deliberately below it.
 
 The full remap ladder lives in `globals.css` (`[data-bedtime="on"] .bedtime-scope …`) and covers every neutral/green/amber/red utility in use — text #c9beb0 / #bdb2a4 / #a2978a / #8d8275 / #7a7062, surfaces #1b1712 / #1f1a15 / #2a251f / #2e2822, borders #332e28 → #524b43, green #1e2a20 + #a3c3a5, amber #2a2318 + #a98a56 / #b0955c, red #6f2a24 + #c98f85. **Primary buttons keep a drawn edge in bedtime:** they lift to #2e2822 inside a #524b43 border — never a borderless dark chip on a dark card (the 2026-11-28 re-critique's finding).
 
@@ -217,11 +217,11 @@ The full remap ladder lives in `globals.css` (`[data-bedtime="on"] .bedtime-scop
 
 **The Sanctioned Warmth Rule.** Daylight paper stays #ffffff on every surface except one: the tonight's-story card on the home page — the product's emotional peak — sits on **Paper Warm** #faf7ef inside a **Hairline Warm** #e7e0d2 border: lamplight hinted, not drawn. Warmth is reserved for that surface exactly as amber is reserved for beta; a second warm surface needs its own named rule, never a quiet extension. In bedtime mode the warm card remaps onto the hover-wash tone (#1f1a15) over the standard bedtime border (#3a342d).
 
-**The Evening Default Rule.** A visitor who never chose gets bedtime mode from 19:00 to 06:00 on the device's local clock, decided by the pre-paint bootstrap (`resolveBedtime` in `src/lib/player/bedtime.ts`) before anything is shown. An explicit choice — on or off, made with the header's bedtime control — always wins and is remembered on the device. The clock is read in the browser only; the server render is the same for everyone. The page never switches theme under an open page when the clock crosses the boundary. This rule replaces, and is never to be confused with, `prefers-color-scheme`.
+**The Evening Default Rule.** A visitor who never chose gets bedtime mode when the device prefers a dark appearance, or from 19:00 to 06:00 on the device's local clock, decided by the pre-paint bootstrap (`resolveBedtime` in `src/lib/player/bedtime.ts`) before anything is shown. An explicit choice — on or off, made with the header's bedtime control — always wins and is remembered on the device. The appearance preference and the clock are read in the browser only; the server render is the same for everyone. The page never switches theme under an open page when the clock crosses the boundary. `prefers-color-scheme` is only an input to this default — it never styles anything itself.
 
 ### Note on OS dark mode
 
-There is no `prefers-color-scheme` theme. Content surfaces are authored light-first and their fixed-gray utilities assume Paper. The supported dark experience is bedtime mode — chosen by the listener or brought by the evening clock, never inherited from the OS.
+There is no separate `prefers-color-scheme` theme. Content surfaces are authored light-first and their fixed-gray utilities assume Paper. The supported dark experience is bedtime mode — chosen by the listener, or brought by the evening clock or a dark-preferring device when they have not chosen.
 
 ## Typography
 
@@ -301,7 +301,7 @@ Small radii on a hairline skeleton. Buttons, inputs, selects, and badges use the
 
 ### Navigation
 
-Header is a centered row: the wordmark ("Fabaluna", 18px semibold) left; right, the 14px links with 16px gap and hover underline, then the **bedtime control** — a Secondary button with the crescent glyph (filled when on) and the word "Bedtime" from `sm` up, glyph-only on phones, `aria-pressed` carrying the state. It is on every public page, the chooser included: a parent can dim the site before the first story. Footer: 1px top Hairline, 12px Ink Soft, underlined links that lose the underline on hover. Breadcrumbs: 14px Ink Soft joined by "/" separators, current page plain.
+Header is a centered row that wraps below ~340px: the wordmark ("Fabaluna", 18px semibold) left; right, the 14px links with 12px gap and hover underline, then the **language control** and the **bedtime control** — a Secondary button with the crescent glyph (filled when on) and the word "Bedtime" from `sm` up, glyph-only on phones, `aria-pressed` carrying the state. It is on every public page, the chooser included: a parent can dim the site before the first story. The **language control** sits just before it: the same Secondary button (44px minimum) showing the current language's two-letter code, a native `<details>` disclosure (works without scripts) opening a hairline-bordered 8px-radius panel of the OTHER enabled languages — each named in its own language — and, after a hairline, "All languages" → the chooser. Nothing is stored. Story pages add one 14px Ink Soft line under the title meta, "Also in Deutsch", linking the same story's published, reviewed versions in other languages. Footer: 1px top Hairline, 12px Ink Soft, underlined links that lose the underline on hover. Breadcrumbs: 14px Ink Soft joined by "/" separators, current page plain.
 
 ### Signature Component: the Bedtime Player
 
@@ -313,7 +313,7 @@ On the home page the player sits inside the tonight's-story card: tonight's tale
 
 ### The Language Chooser
 
-The site's front door at `/`: the wordmark (Display), one line of purpose (18px Ink Secondary), three plain bullet points saying what the site is (public-domain classics retold, every retelling reviewed by a person, AI voices with no ads or trackers — Body, Ink Secondary), then an overline eyebrow and the languages as full-width shelf rows — at least 56px tall, the name in its own language (18px medium) over a one-line lead written in that language (14px Ink Secondary), a hairline above and below each, an Ink Soft "→", hover Paper Tint. The note below is 14px Ink Soft. The shared site footer closes the page (AI-narration disclosure + legal links), with no analytics beacon. Vertically centered on tall screens; the bedtime control sits top right.
+The site's front door at `/`: the wordmark (Display), one line of purpose (18px Ink Secondary), three plain bullet points saying what the site is (public-domain classics retold, every retelling reviewed by a person, AI voices with no ads or trackers — Body, Ink Secondary), then an overline eyebrow and the languages as full-width shelf rows — at least 56px tall, the name in its own language (18px medium) over a one-line lead written in that language (14px Ink Secondary), a hairline above and below each, an Ink Soft "→", hover Paper Tint. The note below is 14px Ink Soft. On a device that prefers an enabled language, one outlined 56px "Continue in …" row (written in that language, unhidden on the device — never a redirect) sits above the list. The shared site footer closes the page (AI-narration disclosure + legal links), with no analytics beacon. Vertically centered on tall screens; the bedtime control sits top right.
 
 ## Do's and Don'ts
 
@@ -334,7 +334,7 @@ The site's front door at `/`: the wordmark (Display), one line of purpose (18px 
 - **Don't** add box-shadows, gradients, transforms, or motion curves — hover deepens a border or tints a background, nothing else.
 - **Don't** introduce a webfont, a new type size, or colored text that isn't amber/green/red with its assigned meaning.
 - **Don't** brighten the bedtime palette or add full-white/near-white elements to it.
-- **Don't** build dark styling on `prefers-color-scheme` — bedtime mode, driven by the listener's persisted choice or the Evening Default Rule, is the sanctioned dark presentation.
+- **Don't** build a second dark theme on `prefers-color-scheme` — bedtime mode, driven by the listener's persisted choice or the Evening Default Rule (which does read the device's dark preference), is the sanctioned dark presentation.
 - **Don't** decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play/pause, replay, heart, crescent); the page is text on paper.
 - **Don't** add a second solid round control — the play circle is the only one.
 - **Don't** widen the reading column beyond `max-w-3xl` or let prose exceed `max-w-prose` without a measured reason.

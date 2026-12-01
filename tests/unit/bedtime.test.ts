@@ -10,7 +10,12 @@ import {
 } from "../../src/lib/player/bedtime";
 
 /** Run the generated bootstrap in a sandbox with a stored value and a fixed hour. */
-function runBootstrap(stored: string | null, hour: number, storageThrows = false): boolean {
+function runBootstrap(
+	stored: string | null,
+	hour: number,
+	storageThrows = false,
+	prefersDark: boolean | "throws" = false,
+): boolean {
 	const attributes = new Map<string, string>();
 	const RealDate = Date;
 	class FixedDate extends RealDate {
@@ -20,6 +25,12 @@ function runBootstrap(stored: string | null, hour: number, storageThrows = false
 	}
 	runInNewContext(BEDTIME_BOOTSTRAP_SCRIPT, {
 		Date: FixedDate,
+		matchMedia: () => {
+			if (prefersDark === "throws") {
+				throw new Error("unsupported");
+			}
+			return { matches: prefersDark };
+		},
 		localStorage: {
 			getItem: () => {
 				if (storageThrows) {
@@ -57,6 +68,18 @@ describe("resolveBedtime (refine-bedtime-ritual task 1.1)", () => {
 		expect(resolveBedtime(null, 14)).toBe(false);
 	});
 
+	it("a dark device opens in bedtime mode at any hour without a choice", () => {
+		for (let hour = 0; hour < 24; hour++) {
+			expect(resolveBedtime(null, hour, true)).toBe(true);
+		}
+	});
+
+	it("an explicit daylight choice wins on a dark device", () => {
+		expect(resolveBedtime("off", 14, true)).toBe(false);
+		expect(resolveBedtime("off", 22, true)).toBe(false);
+		expect(resolveBedtime("on", 14, false)).toBe(true);
+	});
+
 	it("treats junk like no choice", () => {
 		expect(resolveBedtime("yes", 21)).toBe(true);
 		expect(resolveBedtime("yes", 12)).toBe(false);
@@ -64,12 +87,21 @@ describe("resolveBedtime (refine-bedtime-ritual task 1.1)", () => {
 });
 
 describe("BEDTIME_BOOTSTRAP_SCRIPT matches resolveBedtime", () => {
-	it("agrees over stored × hour", () => {
+	it("agrees over stored × hour × appearance", () => {
 		for (const stored of ["on", "off", null, "junk"]) {
-			for (let hour = 0; hour < 24; hour++) {
-				expect(runBootstrap(stored, hour), `${stored}@${hour}`).toBe(resolveBedtime(stored, hour));
+			for (const dark of [false, true]) {
+				for (let hour = 0; hour < 24; hour++) {
+					expect(runBootstrap(stored, hour, false, dark), `${stored}@${hour} dark=${dark}`).toBe(
+						resolveBedtime(stored, hour, dark),
+					);
+				}
 			}
 		}
+	});
+
+	it("treats an unsupported matchMedia as a light device", () => {
+		expect(runBootstrap(null, 14, false, "throws")).toBe(false);
+		expect(runBootstrap(null, 21, false, "throws")).toBe(true);
 	});
 
 	it("falls back to the clock when storage throws", () => {

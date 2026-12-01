@@ -3,7 +3,8 @@
 		"tagline": "Klassische Geschichten für Kinder, vorgelesen.",
 		"heading": "Sprache wählen",
 		"note": "Weitere Sprachen sind auf dem Weg.",
-		"rowLead": "Klassische Geschichten für Kinder, vorgelesen."
+		"rowLead": "Klassische Geschichten für Kinder, vorgelesen.",
+		"continueIn": "Weiter auf Deutsch →"
 	},
 	"nav": {
 		"siteName": "Fabaluna",
@@ -16,6 +17,8 @@
 		"refund": "Rückerstattungen",
 		"imprint": "Impressum",
 		"account": "Konto",
+		"language": "Sprache",
+		"allLanguages": "Alle Sprachen",
 		"footerNote": "Klassische Märchen und Bücher, neu erzählt für Fabaluna und mit KI-Stimmen unter menschlicher redaktioneller Prüfung gelesen."
 	},
 	"home": {
@@ -66,6 +69,7 @@
 		}
 	},
 	"story": {
+		"alsoIn": "Auch auf",
 		"typeTale": "Märchen",
 		"typeBook": "Buch",
 		"ages": "Ab {min}–{max} Jahren",

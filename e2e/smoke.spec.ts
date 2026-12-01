@@ -26,10 +26,10 @@ test("the root address serves the language chooser", async ({ page }) => {
 	// appear.
 	await page.goto("/");
 	await expect(page.getByRole("heading", { name: "Fabaluna" })).toBeVisible();
-	const english = page.getByRole("link", { name: "English" });
+	const english = page.getByRole("link", { name: /^English/ });
 	await expect(english).toBeVisible();
 	await expect(english).toHaveAttribute("href", "/en");
-	const german = page.getByRole("link", { name: "Deutsch" });
+	const german = page.getByRole("link", { name: /^Deutsch/ });
 	await expect(german).toBeVisible();
 	await expect(german).toHaveAttribute("href", "/de");
 	await expect(page.getByText("Placeholder home page.")).toHaveCount(0);
@@ -73,7 +73,7 @@ test("the chooser does not redirect or track, whatever the browser prefers", asy
 	expect(requests.some((p) => p.startsWith("/api/") || p.includes("beacon"))).toBe(false);
 	// Even on a short phone the first language row is in view.
 	await page.setViewportSize({ width: 375, height: 667 });
-	await expect(page.getByRole("link", { name: "English" })).toBeInViewport();
+	await expect(page.getByRole("link", { name: /^English/ })).toBeInViewport();
 	await context.close();
 });
 

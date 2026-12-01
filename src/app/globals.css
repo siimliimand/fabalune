@@ -3,8 +3,9 @@
 :root {
 	/*
 	 * Light is the sanctioned default; bedtime (below) is the only dark
-	 * presentation, and it is opt-in. There is deliberately no
-	 * prefers-color-scheme dark variant — see DESIGN.md.
+	 * presentation. There is deliberately no separate prefers-color-scheme
+	 * dark theme: a device that prefers dark merely makes bedtime the
+	 * no-choice default (add-language-switcher decision 7) — see DESIGN.md.
 	 */
 	color-scheme: light;
 	--background: #ffffff;
@@ -30,9 +31,9 @@ body {
 /*
  * Bedtime mode (add-audio-player task 2.4, design decision 7): a dark,
  * low-contrast presentation applied via [data-bedtime="on"] on <html> —
- * independent of prefers-color-scheme, driven only by the listener's
- * persisted choice (fab:bedtime, applied pre-paint by the [lang] layout's
- * bootstrap). No bright elements: the palette sits well below full white,
+ * driven by the listener's persisted choice (fab:bedtime), else by the
+ * device's dark preference or the evening clock — all resolved pre-paint by
+ * the bootstrap. No bright elements: the palette sits well below full white,
  * and the content column is dimmed a notch further.
  */
 [data-bedtime="on"] {

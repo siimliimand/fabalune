@@ -8,6 +8,7 @@ import { AboutBlock } from "@/components/story/AboutBlock";
 import { BetaLabel } from "@/components/story/BetaLabel";
 import { Breadcrumbs } from "@/components/story/Breadcrumbs";
 import { LockedPanel } from "@/components/story/LockedPanel";
+import { OtherLanguages } from "@/components/story/OtherLanguages";
 import { Paragraphs } from "@/components/story/Paragraphs";
 import { isLang } from "@/lib/languages";
 import { coverUrl } from "@/lib/player/artwork";
@@ -151,6 +152,12 @@ export default async function EpisodePage({
 				{page.i18n.status === "beta" && <BetaLabel />}
 			</p>
 			<h1 className="mt-1 text-3xl font-semibold">{i18n.title}</h1>
+			<OtherLanguages
+				lang={lang}
+				versions={storyVersionPaths(page.siblings, (siblingLang) =>
+					sectionPath(siblingLang, "stories"),
+				)}
+			/>
 
 			{isFree ? (
 				audio && (

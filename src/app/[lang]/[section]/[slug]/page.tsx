@@ -9,6 +9,7 @@ import { BetaLabel } from "@/components/story/BetaLabel";
 import { Breadcrumbs } from "@/components/story/Breadcrumbs";
 import { EpisodeListItem } from "@/components/story/EpisodeListItem";
 import { FavoriteToggle } from "@/components/story/FavoriteToggle";
+import { OtherLanguages } from "@/components/story/OtherLanguages";
 import { Paragraphs } from "@/components/story/Paragraphs";
 import { StoryCard } from "@/components/story/StoryCard";
 import { displayMinutes } from "@/db/queries/content";
@@ -226,6 +227,12 @@ async function StoryOrBook({
 				{" · "}
 				{t("ages", { min: page.story.ageMin, max: page.story.ageMax })}
 			</p>
+			<OtherLanguages
+				lang={lang}
+				versions={storyVersionPaths(page.siblings, (siblingLang) =>
+					sectionPath(siblingLang, "stories"),
+				)}
+			/>
 			{page.collections.length > 0 && (
 				<p className="mt-1 text-sm text-neutral-500">
 					{t("partOf")}{" "}

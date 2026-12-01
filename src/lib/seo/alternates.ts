@@ -15,7 +15,7 @@
  *   itself as an alternate of another language.
  */
 
-import { DEFAULT_LANG } from "../languages";
+import { DEFAULT_LANG, ENABLED_LANGUAGES, isLang, LANGUAGE_NAMES, type Lang } from "../languages";
 import { siteUrl } from "./site-url";
 
 /** One language version of a page: the language and its root-relative path. */
@@ -72,4 +72,30 @@ function withLangSegment(pagePath: string, lang: string): string {
 	const parts = pagePath.split("/");
 	parts[1] = lang;
 	return parts.join("/");
+}
+
+/** One link to another language version: its code, own-language name, address. */
+export type OtherLanguageLink = { lang: Lang; name: string; href: string };
+
+/**
+ * The other-language links of a page (add-language-switcher decision 4):
+ * the given versions minus the current language and minus any language that
+ * is not enabled, ordered as ENABLED_LANGUAGES, each named in its own
+ * language. Shared by the header control and the story pages' "Also in".
+ */
+export function otherLanguageLinks(
+	current: string,
+	versions: readonly LanguagePath[],
+): OtherLanguageLink[] {
+	const links: OtherLanguageLink[] = [];
+	for (const lang of ENABLED_LANGUAGES) {
+		if (lang === current) {
+			continue;
+		}
+		const version = versions.find((entry) => entry.lang === lang && isLang(entry.lang));
+		if (version) {
+			links.push({ lang, name: LANGUAGE_NAMES[lang], href: version.path });
+		}
+	}
+	return links;
 }

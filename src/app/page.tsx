@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { BedtimeToggle } from "@/components/player/BedtimeToggle";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { LANGUAGE_SUGGEST_SCRIPT } from "@/lib/language-suggest";
 import { DEFAULT_LANG, ENABLED_LANGUAGES, LANGUAGE_NAMES } from "@/lib/languages";
 import { BEDTIME_BOOTSTRAP_SCRIPT } from "@/lib/player/bedtime";
 import { organizationNode, websiteNode } from "@/lib/seo/jsonld";
@@ -53,7 +54,10 @@ export default async function LanguageChooserPage() {
 			lang,
 			name: LANGUAGE_NAMES[lang],
 			href: `/${lang}`,
-			lead: (await getTranslations({ locale: lang, namespace: "chooser" }))("rowLead"),
+			...(await (async () => {
+				const own = await getTranslations({ locale: lang, namespace: "chooser" });
+				return { lead: own("rowLead"), suggest: own("continueIn") };
+			})()),
 		})),
 	);
 	const origin = await getSiteUrl();
@@ -77,7 +81,7 @@ export default async function LanguageChooserPage() {
 async function ChooserCopy({
 	links,
 }: {
-	links: Array<{ lang: string; name: string; href: string; lead: string }>;
+	links: Array<{ lang: string; name: string; href: string; lead: string; suggest: string }>;
 }) {
 	const t = await getTranslations({ locale: DEFAULT_LANG, namespace: "chooser" });
 	const player = await getTranslations({ locale: DEFAULT_LANG, namespace: "player" });
@@ -97,6 +101,33 @@ async function ChooserCopy({
 					<li>{t("points.reviewed")}</li>
 					<li>{t("points.voices")}</li>
 				</ul>
+				{/* The device-language suggestion (add-language-switcher decision 6):
+				    one hidden line per enabled language, written in that language;
+				    the fixed script right after unhides the one matching the
+				    device. No redirect, nothing stored or sent; without scripts
+				    (or a match) the plain chooser below is all there is. */}
+				<div>
+					{links.map((link) => (
+						<p
+							key={link.lang}
+							className="mt-8"
+							hidden
+							data-suggest={link.lang}
+							suppressHydrationWarning
+						>
+							<Link
+								href={link.href}
+								hrefLang={link.lang}
+								lang={link.lang}
+								className="flex min-h-14 items-center rounded-lg border border-neutral-300 px-4 text-lg font-medium transition-colors hover:bg-neutral-100"
+							>
+								{link.suggest}
+							</Link>
+						</p>
+					))}
+				</div>
+				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed string built in src/lib/language-suggest.ts — no user input can reach it — and an INLINE script is the point: it must run before the list paints. Allowed by the nonce-free CSP of public pages. */}
+				<script dangerouslySetInnerHTML={{ __html: LANGUAGE_SUGGEST_SCRIPT }} />
 				<nav aria-labelledby="chooser-heading" className="mt-10">
 					<h2
 						id="chooser-heading"

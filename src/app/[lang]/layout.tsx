@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AnalyticsBeacon } from "@/components/analytics/AnalyticsBeacon";
+import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { BedtimeToggle } from "@/components/player/BedtimeToggle";
 import { readAnalyticsToken } from "@/lib/analytics/web-beacon";
@@ -60,12 +61,12 @@ export default async function LangLayout({
 			    /account and /admin never apply inside this tree. */}
 			{/* biome-ignore lint/security/noDangerouslySetInnerHtml: the bootstrap is a fixed string built in src/lib/player/bedtime.ts — no user input can reach it — and an INLINE script is the point: it must run before first paint. Allowed by the nonce-free CSP of public pages (design decision 7). */}
 			<script dangerouslySetInnerHTML={{ __html: BEDTIME_BOOTSTRAP_SCRIPT }} />
-			<header className="flex items-center justify-between gap-3 py-3">
+			<header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
 				<Link href={`/${lang}`} className="text-lg font-semibold">
 					{t("siteName")}
 				</Link>
-				<div className="flex items-center gap-4">
-					<nav aria-label={t("stories")} className="flex gap-4 text-sm">
+				<div className="ml-auto flex items-center gap-3">
+					<nav aria-label={t("stories")} className="flex gap-3 text-sm">
 						<Link href={storiesHref} className="hover:underline">
 							{t("stories")}
 						</Link>
@@ -79,7 +80,10 @@ export default async function LangLayout({
 					{/* Bedtime on every page of the tree (refine-bedtime-ritual
 				    decision 2): the parent can dim the home page before the
 				    first story, not only beside a player. */}
-					<BedtimeToggle strings={await getBedtimeStrings()} />
+					<div className="flex items-center gap-1.5">
+						<LanguageSwitcher lang={lang} />
+						<BedtimeToggle strings={await getBedtimeStrings()} />
+					</div>
 				</div>
 			</header>
 			<main className="flex-1">{children}</main>
