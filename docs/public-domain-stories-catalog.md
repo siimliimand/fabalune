@@ -55,19 +55,19 @@ Rank = combined signal: YouTube retelling views (live-scraped Nov 2026) + Wikipe
 
 Top 15 already ranked above (#1, 3, 5, 6, 8, 18, 20, 21, 23). Add these next-tier tales:
 
-| KHM # | Title                             | Fame note                                 |
-| ----- | --------------------------------- | ----------------------------------------- |
-| 20    | The Brave Little Tailor           | Disney Mickey short 1938                  |
-| 5     | The Wolf and the Seven Young Kids | Toddler classic across Europe             |
-| 64    | The Golden Goose                  | Perennial picture-book favorite           |
-| 19    | The Fisherman and His Wife        | The wishing-flounder                      |
-| 24    | Frau Holle                        | German school staple                      |
+| KHM # | Title                             | Fame note                                                                 |
+| ----- | --------------------------------- | ------------------------------------------------------------------------- |
+| 20    | The Brave Little Tailor           | Disney Mickey short 1938                                                  |
+| 5     | The Wolf and the Seven Young Kids | Toddler classic across Europe                                             |
+| 64    | The Golden Goose                  | Perennial picture-book favorite                                           |
+| 19    | The Fisherman and His Wife        | The wishing-flounder                                                      |
+| 24    | Frau Holle                        | German school staple                                                      |
 | 161   | Snow-White and Rose-Red           | German school staple (Schneeweißchen und Rosenrot); picture-book favorite |
-| 89    | The Goose Girl                    | Newbery Honor retelling 2003              |
-| 49    | The Six Swans                     | —                                         |
-| 25    | The Seven Ravens                  | —                                         |
-| 44    | Godfather Death                   | Literary favorite (dark — modernize)      |
-| 47    | The Juniper Tree                  | Very dark — optional, heavy modernization |
+| 89    | The Goose Girl                    | Newbery Honor retelling 2003                                              |
+| 49    | The Six Swans                     | —                                                                         |
+| 25    | The Seven Ravens                  | —                                                                         |
+| 44    | Godfather Death                   | Literary favorite (dark — modernize)                                      |
+| 47    | The Juniper Tree                  | Very dark — optional, heavy modernization                                 |
 
 _Grimm originals: Jacob d. 1863, Wilhelm d. 1859 → PD everywhere. Safe English translations: Edgar Taylor 1823, Margaret Hunt 1884 (both on Project Gutenberg/Wikisource)._
 
