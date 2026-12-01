@@ -36,7 +36,8 @@ export const TARGET_LANG_NAMES: Record<string, string> = {
 	da: "Danish",
 	nb: "Norwegian",
 	fi: "Finnish",
-	et: "Estonian",
+	// Estonian (et) is deliberately absent — unejutumaa.ee keeps Estonian and
+	// Fabaluna excludes it (AGENTS.md brand rule; localization spec).
 };
 
 const sheetReplySchema = z.object({
@@ -398,6 +399,15 @@ export async function runLocalize(
 		apply: boolean;
 	},
 ): Promise<LocalizeRun | { appliedChapters: number }> {
+	// The brand rule (AGENTS.md): Fabaluna excludes Estonian — unejutumaa.ee
+	// keeps it. TARGET_LANG_NAMES is the pipeline's target allowlist, so a
+	// language outside it (et today) is refused loudly instead of burning an
+	// LLM run on drafts the site can never serve.
+	if (!(options.lang in TARGET_LANG_NAMES)) {
+		throw new Error(
+			`unsupported target language "${options.lang}" — Fabaluna localizes to: ${Object.keys(TARGET_LANG_NAMES).join(", ")}`,
+		);
+	}
 	if (options.apply) {
 		const path = retellPathFor(manifest.storySlug, options.lang);
 		if (!existsSync(path)) {

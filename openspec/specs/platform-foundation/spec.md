@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-platform-foundation. Update Purpose after archive.
+The platform contract every other capability builds on: the site runs as a single Cloudflare Worker generated from the Next.js application, in isolated staging and production environments, with indexing blocked until the launch decision; pages are generated on request with caching and on-demand revalidation; the database evolves through versioned additive migrations; the deployable bundle fits a size budget enforced by automated checks that gate every deploy; a health endpoint reports liveness; and, until launch, sign-in is restricted to an allowlist.
 
 ## Requirements
 

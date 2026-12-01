@@ -38,8 +38,14 @@
 	// weekly digest runs 15:00 UTC Fridays (ahead of the weekend listening
 	// peak); the database backup runs 04:00 UTC daily (launch-free-mvp design
 	// decision 3, off-peak after the 03:00 rollup).
+	// Cron triggers are an INHERITABLE key (like main, compatibility_date,
+	// compatibility_flags): declared once here, delivered to every named
+	// environment's Worker. All three expressions reach the custom entry's
+	// `scheduled` handler, which discriminates on `controller.cron`
+	// (worker.ts): 03:00 UTC daily runs the listen rollup; 04:00 UTC daily
+	// writes the database export to BACKUPS_BUCKET; 15:00 UTC Fridays runs
+	// the weekly digest. Rollback: delete the third entry and redeploy.
 	"triggers": {
-		"//": "Cron triggers are an INHERITABLE key (like main, compatibility_date, compatibility_flags): declared once here, delivered to every named environment's Worker. All three expressions reach the custom entry's `scheduled` handler, which discriminates on `controller.cron` (worker.ts): 03:00 UTC daily runs the listen rollup; 04:00 UTC daily writes the database export to BACKUPS_BUCKET; 15:00 UTC Fridays runs the weekly digest. Rollback: delete the third entry and redeploy.",
 		"crons": ["0 3 * * *", "0 4 * * *", "0 15 * * 5"]
 	},
 	"compatibility_date": "2026-11-23",
