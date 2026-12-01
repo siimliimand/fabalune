@@ -37,6 +37,8 @@
 		"filters": {
 			"legend": "Filter stories",
 			"clear": "Clear filters",
+			"toggle": "Filter",
+			"toggleActive": "Filter ({count})",
 			"type": {
 				"label": "Type",
 				"all": "All types",
@@ -69,17 +71,19 @@
 		"minutes": "About {minutes} min of listening",
 		"minutesApprox": "~{minutes} min",
 		"noLengthEstimate": "Length to be announced",
-		"episodes": "Episodes",
-		"episode": "Episode {number}",
+		"episodes": "Chapters",
+		"episode": "Chapter {number}",
 		"free": "Free",
 		"paid": "With subscription",
 		"listen": "Listen to this story",
-		"listenEpisode": "Listen to episode {number}",
+		"listenEpisode": "Listen to chapter {number}",
 		"audioPending": "Audio narration for this story is on its way.",
 		"readAloud": "Read the story",
-		"previousEpisode": "Previous episode",
-		"nextEpisode": "Next episode",
-		"allEpisodes": "All episodes",
+		"previousEpisode": "Previous chapter",
+		"nextEpisode": "Next chapter",
+		"allEpisodes": "All chapters",
+		"startWithFirstFree": "Start with chapter {number} · Free",
+		"startWithFirst": "Start with chapter {number}",
 		"fromCollection": "From the collection “{name}”",
 		"partOf": "From the collection",
 		"collections": "Collections",
@@ -98,20 +102,19 @@
 		"sleep": "Sleep timer",
 		"sleepOff": "Off",
 		"sleepMinutes": "{minutes} min",
-		"sleepEndOfEpisode": "End of this episode",
-		"lockedNextHint": "The next episode is part of the subscription — the text stays free.",
+		"sleepEndOfEpisode": "Stop at the end",
+		"lockedNextHint": "The next chapter is part of the subscription — its text stays free to read.",
 		"audioError": "The audio didn't load — check the connection and try again.",
 		"bedtime": "Bedtime mode",
-		"bedtimeOn": "Bedtime mode is on",
-		"bedtimeOff": "Bedtime mode is off",
+		"bedtimeShort": "Bedtime",
 		"positionOf": "{current} of {total}",
 		"goodNight": "The end. Good night.",
 		"listenAgain": "Listen again"
 	},
 	"locked": {
-		"title": "This episode is part of the subscription",
-		"body": "Fabaluna subscribers listen to every episode of every book, with new chapters added as they are narrated. The text below stays free to read.",
-		"note": "Subscriptions open soon. This panel will connect to checkout then — the story text remains free in the meantime.",
+		"title": "This chapter is part of the subscription",
+		"body": "Fabaluna subscribers listen to every chapter of every book, with new chapters added as they are narrated. The text below stays free to read.",
+		"note": "Subscriptions open soon — until then, read on below.",
 		"signInHint": "Favorites and cross-device resume come with a free account.",
 		"signIn": "Sign in"
 	},
@@ -121,8 +124,9 @@
 	},
 	"disclosure": {
 		"title": "About this tale",
-		"aiNote": "Retold and narrated with AI voices, reviewed by a human editor.",
-		"editedBy": "Edited by {name}",
+		"retoldEditedBy": "Public-domain classic, retold with AI and edited by {name}.",
+		"retold": "Public-domain classic, retold with AI.",
+		"narrated": "Narrated by AI voices.",
 		"reviewedBy": "Reviewed by {name}",
 		"policyLink": "How we edit"
 	},
@@ -370,15 +374,19 @@
 		"title": "Imprint",
 		"updated": "Last updated 1 December 2026",
 		"paragraphs": [
-			"This page identifies the operator of fabaluna.com. The operator's registered details are being completed: fields in square brackets are placeholders and will be replaced before commercial launch."
+			"This page identifies the operator of fabaluna.com: SeoWeb OÜ, an Estonian limited company (osaühing) registered in the Estonian Commercial Register."
 		],
 		"operator": {
 			"heading": "Operator",
 			"fields": [
-				{ "label": "Legal name", "value": "[Owner legal name]" },
-				{ "label": "Address", "value": "[Postal address]" },
+				{ "label": "Legal name", "value": "SeoWeb OÜ" },
+				{ "label": "Registry code", "value": "12629973 (Estonian Commercial Register)" },
+				{ "label": "VAT number", "value": "EE102203190" },
+				{
+					"label": "Address",
+					"value": "Saadjärve tee 5, Saadjärve küla, Tartu vald, Tartu maakond 60524, Estonia"
+				},
 				{ "label": "Country of establishment", "value": "Estonia" },
-				{ "label": "Registration", "value": "[Registry number, if registered]" },
 				{ "label": "Contact", "value": "hello@fabaluna.com" }
 			]
 		},

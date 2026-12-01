@@ -562,11 +562,11 @@ curl -X POST "https://fabaluna.com/api/admin/revalidate" -H "Authorization: Bear
 
 # 8. LEGAL PAGES (add-legal-pages; REQUIRED before the Paddle LIVE
 #    application — Paddle's compliance review reads them):
-#    a) Fill the imprint placeholders: edit the `imprint` namespace in
-#       src/messages/en.json — replace every bracketed value ([Owner legal
-#       name], [Postal address], [Registry number...]) with the registered
-#       details, and update the intro note (it says the block is being
-#       completed). Deploy, then check the rendered page:
+#    a) Fill the imprint placeholders — DONE 2026-12-01 (SeoWeb OÜ,
+#       registry code 12629973 in the Estonian Commercial Register, VAT
+#       EE102203190, Saadjärve tee 5 address; the intro note identifies
+#       the company and no longer mentions placeholders). Re-verify after
+#       any deploy:
 #         curl -s https://fabaluna.com/en/imprint | grep -c "\["   # expect 0
 #    b) Review the four pages of copy (terms/privacy/refund/imprint) —
 #       they are careful plain-language drafts, NOT legal advice; adjust

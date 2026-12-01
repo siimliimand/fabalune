@@ -5,7 +5,8 @@
  * same local D1 emulation).
  *
  * Seed fixtures the assertions lean on (seed.ts):
- * - tale  /en/stories/seed-the-three-little-pigs        free, ready audio, est 4 min
+ * - tale  /en/stories/seed-the-three-little-pigs        free, ready 12-min audio (est 4 min —
+ *         the displayed length follows the narration: 12 min)
  * - book  /en/stories/seed-the-wonderful-wizard-of-oz   free_chapters 1 → ep1 free, ep2-3 paid, est 21 min total
  * - beta  /en/stories/seed-beta-tale                    visible with beta label + noindex, no audio
  * - draft /en/stories/seed-draft-story                  unreachable (404)
@@ -14,7 +15,19 @@
  * The published tales of "en" are exactly the pigs tale (beta/draft excluded),
  * so tonight's story is deterministic: the pigs tale; the highlight row is Oz.
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+/**
+ * Phones show the catalog filters behind one "Filter" disclosure
+ * (refine-bedtime-ritual task 5.1); open it when present so the same tests
+ * run on desktop and in the device matrix.
+ */
+async function openCatalogFilters(page: Page): Promise<void> {
+	const toggle = page.getByRole("button", { name: /^Filter/ });
+	if (await toggle.isVisible()) {
+		await toggle.click();
+	}
+}
 
 const TALE_PATH = "/en/stories/seed-the-three-little-pigs";
 const BOOK_PATH = "/en/stories/seed-the-wonderful-wizard-of-oz";
@@ -44,6 +57,7 @@ test("the home page highlights tonight's story and the catalog", async ({ page }
 
 test("the catalog lists the published stories in the initial HTML", async ({ page }) => {
 	await page.goto("/en/stories");
+	await openCatalogFilters(page);
 	await expect(page.getByRole("heading", { name: "All stories" })).toBeVisible();
 	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
 	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
@@ -54,6 +68,7 @@ test("the catalog lists the published stories in the initial HTML", async ({ pag
 
 test("the catalog filters by type without a network call", async ({ page }) => {
 	await page.goto("/en/stories");
+	await openCatalogFilters(page);
 	await page.getByLabel("Type").selectOption({ label: "Tales" });
 	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
 	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toHaveCount(0);
@@ -63,6 +78,7 @@ test("the catalog filters by type without a network call", async ({ page }) => {
 
 test("the catalog age filter matches by overlap", async ({ page }) => {
 	await page.goto("/en/stories");
+	await openCatalogFilters(page);
 	// Spec scenario: a story for 4-8 shows under a 6-9 filter.
 	const from = page.getByLabel("From", { exact: true });
 	const to = page.getByLabel("to", { exact: true });
@@ -76,16 +92,21 @@ test("the catalog age filter matches by overlap", async ({ page }) => {
 	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
 });
 
-test("the catalog length filter uses the estimated listening minutes", async ({ page }) => {
+test("the catalog length filter uses the displayed listening minutes", async ({ page }) => {
 	await page.goto("/en/stories");
+	await openCatalogFilters(page);
 	await page.getByLabel("Listening length").selectOption({ label: "Under 6 min" });
-	// The pigs tale sums to 4 minutes (short); the Oz book sums to 21 (long).
-	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
+	// Lengths follow the narration when one exists (content-catalog
+	// "Displayed story length"): the sleepy train's two 30 s chapters sum to
+	// 2 (short); the pigs tale's 12-min master beats its 4-min estimate (long).
+	await expect(page.getByRole("link", { name: "The Sleepy Train" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toHaveCount(0);
 	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toHaveCount(0);
 });
 
 test("the catalog collection filter narrows to the collection's stories", async ({ page }) => {
 	await page.goto("/en/stories");
+	await openCatalogFilters(page);
 	await page.getByLabel("Collection").selectOption({ label: "Brothers Grimm" });
 	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
 	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toHaveCount(0);
@@ -114,9 +135,12 @@ test("the tale page shows text, the about block, the disclosure and the free pla
 	// (add-pipeline-cli records story_i18n.edited_by; the seed backfills it)
 	// and keeps the reviewer line.
 	await expect(page.getByRole("heading", { name: "About this tale" })).toBeVisible();
-	await expect(page.getByText("Edited by seed")).toBeVisible();
-	await expect(page.getByText("Reviewed by seed")).toBeVisible();
-	await expect(page.getByText("Narrated by AI voices.")).toBeVisible();
+	// PRODUCT.md's binding wording (refine-bedtime-ritual 4.1).
+	const disclosure = page.getByTestId("disclosure");
+	await expect(disclosure).toContainText(
+		"Public-domain classic, retold with AI and edited by seed. Narrated by AI voices.",
+	);
+	await expect(disclosure).toContainText("Reviewed by seed");
 	// The free player points at the stream endpoint (playback itself is
 	// proven by stream.spec.ts; this pins the page composition).
 	const audio = page.locator("audio");
@@ -138,7 +162,7 @@ test("the tale page shows text, the about block, the disclosure and the free pla
 
 test("the book overview lists episodes in order with free/paid markers", async ({ page }) => {
 	await page.goto(BOOK_PATH);
-	const episodes = page.getByRole("heading", { name: "Episodes" });
+	const episodes = page.getByRole("heading", { name: "Chapters" });
 	await expect(episodes).toBeVisible();
 	// In order: 1..3, each with its marker (free_chapters = 1).
 	const list = page
@@ -165,7 +189,7 @@ test("a free episode plays, a locked episode shows text with the locked panel", 
 	).toBeVisible();
 	await expect(page.locator("audio")).toHaveCount(1);
 	await expect(page.getByText("Dorothy lived on the flat gray prairie")).toBeVisible();
-	await expect(page.getByText("This episode is part of the subscription")).toHaveCount(0);
+	await expect(page.getByText("This chapter is part of the subscription")).toHaveCount(0);
 
 	// Episode 2 is paid: the SAME text stays readable, the player is replaced
 	// by the locked panel (no price, no checkout).
@@ -175,8 +199,10 @@ test("a free episode plays, a locked episode shows text with the locked panel", 
 	).toBeVisible();
 	await expect(page.locator("audio")).toHaveCount(0);
 	await expect(page.getByText("Dorothy stepped out into the sunshine")).toBeVisible();
-	await expect(page.getByText("This episode is part of the subscription")).toBeVisible();
-	await expect(page.getByText("Subscriptions open soon.")).toBeVisible();
+	await expect(page.getByText("This chapter is part of the subscription")).toBeVisible();
+	await expect(
+		page.getByText("Subscriptions open soon — until then, read on below."),
+	).toBeVisible();
 	// The panel's one action today: sign in (favorites + resume exist for
 	// free accounts now) — the critique's P1, the panel was a dead end.
 	await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
@@ -185,20 +211,20 @@ test("a free episode plays, a locked episode shows text with the locked panel", 
 test("episode navigation moves between neighbours and the overview", async ({ page }) => {
 	await page.goto(`${BOOK_PATH}/2`);
 	// Previous → episode 1.
-	await page.getByRole("link", { name: "Previous episode" }).click();
+	await page.getByRole("link", { name: "Previous chapter" }).click();
 	await expect(page).toHaveURL(`${BOOK_PATH}/1`);
 	await expect(
 		page.getByRole("heading", { level: 1, name: "Chapter 1: The Cyclone" }),
 	).toBeVisible();
 	// From episode 1 only "next" exists — and back to the overview.
-	await page.getByRole("link", { name: "All episodes" }).click();
+	await page.getByRole("link", { name: "All chapters" }).click();
 	await expect(page).toHaveURL(BOOK_PATH);
-	await expect(page.getByRole("heading", { name: "Episodes" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Chapters" })).toBeVisible();
 	// From the overview into the last episode, where "next" is gone.
 	await page.getByRole("link", { name: /3\. Chapter 3/ }).click();
 	await expect(page).toHaveURL(`${BOOK_PATH}/3`);
-	await expect(page.getByRole("link", { name: "Next episode" })).toHaveCount(0);
-	await expect(page.getByRole("link", { name: "Previous episode" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "Next chapter" })).toHaveCount(0);
+	await expect(page.getByRole("link", { name: "Previous chapter" })).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
@@ -291,10 +317,11 @@ test("the four legal pages render from the message copy (add-legal-pages)", asyn
 
 	await page.goto("/en/imprint");
 	await expect(page.getByRole("heading", { name: "Imprint" })).toBeVisible();
-	// Placeholder discipline: unsupplied operator fields are visibly
-	// bracketed (spec: the page never silently publishes an empty legal
-	// identity).
-	await expect(page.getByText("[Owner legal name]")).toBeVisible();
+	// The operator block carries the registered details (owner-filled
+	// 2026-12-01; the placeholder discipline keeps any future missing
+	// field visibly bracketed).
+	await expect(page.getByText("SeoWeb OÜ").first()).toBeVisible();
+	await expect(page.getByText(/12629973/)).toBeVisible();
 	await expect(page.getByText("hello@fabaluna.com").first()).toBeVisible();
 });
 
