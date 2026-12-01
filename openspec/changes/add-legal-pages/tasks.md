@@ -23,5 +23,5 @@
 
 ## 5. Staging + close-out
 
-- [ ] 5.1 CI + staging deploy green; sweep: the four pages 200 on staging with canonical + sitemap entries, footer links on a story page, imprint placeholders visibly marked, sitemap includes them, noindex posture otherwise unchanged
+- [x] 5.1 CI + staging deploy green; sweep: the four pages 200 on staging with canonical + sitemap entries, footer links on a story page, imprint placeholders visibly marked, sitemap includes them, noindex posture otherwise unchanged
 - [x] 5.2 Runbook: legal-pages section or launch-checklist rows — owner fills the imprint placeholders and reviews all four pages of copy before the Paddle live application; README/docs index row if a doc is added
