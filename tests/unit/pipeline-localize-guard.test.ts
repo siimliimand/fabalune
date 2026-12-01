@@ -24,12 +24,12 @@ describe("localize target-language gate", () => {
 			storyType: "tale",
 			chapterNumbers: [1],
 		});
-		await expect(
-			runLocalize(io, manifest, { lang: "et", apply: false }),
-		).rejects.toThrow(/unsupported target language "et"/);
-		await expect(
-			runLocalize(io, manifest, { lang: "et", apply: true }),
-		).rejects.toThrow(/unsupported target language "et"/);
+		await expect(runLocalize(io, manifest, { lang: "et", apply: false })).rejects.toThrow(
+			/unsupported target language "et"/,
+		);
+		await expect(runLocalize(io, manifest, { lang: "et", apply: true })).rejects.toThrow(
+			/unsupported target language "et"/,
+		);
 	});
 
 	it("keeps Estonian out of the advertised target names", () => {
