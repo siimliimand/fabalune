@@ -36,6 +36,27 @@ describe("wordErrorRate (≤ 2%)", () => {
 	it("an empty script never passes vacuously", () => {
 		expect(wordErrorRate("", "words words words").ok).toBe(false);
 	});
+
+	it("a hyphenated compound matches the transcript's solid form (the grown-ups case)", () => {
+		// The narrator says one word; Scribe writes "grownups". The fold must
+		// not charge a phantom substitution per occurrence (2026-11-30: three
+		// "grown-ups" were exactly the 2.1% that failed a 1117-word episode).
+		const script =
+			"The grown-ups left them beside a little fire. The grown-ups made the same plan. Deep in the woods, the grown-ups left them again.";
+		const transcript =
+			"the grownups left them beside a little fire the grownups made the same plan deep in the woods the grownups left them again";
+		const verdict = wordErrorRate(script, transcript);
+		expect(verdict.rate).toBe(0);
+		expect(verdict.ok).toBe(true);
+	});
+
+	it("a real substitution still counts after the hyphen fold", () => {
+		const verdict = wordErrorRate(
+			"The grown-ups left them beside a little fire.",
+			"the grownups left them beside a little lake",
+		);
+		expect(verdict.ok).toBe(false);
+	});
 });
 
 describe("alignSentences (zero missing, via word alignment)", () => {

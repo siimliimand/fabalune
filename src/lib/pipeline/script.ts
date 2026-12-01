@@ -94,6 +94,40 @@ export function findUnknownSpeakers(
 }
 
 /**
+ * Mixed-voice lines (found on the first production title, 2026-11-30): a
+ * non-Narrator line must contain ONLY that character's spoken words. When
+ * narration is glued to a quote ("I have an idea," he whispered.), the
+ * dialogue render performs the WHOLE line — attribution included — in the
+ * character's voice. The audiobook convention keeps every word and the page
+ * order intact: the attribution/narration fragments become Narrator lines
+ * placed exactly where the prose has them ("X," [Witch] → she told Gretel
+ * [Narrator] → "Y." [Witch]). Returns the offenders with the narration
+ * remainder that must move to the Narrator.
+ */
+export function findMixedVoiceLines(
+	script: SpeakerScript,
+): Array<{ line: number; speaker: string; remainder: string }> {
+	const offenders: Array<{ line: number; speaker: string; remainder: string }> = [];
+	for (const [index, line] of script.lines.entries()) {
+		if (line.speaker === "Narrator") {
+			continue;
+		}
+		const remainder = line.text
+			// Quoted speech in every quote style the scripts use.
+			.replace(/[“"][^”"]*[”"]/g, " ")
+			.replace(/«[^»]*»/g, " ")
+			// Punctuation left behind by the strip is not narration.
+			.replace(/[^\p{L}\p{N}]/gu, " ")
+			.replace(/\s+/g, " ")
+			.trim();
+		if (remainder.length > 0) {
+			offenders.push({ line: index + 1, speaker: line.speaker, remainder });
+		}
+	}
+	return offenders;
+}
+
+/**
  * Cast consistency (audio-narration "Cast consistency"): within one story
  * and language a character has exactly one voice — a character mapped to
  * more than one voice id is a conflict. The `(story_id, lang, character)`
@@ -118,7 +152,8 @@ export function findCastConflicts(
 export type ScriptProblem =
 	| { kind: "uncalm_tone"; line: number; tone: string }
 	| { kind: "unknown_speaker"; line: number; speaker: string }
-	| { kind: "cast_conflict"; character: string; voiceIds: string[] };
+	| { kind: "cast_conflict"; character: string; voiceIds: string[] }
+	| { kind: "mixed_voice_line"; line: number; speaker: string; remainder: string };
 
 /**
  * The full script gate: schema (throwing parse), calm tones, cast membership
@@ -146,6 +181,14 @@ export function validateScript(
 		).map(({ line, speaker }): ScriptProblem => ({ kind: "unknown_speaker", line, speaker })),
 		...findCastConflicts(cast).map(
 			({ character, voiceIds }): ScriptProblem => ({ kind: "cast_conflict", character, voiceIds }),
+		),
+		...findMixedVoiceLines(script).map(
+			({ line, speaker, remainder }): ScriptProblem => ({
+				kind: "mixed_voice_line",
+				line,
+				speaker,
+				remainder,
+			}),
 		),
 	];
 	return problems.length === 0 ? { ok: true, script } : { ok: false, problems };

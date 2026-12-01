@@ -5,7 +5,12 @@ import {
 	setStepState,
 	upsertItem,
 } from "../../pipeline/io/manifest";
-import { buildSegmentPlan } from "../../pipeline/steps/master";
+import {
+	buildSegmentPlan,
+	LIMITER_CEILING_DBFS,
+	LIMITER_CEILING_LINEAR,
+	makeupGainDb,
+} from "../../pipeline/steps/master";
 
 // ---------------------------------------------------------------------------
 // buildSegmentPlan's mode precedence (add-dialogue-voice-default decision 4,
@@ -112,5 +117,30 @@ describe("buildSegmentPlan mode precedence", () => {
 
 	it("mode line with no line items: an empty plan (runMaster refuses loudly)", () => {
 		expect(buildSegmentPlan(manifestWith({ chunkItems: 1, mode: "line" }), 1, SCRIPT)).toEqual([]);
+	});
+});
+
+describe("makeupGainDb (the true-peak-safety amendment, 2026-11-30)", () => {
+	it("centers a loudnorm output that landed below target", () => {
+		// The observed failure: pass 2's TP clamp landed −17.1 LUFS — the
+		// makeup is the exact distance to center.
+		expect(makeupGainDb(-17.1, -16)).toBeCloseTo(1.1, 5);
+	});
+
+	it("pulls down an output above target", () => {
+		expect(makeupGainDb(-15.2, -16)).toBeCloseTo(-0.8, 5);
+	});
+
+	it("is a no-op within the encode variance band", () => {
+		expect(makeupGainDb(-16.03, -16)).toBe(0);
+		expect(makeupGainDb(-15.98, -16)).toBe(0);
+	});
+
+	it("the limiter ceiling keeps post-codec true peaks inside the QA bar", () => {
+		// −2.5 dBFS sample ceiling: the 96 kbps MP3 decode adds ~0.9 dB of
+		// codec + intersample overshoot, so the post-codec true peak lands
+		// ≈ −1.6 dBTP — under the −1.5 gate (measured, 2026-11-30).
+		expect(LIMITER_CEILING_DBFS).toBe(-2.5);
+		expect(LIMITER_CEILING_LINEAR).toBeCloseTo(10 ** (-2.5 / 20), 5);
 	});
 });

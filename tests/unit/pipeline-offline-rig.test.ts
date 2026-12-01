@@ -237,7 +237,10 @@ async function seedScriptState(io: {
 	return manifest;
 }
 
-function buildIo(overrides: Partial<PipelineIo> = {}): PipelineIo {
+function buildIo(
+	overrides: Partial<PipelineIo> = {},
+	castProviderVoiceId = "prov-narr",
+): PipelineIo {
 	const state = memoryStore();
 	const privateStore = memoryObjects();
 	return {
@@ -274,7 +277,7 @@ function buildIo(overrides: Partial<PipelineIo> = {}): PipelineIo {
 						character: "Narrator",
 						voice_id: "v-1",
 						display_name: "Narrator",
-						provider_voice_id: "prov-narr",
+						provider_voice_id: castProviderVoiceId,
 						settings_json: null,
 					},
 				],
@@ -577,6 +580,34 @@ describe("voice (offline rig)", () => {
 		expect(speech.ttsCalls).toBe(3);
 	});
 
+	it("a cast voice swap re-renders instead of silently skipping", async () => {
+		// First render under the rig's default cast voice.
+		await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(speech.ttsCalls).toBe(1);
+
+		// Swap the Narrator's provider voice (same script, same speaker
+		// name) — the chunk hash covers the RESOLVED voice id, so a plain
+		// re-run re-renders. The 2026-11-30 bug: the hash skipped the voice
+		// id, so a swap kept the previous voice's audio unless --redo all
+		// was remembered.
+		io = buildIo({}, "prov-narr-2");
+		io.elevenlabs = speech;
+		await seedScriptState(io);
+		const result = await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(result.generated).toBe(1);
+		expect(speech.ttsCalls).toBe(2);
+	});
+
 	it("a dialogue-mode per-line redo number fails loudly (no silent no-op)", async () => {
 		const manifest = await state();
 		await expect(
@@ -660,6 +691,35 @@ describe("master (offline rig, real ffmpeg)", () => {
 			chapterNumber: 1,
 		});
 		expect(secondRun.masterKey).toBe(result.masterKey);
+	});
+
+	it("re-encodes when a segment's content changes under the same key (the --redo flow)", async () => {
+		const manifest = await state();
+		await runVoice(io, manifest, {
+			chapterNumber: 1,
+			mode: "line",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		const voiced = await state();
+		const first = await runMaster(io, voiced, { chapterNumber: 1 });
+		const firstHash = (await state()).items["master:ch1"]?.inputHash;
+		const firstMaster = await io.privateStore.get(first.masterKey);
+
+		// --redo overwrites the SAME segment key with a fresh performance; the
+		// plan hash is content-aware, so this must NOT collide with the cache.
+		const segmentKey = "pipeline/rig-story/en/segments/ch1/line-001.mp3";
+		const bytes = await io.privateStore.get(segmentKey);
+		const tweaked = Uint8Array.from(bytes);
+		tweaked[Math.floor(tweaked.length * 0.75)] ^= 0x7f;
+		await io.privateStore.put(segmentKey, tweaked, "audio/mpeg");
+
+		const second = await runMaster(io, await state(), { chapterNumber: 1 });
+		const updated = await state();
+		expect(updated.items["master:ch1"]?.inputHash).not.toBe(firstHash);
+		// The mastered object reflects the new take, not the cached one.
+		const reMastered = await io.privateStore.get(second.masterKey);
+		expect(Buffer.from(reMastered).equals(Buffer.from(firstMaster))).toBe(false);
 	});
 });
 

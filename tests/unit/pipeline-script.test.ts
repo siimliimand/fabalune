@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	findCastConflicts,
+	findMixedVoiceLines,
 	findUncalmLines,
 	findUnknownSpeakers,
 	parseSpeakerScript,
@@ -11,7 +12,7 @@ import {
 const VALID: SpeakerScript = {
 	lines: [
 		{ speaker: "Narrator", tone: "warm", pause_after_ms: 600, text: "Once upon a time." },
-		{ speaker: "Pig", tone: "cheerful", pause_after_ms: 0, text: "I will build a house." },
+		{ speaker: "Pig", tone: "cheerful", pause_after_ms: 0, text: "“I will build a house.”" },
 	],
 };
 
@@ -67,6 +68,68 @@ describe("findUncalmLines (calm delivery)", () => {
 	});
 });
 
+describe("findMixedVoiceLines (one voice per line)", () => {
+	it("flags narration glued to a character's quote", () => {
+		const script = parseSpeakerScript({
+			lines: [
+				{
+					speaker: "Hansel",
+					tone: "curious",
+					pause_after_ms: 300,
+					text: "“I have an idea,” he whispered.",
+				},
+			],
+		});
+		expect(findMixedVoiceLines(script)).toEqual([
+			{ line: 1, speaker: "Hansel", remainder: "he whispered" },
+		]);
+	});
+
+	it("accepts a character line that is only quoted speech", () => {
+		const script = parseSpeakerScript({
+			lines: [
+				{
+					speaker: "Gretel",
+					tone: "gentle",
+					pause_after_ms: 300,
+					text: "“Duck, dear duck, could you take us across?”",
+				},
+			],
+		});
+		expect(findMixedVoiceLines(script)).toEqual([]);
+	});
+
+	it("never flags Narrator lines — they carry the narration", () => {
+		const script = parseSpeakerScript({
+			lines: [
+				{
+					speaker: "Narrator",
+					tone: "warm",
+					pause_after_ms: 0,
+					text: "“Tap, tap,” called a voice inside. The witch turned and bent to open the cupboard.",
+				},
+			],
+		});
+		expect(findMixedVoiceLines(script)).toEqual([]);
+	});
+
+	it("validateScript names the mixed line as a problem", () => {
+		const bad = {
+			lines: [{ speaker: "Pig", tone: "cheerful", pause_after_ms: 0, text: "“No,” said the pig." }],
+		};
+		const result = validateScript(bad, [{ character: "Pig", voiceId: "v1" }]);
+		expect(result.ok).toBe(false);
+		if (!result.ok) {
+			expect(result.problems).toContainEqual({
+				kind: "mixed_voice_line",
+				line: 1,
+				speaker: "Pig",
+				remainder: "said the pig",
+			});
+		}
+	});
+});
+
 describe("findUnknownSpeakers (cast membership)", () => {
 	it("names speakers outside the cast with their line", () => {
 		const unknown = findUnknownSpeakers(VALID, ["Narrator"]);
@@ -114,7 +177,7 @@ describe("validateScript (the full gate)", () => {
 		const bad = parseSpeakerScript({
 			lines: [
 				{ speaker: "Narrator", tone: "shouting", pause_after_ms: 0, text: "Hi." },
-				{ speaker: "Ghost", tone: "calm", pause_after_ms: 0, text: "Boo." },
+				{ speaker: "Ghost", tone: "calm", pause_after_ms: 0, text: "“Boo.”" },
 			],
 		});
 		const result = validateScript(bad, [{ character: "Narrator", voiceId: "v1" }]);

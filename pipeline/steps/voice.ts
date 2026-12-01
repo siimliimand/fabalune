@@ -230,9 +230,15 @@ export async function runVoice(
 			: [];
 	// The dialogue item hash INCLUDES the resolved budget: a budget change
 	// re-renders instead of silently skipping (add-dialogue-voice-default).
+	// It also includes each line's RESOLVED VOICE ID (amendment 2026-11-30):
+	// the voice ids are render inputs — a cast swap must re-render, and a
+	// speaker-name-only hash would skip and keep the previous voice's audio
+	// (line mode already hashed the voice id; dialogue mode didn't).
 	const chunkHashFor = (chunk: DialogueChunk): string =>
 		inputHash(
-			chunk.map((entry) => `${entry.index}:${entry.speaker}:${entry.text}`).join("|"),
+			chunk
+				.map((entry) => `${entry.index}:${entry.speaker}:${entry.voiceId}:${entry.text}`)
+				.join("|"),
 			"dialogue",
 			io.config.ELEVENLABS_DIALOGUE_MODEL,
 			String(dialogueChunkChars(io.config)),

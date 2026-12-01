@@ -12,9 +12,11 @@
 // in the mastered file for read-along highlighting later.
 
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { TARGET_LUFS } from "../../src/lib/pipeline/qa-metrics";
 import { MAX_PAUSE_MS } from "../../src/lib/pipeline/script";
 import type { PipelineIo } from "../context";
 import {
@@ -25,6 +27,15 @@ import {
 	upsertItem,
 	writeManifest,
 } from "../io/manifest";
+
+/**
+ * The mastering chain version: bump on ANY change to the DSP chain below.
+ * It rides the master item's input hash so a chain change re-encodes
+ * instead of serving a master from the old chain (the plan hash already
+ * covers segment content, gains, the ceiling and the target — the chain
+ * SHAPE is the one input they can't see).
+ */
+export const MASTER_CHAIN_VERSION = 2;
 
 /** The published format: MP3 CBR 96 kbps mono 44.1 kHz (§7.7). */
 export const MASTER_ARGS = [
@@ -37,6 +48,28 @@ export const MASTER_ARGS = [
 	"-ac",
 	"1",
 ] as const;
+
+/**
+ * The alimiter sample-peak ceiling. The MP3 encode REGENERATES peaks: a
+ * −1.8 dBFS ceiling measured −0.88 dBTP after the 96 kbps decode (Hansel and
+ * Gretel, 2026-11-30 — ~0.9 dB of codec + intersample overshoot). −2.5 dBFS
+ * leaves the post-codec true peak ≈ −1.6, safely under the QA bar's −1.5.
+ */
+export const LIMITER_CEILING_DBFS = -2.5;
+export const LIMITER_CEILING_LINEAR = 10 ** (LIMITER_CEILING_DBFS / 20);
+
+/**
+ * The static makeup gain that centers the integrated loudness on the target
+ * (design amendment 2026-11-30): when linear loudnorm's TP clamp backed the
+ * gain off, the output lands below −16 and a small, exact correction brings
+ * it to center before the limiter — the limiter then only shaves peaks, and
+ * gated loudness barely moves. Pure so tests pin the arithmetic.
+ */
+export function makeupGainDb(measuredLufs: number, targetLufs: number): number {
+	const delta = targetLufs - measuredLufs;
+	// Nothing to do within ±0.05 LU — the encode chain's own variance.
+	return Math.abs(delta) < 0.05 ? 0 : delta;
+}
 
 export type MasterOptions = {
 	chapterNumber: number;
@@ -232,28 +265,41 @@ export async function runMaster(
 		);
 	}
 
-	// Resume: an unchanged plan (same segments) skips the re-encode.
-	const planHash = inputHash(
-		plan.map((entry) => entry.segmentKey).join("|"),
-		JSON.stringify(options.gainDb ?? null),
-	);
-	const previous = getItem(manifest, `master:ch${chapterNumber}`);
-	if (previous?.status === "done" && previous.inputHash === planHash && previous.output) {
-		const output = previous.output as unknown as MasterResult;
-		return output;
-	}
-
+	// Resume is content-aware: the plan hash includes each segment's CONTENT
+	// digest, not just its key. `--redo` re-renders into the SAME key, so a
+	// key-only hash would mistake fresh audio for the cached master (found on
+	// the first production title, 2026-11-30 — take 2 was never re-encoded).
+	// The download below is cheap; the encode is what the skip protects.
 	const workDir = await mkdtemp(join(tmpdir(), "fabaluna-master-"));
 	try {
 		// 1. Download segments, probe each, build the concat+gain filter.
 		const localPaths: string[] = [];
 		const durations: number[] = [];
+		const contentDigests: string[] = [];
 		for (const [index, entry] of plan.entries()) {
 			const bytes = await io.privateStore.get(entry.segmentKey);
+			contentDigests.push(createHash("sha256").update(bytes).digest("hex"));
 			const local = join(workDir, `seg-${String(index).padStart(4, "0")}.mp3`);
 			await writeFile(local, bytes);
 			localPaths.push(local);
 			durations.push(await probeDurationSeconds(local, ffprobeBin));
+		}
+
+		const planHash = inputHash(
+			plan.map((entry) => entry.segmentKey).join("|"),
+			JSON.stringify(options.gainDb ?? null),
+			contentDigests.join("|"),
+			// The DSP inputs are render inputs too: changing the chain (its
+			// version), the ceiling or the target must re-encode, not serve a
+			// master from the old chain.
+			String(MASTER_CHAIN_VERSION),
+			String(LIMITER_CEILING_DBFS),
+			String(TARGET_LUFS),
+		);
+		const previous = getItem(manifest, `master:ch${chapterNumber}`);
+		if (previous?.status === "done" && previous.inputHash === planHash && previous.output) {
+			const output = previous.output as unknown as MasterResult;
+			return output;
 		}
 
 		const filterParts: string[] = [];
@@ -327,22 +373,67 @@ export async function runMaster(
 		]);
 		const measured = parseLoudnormMeasurements(pass1.stderr);
 
-		// 3. Loudnorm pass 2 with the measured values (linear where the signal's
-		//    LRA allows) + the published encode.
-		const mastered = join(workDir, "master.mp3");
+		// 3. Loudnorm pass 2 (linear where the signal's LRA allows), as a WAV
+		//    intermediate — the peaky-dialogue chain below needs one more DSP
+		//    stage before the published encode.
+		const normalized = join(workDir, "normalized.wav");
 		await run(ffmpegBin, [
 			"-y",
 			"-i",
 			intermediate,
 			"-af",
 			`loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=${measured.inputI}:measured_TP=${measured.inputTp}:measured_LRA=${measured.inputLra}:measured_thresh=${measured.inputThresh}:offset=${measured.targetOffset}:linear=true,aresample=44100`,
-			...MASTER_ARGS,
-			mastered,
+			"-c:a",
+			"pcm_s16le",
+			normalized,
 		]);
 
-		const bytes = (await readFile(mastered)).length;
+		// 4. True-peak safety + centering (design amendment, 2026-11-30):
+		//    linear loudnorm cannot hold BOTH −16 LUFS and TP ≤ −1.5 on
+		//    peaky reads, and a single static makeup + limiter is not enough
+		//    either — the limiter's peak shaving pulls the integrated
+		//    loudness back down (measured: ceiling −1.8 → −16.8 LUFS,
+		//    ceiling −2.5 → −17.0 LUFS on this material). So converge:
+		//    measure the limited signal, apply the exact makeup that
+		//    centers −16, limit again — the second pass only re-caps the
+		//    few peaks the makeup pushed over, so the residual error is a
+		//    fraction of the first and both gates land inside.
+		const limited = join(workDir, "limited.wav");
+		const masteredPath = join(workDir, "master.mp3");
+		const limitRun = (input: string, makeupDb: number, output: string, mp3: boolean) =>
+			run(ffmpegBin, [
+				"-y",
+				"-i",
+				input,
+				"-af",
+				`${makeupDb === 0 ? "" : `volume=${makeupDb.toFixed(2)}dB,`}alimiter=limit=${LIMITER_CEILING_LINEAR.toFixed(4)}:attack=5:release=80:level=disabled`,
+				...(mp3 ? MASTER_ARGS : ["-c:a", "pcm_s16le"]),
+				output,
+			]);
+		const measureRun = (input: string) =>
+			run(ffmpegBin, [
+				"-y",
+				"-i",
+				input,
+				"-af",
+				"loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
+				"-f",
+				"null",
+				"-",
+			]).then((probe) => parseLoudnormMeasurements(probe.stderr).inputI);
+
+		let current = normalized;
+		for (const iteration of [1, 2]) {
+			const measuredI = await measureRun(current);
+			const makeupDb = makeupGainDb(measuredI, TARGET_LUFS);
+			const isFinal = iteration === 2;
+			await limitRun(current, makeupDb, isFinal ? masteredPath : limited, isFinal);
+			current = isFinal ? masteredPath : limited;
+		}
+
+		const bytes = (await readFile(masteredPath)).length;
 		const masterKey = `pipeline/${manifest.storySlug}/${manifest.lang}/master/ch${chapterNumber}.mp3`;
-		await io.privateStore.put(masterKey, await readFile(mastered), "audio/mpeg");
+		await io.privateStore.put(masterKey, await readFile(masteredPath), "audio/mpeg");
 
 		const result: MasterResult = {
 			// The MEASUREMENT is what qa re-checks — the two-pass target lands

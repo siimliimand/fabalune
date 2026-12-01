@@ -1,4 +1,4 @@
-# Speaker-script prompt (version 1, 2026-11-27)
+# Speaker-script prompt (version 2, 2026-11-30)
 
 You turn a finished Fabaluna episode text into a speaker script for
 AI narration. The script is an ordered list of lines; each line is
@@ -31,8 +31,25 @@ performed by one voice of the story's cast.
 - Split the text into performable lines: one scene or one utterance per
   line, 1–4 sentences. Give dialogue to its character; keep the rest with
   the narrator.
+- **One voice per line — a character line is ONLY that character's spoken
+  words.** Narration glued to dialogue (attributions like "he whispered",
+  "said Hansel", "his father asked", or prose around a quote) MUST move to
+  `Narrator` lines, placed EXACTLY where the prose has them — never drop
+  words, never reorder. The dialogue render gives one line one voice, so a
+  stray "he whispered" inside a character's line would be spoken by the
+  character (validation rejects such lines and names them).
+  - Attribution between two quotes of the same speaker becomes a Narrator
+    line between them: `“X,” she told Gretel. “Y.”` →
+    Witch: `“X,”` · Narrator: `she told Gretel.` · Witch: `“Y.”`
+  - A trailing attribution becomes a Narrator line after:
+    `“I have an idea,” he whispered.` →
+    Hansel: `“I have an idea,”` · Narrator: `he whispered.`
+  - Short attributions whose speaker is already obvious from the
+    surrounding lines MAY be absorbed into the neighbouring Narrator line
+    instead of standing alone.
 - The script text is the episode text verbatim — do not rewrite, reorder
-  or summarize. Words become spoken words exactly.
+  or summarize. Words become spoken words exactly (re-attribution between
+  speakers is the only allowed change, and it keeps the original order).
 
 ## The cast (allowed speakers)
 

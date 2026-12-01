@@ -198,16 +198,17 @@ Summary table (cross-listed competitors marked →):
 
 ## 5. Germany, Austria & Switzerland (DACH)
 
-| Name                                       | Verified URL                   | Country              | Languages     | Pricing model                               |
-| ------------------------------------------ | ------------------------------ | -------------------- | ------------- | ------------------------------------------- |
-| Oscar Stories                              | https://oscarstories.com/de    | Austria (heyqq GmbH) | 10+           | Freemium apps + subscription                |
-| Tonies                                     | https://tonies.com/de-de/      | Germany              | DE + 8        | Hardware + ~€13–17/figure                   |
-| Tiger Media (tigerbox/tigertones)          | https://tiger.media            | Germany              | DE            | Hardware + streaming ab 10,49 €/mo          |
-| hörbert                                    | https://www.hoerbert.com       | Germany              | DE/EN/FR site | Hardware ~€269 + SD cards                   |
-| Kekz                                       | https://kekz.com               | Germany              | DE            | Hardware + per-chip audio (~€8–15)          |
-| Magisches Kinderboek (DE storefront) → §10 | https://magischeskinderbuch.de | NL                   | 27 incl. DE   | €6,99 ebook / €27,99 hardcover              |
-| tailes                                     | https://tailes.de              | Germany              | DE            | First story free, then paid                 |
-| Märchenfuchs                               | https://maerchenfuchs.com      | Austria              | DE            | Pre-launch; planned 8,99 €/mo or 79,99 €/yr |
+| Name                                       | Verified URL                   | Country              | Languages                       | Pricing model                                                                     |
+| ------------------------------------------ | ------------------------------ | -------------------- | ------------------------------- | --------------------------------------------------------------------------------- |
+| Oscar Stories                              | https://oscarstories.com/de    | Austria (heyqq GmbH) | 10+                             | Freemium apps + subscription                                                      |
+| Tonies                                     | https://tonies.com/de-de/      | Germany              | DE + 8                          | Hardware + ~€13–17/figure                                                         |
+| Tiger Media (tigerbox/tigertones)          | https://tiger.media            | Germany              | DE                              | Hardware + streaming ab 10,49 €/mo                                                |
+| hörbert                                    | https://www.hoerbert.com       | Germany              | DE/EN/FR site                   | Hardware ~€269 + SD cards                                                         |
+| Kekz                                       | https://kekz.com               | Germany              | DE                              | Hardware + per-chip audio (~€8–15)                                                |
+| Magisches Kinderboek (DE storefront) → §10 | https://magischeskinderbuch.de | NL                   | 27 incl. DE                     | €6,99 ebook / €27,99 hardcover                                                    |
+| tailes                                     | https://tailes.de              | Germany              | DE                              | First story free, then paid                                                       |
+| Märchenfuchs                               | https://maerchenfuchs.com      | Austria              | DE                              | Pre-launch; planned 8,99 €/mo or 79,99 €/yr                                       |
+| GuteNachtBuch                              | https://gutenachtbuch.de       | Germany (Köln)       | DE, EN (+ ar/pl/tr/uk landings) | Freemium library + Club 19,99–29,99 €/yr; print 29,99–39,99 €; Kita-Flat 449 €/yr |
 
 ### Oscar Stories — https://oscarstories.com/de
 
@@ -257,6 +258,14 @@ Summary table (cross-listed competitors marked →):
 - **vs unejutumaa.ee:** Nearly identical concept (profiles, nightly new story, calm modes) but text-first at launch, German-only, **not yet live**; "fears respected" is adjacent to but not the same as clinical neurodivergence profiles.
 - **Pros:** GDPR/EU-hosting positioning matches German buyer psychology.
 - **Cons:** Not launched (execution risk); no audio focus at start; single language — a localized unejutumaa could beat it to market with working multi-voice audio.
+
+### GuteNachtBuch — https://gutenachtbuch.de _(added 2026-11-30, owner question)_
+
+- **What:** Cologne Einzelunternehmen (BAISE Systems — an AI-agency founder; **online only since 20 Oct 2026**, Wayback's first capture 2026-10-02): a free, ad-free, no-signup library of ~85 AI-illustrated bedtime picture books ages 3–10 (≈75 weekly originals + 10 Grimm/Andersen classics added Nov 2026, **full retold text on the page**), single-voice narration + calm music, karaoke word-highlighting and tap-a-word audio; weekly releases. Monetization: personalized child-as-hero books + print fulfillment (29,99–39,99 €), Community-Club 19,99–29,99 €/yr, KreativKinder-Club 19,99–29,99 €/mo, **Kita-Flat 449 €/yr (B2B)**, affiliate/referral program; DE + EN (+ ar/pl/tr/uk landing pages); Stripe. Radical AI transparency ("Ja, und das sagen wir offen"), EU-hosting/GDPR-forward. **Every audience signal tested came back empty**: no app, no podcast, no socials, no newsletter, no press, no discoverable backlinks, no traffic data; not ranking for the German bedtime head terms yet (zitronenbande.de, emhema.de, onkelguido.de hold them).
+- **vs unejutumaa.ee:** A different market — personalized-book creation/print + clubs, not a classics audio-story subscription; their own comparison page benchmarks against Wonderbly/Librio, not audio libraries. Audio is single-voice with none of the player depth (no sleep timer, no offline, no multi-voice). The real overlaps: German bedtime/classic-tale SEO (3 URLs per story — story/coloring/shop — 24 blog posts in 6 weeks: an aggressive playbook to respect) and a Club price almost identical to the planned 24 €/yr, which muddies any "cheapest subscription" message — lead with quality, not price.
+- **Pros:** Fast, polished execution from day one; full-text-on-page SEO tactic worth mirroring; sets the German AI-disclosure/GDPR messaging bar (transparency as a selling point); print lane validated by incumbents (mein-eigenes-buch.de 2M+ books).
+- **Cons:** Six weeks old, bus-factor-1, zero discoverable audience; durability unknown; per-page illustration richness and personalization/print are gaps Fabaluna's scope deliberately doesn't lead with.
+- **Watch-list:** re-check quarterly (next ~2027-03) — ranking velocity on "gute nacht geschichte"/"märchen" head terms is the signal that matters.
 
 ---
 
@@ -692,31 +701,38 @@ AI story generators are proliferating here as small indie web apps (2023–2026)
 
 ## 12. Coverage matrix: top-15 largest European countries
 
-| #   | Country (~pop.)        | Direct local AI-story player found? | Key local names                                                                    |
-| --- | ---------------------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
-| 1   | Russia (~143M)         | Yes (closed market)                 | Rasskazka, Lumen — rubles only                                                     |
-| 2   | Germany (~84M)         | Yes, fragmented                     | tailes, Märchenfuchs (+DE storefronts); big audio-hardware incumbents              |
-| 3   | Ukraine (~35M)         | Yes                                 | Kazka.fun (free), bedtime-stories.fun                                              |
-| 4   | UK (~69M)              | Yes                                 | FairyAI, Sooper Books, Story Sprouts (IE); US brands dominant                      |
-| 5   | France (~66M)          | Yes, strong                         | Vokii, SOII, Mes Histoires du Soir, Contedia, OwliApp + audio giants (Alma, munki) |
-| 6   | Italy (~59M)           | Yes                                 | OpenFantasia, Raccontami, Fiabottina, Fablee                                       |
-| 7   | Spain (~48M)           | Yes                                 | MiniTales, Imagins, CuentosIA (+ global ES-first apps)                             |
-| 8   | Poland (~37M)          | Yes, densest                        | Bajki.ai, Imagine Stories, Napicorn, Kamio, ParentAI                               |
-| 9   | Romania (~19M)         | Served via localization             | Oh My Tales (FR) — no strong local champion                                        |
-| 10  | Netherlands (~18M)     | Books yes, audio thin               | Booklydoo, Magisch Kinderboek (+ ~6 lookalikes)                                    |
-| 11  | Belgium (~12M)         | Via FR/NL markets                   | (covered by §6/§10)                                                                |
-| 12  | Czechia (~11M)         | Yes                                 | Storilai, Readmio; Kamio (CS)                                                      |
-| 13  | Greece (~10M)          | Yes                                 | TheFairytale.App (+ bedtime-stories.fun EL)                                        |
-| 14  | Portugal (~10M)        | Weak local, served via PT/BR        | Luni, Dreema, Imagins PT pages; Brazilian players                                  |
-| 15  | Sweden (~10.6M)        | Yes                                 | Tale Forge, Sagoboden (+ Storytel, Taletune SV)                                    |
-| —   | Hungary (~9.6M)        | Yes                                 | Mesemanó, MeseVeled                                                                |
-| —   | Austria (~9.1M)        | Yes                                 | Oscar Stories, Märchenfuchs                                                        |
-| —   | Baltics (EE/LV/LT ~6M) | **No direct AI competitor**         | Muinasjutud.ee (human), Pasakas.eu, Latvijas Radio                                 |
+| #   | Country (~pop.)        | Direct local AI-story player found? | Key local names                                                                                    |
+| --- | ---------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 1   | Russia (~143M)         | Yes (closed market)                 | Rasskazka, Lumen — rubles only                                                                     |
+| 2   | Germany (~84M)         | Yes, fragmented                     | tailes, Märchenfuchs (+DE storefronts), GuteNachtBuch (new 2026-10); big audio-hardware incumbents |
+| 3   | Ukraine (~35M)         | Yes                                 | Kazka.fun (free), bedtime-stories.fun                                                              |
+| 4   | UK (~69M)              | Yes                                 | FairyAI, Sooper Books, Story Sprouts (IE); US brands dominant                                      |
+| 5   | France (~66M)          | Yes, strong                         | Vokii, SOII, Mes Histoires du Soir, Contedia, OwliApp + audio giants (Alma, munki)                 |
+| 6   | Italy (~59M)           | Yes                                 | OpenFantasia, Raccontami, Fiabottina, Fablee                                                       |
+| 7   | Spain (~48M)           | Yes                                 | MiniTales, Imagins, CuentosIA (+ global ES-first apps)                                             |
+| 8   | Poland (~37M)          | Yes, densest                        | Bajki.ai, Imagine Stories, Napicorn, Kamio, ParentAI                                               |
+| 9   | Romania (~19M)         | Served via localization             | Oh My Tales (FR) — no strong local champion                                                        |
+| 10  | Netherlands (~18M)     | Books yes, audio thin               | Booklydoo, Magisch Kinderboek (+ ~6 lookalikes)                                                    |
+| 11  | Belgium (~12M)         | Via FR/NL markets                   | (covered by §6/§10)                                                                                |
+| 12  | Czechia (~11M)         | Yes                                 | Storilai, Readmio; Kamio (CS)                                                                      |
+| 13  | Greece (~10M)          | Yes                                 | TheFairytale.App (+ bedtime-stories.fun EL)                                                        |
+| 14  | Portugal (~10M)        | Weak local, served via PT/BR        | Luni, Dreema, Imagins PT pages; Brazilian players                                                  |
+| 15  | Sweden (~10.6M)        | Yes                                 | Tale Forge, Sagoboden (+ Storytel, Taletune SV)                                                    |
+| —   | Hungary (~9.6M)        | Yes                                 | Mesemanó, MeseVeled                                                                                |
+| —   | Austria (~9.1M)        | Yes                                 | Oscar Stories, Märchenfuchs                                                                        |
+| —   | Baltics (EE/LV/LT ~6M) | **No direct AI competitor**         | Muinasjutud.ee (human), Pasakas.eu, Latvijas Radio                                                 |
 
 ---
 
 ## 13. Appendix: verification notes
 
 - All URLs were fetched/verified live on **2026-11-26** by the research agents, except: **MeseVeled** (site blocks bots — verified via site indexing + active Instagram/Facebook) and **Latvijas Radio pasakas** (app — verified via Google Play listing).
+- **GuteNachtBuch** was added **2026-11-30** (owner question "large competitor?"): profiled from the live site (library listing, /maerchen, /preise, /shop, /presse, /sicherheit, /fragen, /partner, sitemap — 305 URLs counted) + Wayback CDX (first capture 2026-10-02, launch 2026-10-20 per /presse) + LinkedIn (operator inferred as Paul Lohrey — the Impressum person is not extractable, SPA shell). Traffic, backlink and head-term-ranking checks all returned empty (site too young) — quantified in the §5 entry.
 - **jutusta.ee** (your current TTS provider) is an Estonian speech-synthesis/ASR API by Häälmeedia OÜ, not a story platform — it is upstream infrastructure, and a potential enabler for any local fast-follower.
 - Cross-listed competitors (Oscar Stories, Yoto, Tonies, Moshi, Storynory, Taletune, Readmio, Oh My Tales, Magisch Kinderboek) serve multiple regions; full profiles appear once in their home region (§5 UK/DACH/Italy/CEE/Nordics) and are marked "→ §" elsewhere.
+
+---
+
+## 14. Out-of-scope market evaluated: Kazakhstan (2026-11-30)
+
+The owner asked whether to compete with **ertegiler.kz**. Full evaluation: [`kazakhstan-evaluation.md`](kazakhstan-evaluation.md). Verdict: **not pursued** — Kazakh is a demand-led Stage 6 candidate, not a wave language. ertegiler.kz itself is a two-person Berlin-based family operation (~54–60K visits/mo, ~6K accounts, 990 ₸/mo ≈ €1.7 pricing, manual Kaspi payments): a weak-to-moderate local incumbent with no threat potential against the EN-first roadmap — and a potential **API-licensing partner** should Kazakh ever launch. Structural blockers recorded there: Russian (KZ's majority reading language) is banned by the localization contract; Kazakh is absent from ElevenLabs multilingual_v2 (only v3/v4, unproven quality); Kazakhstan's personal-data localization law conflicts with the D1 account layer.

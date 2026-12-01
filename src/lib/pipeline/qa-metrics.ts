@@ -13,6 +13,19 @@ export const TARGET_LUFS = -16;
 export const LUFS_TOLERANCE_LU = 1;
 export const MAX_TRUE_PEAK_DBTP = -1.5;
 
+/**
+ * Fold hyphenated compounds to their solid form BEFORE tokenizing
+ * ("grown-ups" → "grownups"). The narrator speaks one word and the
+ * transcriber writes the solid form, so a hyphen-split comparison charges a
+ * phantom substitution per occurrence (found on the first production title,
+ * 2026-11-30: three "grown-ups" cost exactly the 2.1% WER that failed the
+ * gate). Only the QA comparison folds — the similarity gate keeps its own
+ * §7.7 punctuation-splitting semantics.
+ */
+export function foldHyphenCompounds(text: string): string {
+	return text.replace(/(\p{L})-(\p{L})/gu, "$1$2");
+}
+
 /** Classic Levenshtein distance over two word lists. */
 function editDistance(a: readonly string[], b: readonly string[]): number {
 	let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -42,8 +55,8 @@ export type WerVerdict = {
  * An empty script word list never passes vacuously.
  */
 export function wordErrorRate(scriptText: string, transcript: string): WerVerdict {
-	const scriptWords = normalizeWords(scriptText);
-	const transcriptWords = normalizeWords(transcript);
+	const scriptWords = normalizeWords(foldHyphenCompounds(scriptText));
+	const transcriptWords = normalizeWords(foldHyphenCompounds(transcript));
 	if (scriptWords.length === 0) {
 		return { rate: 1, scriptWords: 0, transcriptWords: transcriptWords.length, ok: false };
 	}
@@ -97,11 +110,11 @@ export function alignSentences(
 	// Tokenize with sentence ownership.
 	const scriptTokens: Array<{ word: string; line: number }> = [];
 	for (const { line, text } of scriptLines) {
-		for (const word of normalizeWords(text)) {
+		for (const word of normalizeWords(foldHyphenCompounds(text))) {
 			scriptTokens.push({ word, line });
 		}
 	}
-	const transcriptWords = normalizeWords(transcript);
+	const transcriptWords = normalizeWords(foldHyphenCompounds(transcript));
 
 	const n = scriptTokens.length;
 	const m = transcriptWords.length;
@@ -155,7 +168,7 @@ export function alignSentences(
 		deletions.set(line, (deletions.get(line) ?? 0) + 1);
 	}
 	for (const { line, text } of scriptLines) {
-		sentenceWords.set(line, normalizeWords(text).length);
+		sentenceWords.set(line, normalizeWords(foldHyphenCompounds(text)).length);
 	}
 
 	// A sentence is missing when at least half its words were deleted

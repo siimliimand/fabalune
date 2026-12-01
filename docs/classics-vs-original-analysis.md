@@ -107,6 +107,8 @@ Your current product sits _between_ the two options: original stories **in Broth
 
 6. **A/B test before committing hard.** Honest gap: no experimental data compares familiar-vs-novel content _at bedtime_, and AI-specific studies are small. Track replay rate, completion rate, and next-night return for classics vs originals from day one.
 
+   **Update (2026-11-30, German market):** the gap is now partially filled with observational German evidence — the IZI/Bayerischer Rundfunk representative study (n=1,210 children 3–13) puts the **entire top-10 of children's named fairy tales in the Grimm canon**, and among German parents who stop reading aloud, **62% substitute Hörbücher/Hörspiele first** (Vorlesemonitor 2026; regular read-aloud at a record 76.4%). Germany's own market norm is retold classics in audio (tonies' Lieblings-Märchen line, the Aumio sleep app). No experimental bedtime A/B data exists yet — the day-one tracking rule above stands. Full evidence and sources: [`germany-bedtime-evidence.md`](germany-bedtime-evidence.md) §1–3.
+
 ---
 
 ## 7. Source highlights
