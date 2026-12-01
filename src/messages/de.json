@@ -202,6 +202,9 @@
 		"episodeDescription": "{summary}\n\nLesen Sie die Geschichte und hören Sie sie auf {url}. Neu erzählt und gelesen mit KI-Stimmen, geprüft von einem menschlichen Redakteur."
 	},
 	"unsubscribe": {
+		"confirmTitle": "Abmeldung bestätigen",
+		"confirmBody": "Die wöchentliche Geschichten-E-Mail abbestellen? Sie können sie jederzeit auf Ihrer Kontoseite wieder einschalten.",
+		"confirmButton": "Ja, abmelden",
 		"confirmedTitle": "Sie sind abgemeldet",
 		"confirmedBody": "Sie erhalten die wöchentliche Geschichten-E-Mail nicht mehr. Anders überlegt? Derselbe Schalter findet sich auf Ihrer Kontoseite.",
 		"invalidTitle": "Dieser Link ist ungültig",

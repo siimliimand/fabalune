@@ -406,11 +406,13 @@ test("the weekly-email toggle persists across reload (the server row is the trut
 	await context.close();
 });
 
-test("a minted unsubscribe link flips the preference signed-out", async ({ browser }) => {
+test("a minted unsubscribe link confirms, then flips the preference signed-out", async ({
+	browser,
+}) => {
 	expect(signedInState).not.toBeNull();
 
-	// The user is opted in from the previous test; mint the one-step link
-	// exactly the runtime would (pure token module + the dev key).
+	// The user is opted in from the previous test; mint the link exactly
+	// the runtime would (pure token module + the dev key).
 	const token = await signUnsubscribeToken(
 		String(d1Scalar(`SELECT id FROM user WHERE email = ${EMAIL_LITERAL};`)),
 		devSigningKey(),
@@ -420,6 +422,22 @@ test("a minted unsubscribe link flips the preference signed-out", async ({ brows
 	const anonymous = await browser.newContext();
 	const page = await anonymous.newPage();
 	await page.goto(`/en/unsubscribe?token=${token}`);
+
+	// Two-step in the browser (harden-review-findings 2.3): the link first
+	// asks, and the preference survives the ask.
+	await expect(page.getByRole("heading", { name: "Confirm unsubscribe" })).toBeVisible();
+	await expect
+		.poll(
+			() =>
+				d1Scalar(
+					`SELECT weekly_opt_in FROM email_preferences WHERE user_id IN (SELECT id FROM user WHERE email = ${EMAIL_LITERAL});`,
+				),
+			{ timeout: 30_000, intervals: [500] },
+		)
+		.toBe(1);
+
+	// The confirmation flips it.
+	await page.getByRole("button", { name: "Yes, unsubscribe" }).click();
 	await expect(page.getByRole("heading", { name: "You are unsubscribed" })).toBeVisible();
 	await expect
 		.poll(
@@ -431,8 +449,9 @@ test("a minted unsubscribe link flips the preference signed-out", async ({ brows
 		)
 		.toBe(0);
 
-	// Idempotent: following it again confirms again, stays off.
+	// Idempotent: confirming again confirms again, stays off.
 	await page.goto(`/en/unsubscribe?token=${token}`);
+	await page.getByRole("button", { name: "Yes, unsubscribe" }).click();
 	await expect(page.getByRole("heading", { name: "You are unsubscribed" })).toBeVisible();
 
 	// A tampered token is refused and flips nothing.

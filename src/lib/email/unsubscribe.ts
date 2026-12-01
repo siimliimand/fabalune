@@ -1,8 +1,10 @@
 /**
- * The one-step unsubscribe (add-weekly-email task 2.2, design decision 2):
- * following the digest's signed link turns the preference OFF — no session,
- * no confirm step — and the confirmation page renders (idempotent: a
- * repeated link visit flips an already-off preference and confirms again).
+ * The digest's unsubscribe flip (add-weekly-email task 2.2; since
+ * harden-review-findings 2.3 the browser confirms before the flip — the
+ * route's POST carries both the confirmation form's submit and the RFC
+ * 8058 mailbox one-click): a valid token turns the preference OFF with no
+ * session, idempotently (a repeated flip of an already-off preference
+ * succeeds again).
  *
  * All logic lives here; the route file (src/app/[lang]/unsubscribe/route.ts)
  * validates the language, reads the environment, verifies the token and
