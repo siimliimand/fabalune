@@ -1140,34 +1140,37 @@ export function Player({
 			{/* Secondary row: the sleep timer, quiet (14 px Ink Soft). The armed
 			    countdown is visual sugar, aria-hidden so the select's accessible
 			    name stays stable. */}
-			<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-				<label htmlFor="sleep-select" className="text-sm text-neutral-500">
-					{strings.sleep}
-					{sleepRemainingS !== null && (
-						<span className="tabular-nums" aria-hidden="true">
-							{" · "}
-							{formatTime(sleepRemainingS)}
-						</span>
-					)}
-				</label>
-				<select
-					id="sleep-select"
-					value={sleepChoice}
-					onChange={(event) => onSleepChange(event.currentTarget.value)}
-					className="min-h-11 rounded border border-neutral-300 bg-transparent px-2 text-sm text-neutral-600"
-				>
-					<option value="off">{strings.sleepOff}</option>
-					{SLEEP_MINUTES.map((minutes) => (
-						<option key={minutes} value={String(minutes)}>
-							{strings.sleepMinutes.replace("{minutes}", String(minutes))}
-						</option>
-					))}
-					<option value="end">{strings.sleepEndOfEpisode}</option>
-				</select>
+			<div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
+				<div className="flex items-center gap-2">
+					<label htmlFor="sleep-select" className="text-sm text-neutral-500">
+						{strings.sleep}
+						{sleepRemainingS !== null && (
+							<span className="tabular-nums" aria-hidden="true">
+								{" · "}
+								{formatTime(sleepRemainingS)}
+							</span>
+						)}
+					</label>
+					<select
+						id="sleep-select"
+						value={sleepChoice}
+						onChange={(event) => onSleepChange(event.currentTarget.value)}
+						className="min-h-11 rounded border border-neutral-300 bg-transparent px-2 text-sm text-neutral-600"
+					>
+						<option value="off">{strings.sleepOff}</option>
+						{SLEEP_MINUTES.map((minutes) => (
+							<option key={minutes} value={String(minutes)}>
+								{strings.sleepMinutes.replace("{minutes}", String(minutes))}
+							</option>
+						))}
+						<option value="end">{strings.sleepEndOfEpisode}</option>
+					</select>
+				</div>
 				{/* Music after the story (device-local): hidden entirely when no
-				    track is configured. */}
+				    track is configured. Each label stays glued to its select, so
+				    a narrow row wraps between the two pairs, never inside one. */}
 				{musicTrack !== null && (
-					<>
+					<div className="flex items-center gap-2">
 						<label htmlFor="music-select" className="text-sm text-neutral-500">
 							{strings.musicAfterStory}
 						</label>
@@ -1187,7 +1190,7 @@ export function Player({
 								</option>
 							))}
 						</select>
-					</>
+					</div>
 				)}
 			</div>
 			{lockedHintShown && lockedNextHref && (
