@@ -89,3 +89,11 @@ Task 2.3 (the change's last open item) resolved by OWNER DECISION: the browser u
 - **Open:** 6.1 (staging migration + deploy, owner approves covers, production), 6.3 close-out.
 - **Production covers live (2026-12-02):** production deployed dark (a77c78ea, migration 0008). 10 covers (5 tales × en/de, $0.48) approved by the owner (Sandman `en`, Sandmann `de`) and published; all 10 pages verified in Chromium (image, OG, JSON-LD, label, image sitemap, 0 CSP violations). Remaining for archive: book-episode covers on staging, the Rich Results test, the lock-screen device check.
 - **Covers in listings live (2026-12-02):** content-catalog ADDED "Covers in story listings". Story cards (catalog, collections, related stories, home "More stories") show the 512 cover lazily or a placeholder tile, and tonight's story shows its cover beside the player (above it on phones). e2e 117/117. Staging 87220b2a, production dd57db14 (dark, noindex re-checked).
+
+**2026-12-02 — `add-story-covers` ARCHIVED** as `openspec/changes/archive/2026-12-02-add-story-covers`.
+
+- Specs applied: `content-pipeline` 11 → 15 (+ Cover production, Cover visual brief, Episode covers, Trademark checklist; ~ Cover approval), `seo-discovery` 12 → 13 (+ Story cover on the page; ~ Social preview cards), `content-catalog` 11 → 12 (+ Covers in story listings), `editorial-format` 6 (~ Disclosure label). All 16 capabilities validate strict.
+- Archived with task 6.1 partly open, at the owner's request. Follow-ups:
+  1. book-episode covers produced and approved on staging (checks that characters stay consistent across episodes);
+  2. the Google Rich Results test on a production story URL;
+  3. the lock-screen artwork on a physical device (fold into the 5.4 device checklist).

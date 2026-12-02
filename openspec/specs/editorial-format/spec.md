@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines the editorial rules (the "story bible") that every published text follows, so that each episode fits the bedtime slot, stays recognizable as the classic it retells, and tells parents honestly how it was made.
-
 ## Requirements
-
 ### Requirement: Tale length
 
 A tale SHALL be between 900 and 1,400 words. A text outside this range SHALL be flagged and SHALL require the owner's explicit approval before publication.
@@ -68,9 +66,15 @@ A retelling SHALL keep the plot structure and the iconic moments of the classic.
 
 ### Requirement: Disclosure label
 
-Every story page SHALL display a statement that the text is a public-domain classic retold with AI and edited by a named editor, and that the narration uses AI voices.
+Every story page SHALL display a statement that the text is a public-domain classic retold with AI and edited by a named editor, and that the narration uses AI voices. When the page shows a cover, the statement SHALL also say that the illustration is AI-generated and was reviewed by a person.
 
 #### Scenario: Label on a story page
 
 - **WHEN** a visitor opens any story or episode page
 - **THEN** the disclosure statement, including the editor's name, is visible without interaction
+
+#### Scenario: Label on a page with a cover
+
+- **WHEN** a visitor opens a story page that shows a cover
+- **THEN** the disclosure statement also says the illustration is AI-generated and reviewed by a person
+

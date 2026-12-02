@@ -52,4 +52,4 @@
 
 - [ ] 6.1 Produce, approve and publish the hansel-and-gretel `en` cover on staging, then production. Produce and approve covers for episodes 1–2 of one book on staging. Check the page, the Open Graph card (a real link-preview check with the title fully visible), the lock-screen artwork, JSON-LD (Rich Results test) and the sitemap. Record the evidence in `docs/spikes/cover-provider-verification.md`.
 - [x] 6.2 Update `docs/implementation-plan.md`: §7.10 (square master, title in image, sizes, D1-driven, `?v=` busting), §9.2 (the changes for `content-pipeline`, `seo-discovery` and `editorial-format`), and §10 (add `add-story-covers` as a Stage 1 row next to `add-dialogue-voice-default`). Update `docs/new-site-plan.md` step 8 (16:9 → square). Update `pipeline/README.md` and the owner runbook (cover workflow).
-- [ ] 6.3 Run lint, typecheck and the unit and e2e suites green. Run `openspec validate add-story-covers --strict`. Append a status entry to `docs/status-log.md`.
+- [x] 6.3 Run lint, typecheck and the unit and e2e suites green. Run `openspec validate add-story-covers --strict`. Append a status entry to `docs/status-log.md`.
