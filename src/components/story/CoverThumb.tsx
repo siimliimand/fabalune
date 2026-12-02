@@ -5,8 +5,9 @@
  * with no hooks, so the server StoryCard and the client catalog browser
  * share it.
  *
- * The card title already links to the story, so the image is not a link of
- * its own. The placeholder repeats the title visually only (aria-hidden),
+ * The card title links to the story and its link area is stretched over the
+ * whole card (the card is `relative`, the link has an `after:inset-0`
+ * overlay), so a tap on the cover opens the story without a second link. The placeholder repeats the title visually only (aria-hidden),
  * so screen readers do not hear the title twice.
  */
 export function CoverThumb({

@@ -102,7 +102,15 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 						{/* The cover (add-story-covers decision 11): above the details
 						    on phones, beside them from `sm` up. Eager — it is the
 						    first picture on the page. Placeholder tile when none. */}
-						<div className="mb-4 sm:mb-0 sm:w-56 sm:shrink-0">
+						{/* A tap on the cover opens the story too; the title is the
+						    accessible link, so this one is skipped by keyboard and
+						    screen readers. */}
+						<Link
+							href={tonightHref ?? storiesBase}
+							tabIndex={-1}
+							aria-hidden="true"
+							className="mb-4 block sm:mb-0 sm:w-56 sm:shrink-0"
+						>
 							<CoverThumb
 								{...listingCover(
 									coverBase,
@@ -114,7 +122,7 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 								title={home.tonightsStory.i18n.title}
 								eager
 							/>
-						</div>
+						</Link>
 						<div className="min-w-0 sm:flex-1">
 							<h2 className="text-2xl font-semibold leading-tight tracking-tight">
 								<Link href={tonightHref ?? storiesBase} className="hover:underline">

@@ -240,7 +240,7 @@ export function CatalogBrowser({
 					{filtered.map((story) => (
 						<li
 							key={story.slug}
-							className="rounded-lg border border-neutral-200 p-4 transition-colors hover:border-neutral-400"
+							className="relative rounded-lg border border-neutral-200 p-4 transition-colors hover:border-neutral-400"
 						>
 							<CoverThumb
 								src={story.coverSrc}
@@ -249,7 +249,10 @@ export function CatalogBrowser({
 								className="mb-3"
 							/>
 							<h2 className="font-semibold">
-								<Link href={`${storyBasePath}/${story.slug}`} className="hover:underline">
+								<Link
+									href={`${storyBasePath}/${story.slug}`}
+									className="hover:underline after:absolute after:inset-0 after:rounded-lg"
+								>
 									{story.title}
 								</Link>
 							</h2>

@@ -209,3 +209,31 @@ test("tonight's story and the home cards carry a cover or the placeholder", asyn
 		).toHaveCount(1);
 	}
 });
+
+// A tap on a card's cover opens the story: the title link is stretched over
+// the whole card, so the cover (or placeholder) sits under that link. The
+// click goes to the cover's centre by coordinates, the way a finger lands.
+test("tapping a cover in the catalog opens the story", async ({ page }) => {
+	for (const [href, testId] of [
+		[PIGS, "cover-thumb"],
+		[TRAIN, "cover-placeholder"],
+	] as const) {
+		await page.goto("/en/stories");
+		const card = page.locator("li", { has: page.locator(`a[href="${href}"]`) });
+		const box = await card.getByTestId(testId).boundingBox();
+		expect(box, `${testId} is laid out`).not.toBeNull();
+		if (!box) return;
+		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+		await expect(page).toHaveURL(new RegExp(`${href}$`));
+	}
+});
+
+test("tapping tonight's cover opens tonight's story", async ({ page }) => {
+	await page.goto("/en");
+	const tonight = page.locator("section[aria-labelledby='tonights-story']");
+	const coverLink = tonight.locator("a[aria-hidden='true']");
+	await expect(coverLink).toHaveAttribute("tabindex", "-1");
+	const href = await coverLink.getAttribute("href");
+	await coverLink.click();
+	await expect(page).toHaveURL(new RegExp(`${href}$`));
+});

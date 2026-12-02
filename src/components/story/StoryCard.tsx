@@ -33,10 +33,10 @@ export async function StoryCard({
 	const t = await getTranslations("story");
 	const isTale = type === "tale";
 	return (
-		<article className="rounded-lg border border-neutral-200 p-4 transition-colors hover:border-neutral-400">
+		<article className="relative rounded-lg border border-neutral-200 p-4 transition-colors hover:border-neutral-400">
 			<CoverThumb src={cover.src} alt={cover.alt} title={title} className="mb-3" />
 			<h3 className="font-semibold">
-				<Link href={href} className="hover:underline">
+				<Link href={href} className="hover:underline after:absolute after:inset-0 after:rounded-lg">
 					{title}
 				</Link>
 			</h3>
