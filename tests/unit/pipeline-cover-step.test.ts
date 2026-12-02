@@ -262,7 +262,7 @@ const tale: Fixture = {
 
 describe("runCover", () => {
 	it("refuses before the language's text is approved", async () => {
-		const { io } = buildIo(tale);
+		const { io } = buildIo({ ...tale, status: "draft" });
 		const manifest = createManifest({
 			storySlug: SLUG,
 			lang: "en",
@@ -272,6 +272,34 @@ describe("runCover", () => {
 		await expect(
 			runCover(io, manifest, { episode: null, redo: false, dryRun: false }),
 		).rejects.toThrow(/not approved yet/);
+		expect(imageCalls).toHaveLength(0);
+	});
+
+	it("accepts a live language version as approved text (hand-bootstrapped translation state)", async () => {
+		const { io } = buildIo(tale);
+		// A de manifest without a recorded `localize` step, but the de version is published.
+		const manifest = createManifest({
+			storySlug: SLUG,
+			lang: "de",
+			originLang: "en",
+			storyType: "tale",
+		});
+		ocrQueue.push(["Hänsel und Gretel", "fabaluna.com"]);
+		const result = await runCover(io, manifest, { episode: null, redo: false, dryRun: false });
+		expect(result.status).toBe("generated");
+	});
+
+	it("still refuses a draft translation without a recorded localize step", async () => {
+		const { io } = buildIo({ ...tale, status: "draft" });
+		const manifest = createManifest({
+			storySlug: SLUG,
+			lang: "de",
+			originLang: "en",
+			storyType: "tale",
+		});
+		await expect(
+			runCover(io, manifest, { episode: null, redo: false, dryRun: false }),
+		).rejects.toThrow(/localize/);
 		expect(imageCalls).toHaveLength(0);
 	});
 

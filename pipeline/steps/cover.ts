@@ -173,10 +173,16 @@ function isLive(status: string): boolean {
 
 /**
  * content-pipeline "Cover production": the language's text must be approved.
- * The origin language's text is approved when retell was applied; any other
- * language's when its translation was applied.
+ * Two proofs count: the pipeline recorded the apply step (retell for the
+ * origin language, localize for the others), or the language version is
+ * already live (published/beta) in D1 — publish only ever ships an approved
+ * text. The second matters for hand-bootstrapped translation manifests that
+ * never recorded `localize` (the gap add-localize-target-manifest closes).
  */
-export function textApprovalBlocker(manifest: Manifest): string | null {
+export function textApprovalBlocker(manifest: Manifest, liveStatus?: string | null): string | null {
+	if (liveStatus && isLive(liveStatus)) {
+		return null;
+	}
 	const step = manifest.lang === manifest.originLang ? "retell" : "localize";
 	return manifest.steps[step]?.doneAt
 		? null
@@ -369,11 +375,11 @@ export async function runCover(
 	const lang = manifest.lang;
 	const notes: string[] = [];
 
-	const blocker = textApprovalBlocker(manifest);
+	const facts = await loadFacts(io, manifest.storyId, lang);
+	const blocker = textApprovalBlocker(manifest, facts.story?.status);
 	if (blocker) {
 		throw new Error(`cover refused: ${blocker}`);
 	}
-	const facts = await loadFacts(io, manifest.storyId, lang);
 	if (!facts.story) {
 		throw new Error(`cover refused: no ${lang} text rows for ${slug}`);
 	}
@@ -568,6 +574,10 @@ export async function runCover(
 	});
 	costMicros += priceLlmUsage(llm.model, altReply.usage).costMicros;
 	const alt = altReply.data.alt.trim();
+	const altProblem = validateAltText(alt);
+	if (altProblem) {
+		notes.push(`alt draft needs editing before approval: ${altProblem}`);
+	}
 	const altPath = workFile(slug, `${coverStem(lang, episode)}.json`);
 	writeWork(altPath, `${JSON.stringify({ version, sha256, alt }, null, "\t")}\n`);
 
