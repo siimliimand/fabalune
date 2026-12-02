@@ -4,6 +4,8 @@ import {
 	DEFAULT_MUSIC_MINUTES,
 	loadMusicChoice,
 	MUSIC_CHOICE_KEY,
+	MUSIC_MINUTES,
+	musicChoiceLabel,
 	parseBedtimeMusicResponse,
 	parseMusicChoice,
 	resolveBedtimeMusic,
@@ -38,7 +40,7 @@ describe("the music choice (device-local)", () => {
 
 	it("round-trips every choice, Off included", () => {
 		const storage = memoryStorage();
-		for (const minutes of [0, 5, 10, 20, 30]) {
+		for (const minutes of [0, 5, 10, 20, 30, 45, 60, 90, 120]) {
 			saveMusicChoice(storage, minutes);
 			expect(loadMusicChoice(storage)).toBe(minutes);
 		}
@@ -138,5 +140,24 @@ describe("the track description", () => {
 		expect(parseBedtimeMusicResponse({ track: { url: "x" } })).toBeNull();
 		expect(parseBedtimeMusicResponse(null)).toBeNull();
 		expect(parseBedtimeMusicResponse("nope")).toBeNull();
+	});
+});
+
+describe("musicChoiceLabel", () => {
+	const en = { minutes: "{minutes} min", hours: "{hours} h" };
+	const de = { minutes: "{minutes} Min.", hours: "{hours} Std." };
+	it("minutes under an hour, whole and half hours from 60 up", () => {
+		expect(MUSIC_MINUTES.map((m) => musicChoiceLabel(m, en))).toEqual([
+			"5 min",
+			"10 min",
+			"20 min",
+			"30 min",
+			"45 min",
+			"1 h",
+			"1½ h",
+			"2 h",
+		]);
+		expect(musicChoiceLabel(90, de)).toBe("1½ Std.");
+		expect(musicChoiceLabel(120, de)).toBe("2 Std.");
 	});
 });

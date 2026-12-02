@@ -25,6 +25,7 @@ import {
 	MUSIC_FADE_MS,
 	MUSIC_MINUTES,
 	type MusicBudget,
+	musicChoiceLabel,
 	parseBedtimeMusicResponse,
 	STOP_MUSIC_FADE_MS,
 	saveMusicChoice,
@@ -123,6 +124,8 @@ export type PlayerStrings = {
 	musicAfterStory: string;
 	/** Its "Off" option. */
 	musicOff: string;
+	/** "{hours} h" — music choices from one hour up. */
+	musicHours: string;
 	/** The Media Session title (and status line) while the music plays. */
 	bedtimeMusic: string;
 };
@@ -1177,7 +1180,10 @@ export function Player({
 							<option value="off">{strings.musicOff}</option>
 							{MUSIC_MINUTES.map((minutes) => (
 								<option key={minutes} value={String(minutes)}>
-									{strings.sleepMinutes.replace("{minutes}", String(minutes))}
+									{musicChoiceLabel(minutes, {
+										minutes: strings.sleepMinutes,
+										hours: strings.musicHours,
+									})}
 								</option>
 							))}
 						</select>

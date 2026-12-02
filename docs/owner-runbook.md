@@ -388,7 +388,7 @@ pnpm pipeline voice $SLUG --lang en --redo-bookend intro   # re-render one booke
 - No spoken AI disclosure (owner decision 2026-12-02): the label stays on pages and in the podcast show/episode descriptions. Bookends must never claim a human storyteller.
 - Hard checks on approve: intro ≤ 60 words, outro ≤ 50, no "!!", no all-caps words. Warnings only: missing goodnight / "next time" wording.
 
-**Bedtime music** is not in the episode files. The player loops one shared track after a story ends (and after an episode when the next one does not start), for the length the parent picks in the player menu — Off · 5 · 10 · 20 · 30 min, default 10, remembered on the device. "Stop music" sits on the good-night close.
+**Bedtime music** is not in the episode files. The player loops one shared track after a story ends (and after an episode when the next one does not start), for the length the parent picks in the player menu — Off · 5 · 10 · 20 · 30 · 45 min · 1 · 1½ · 2 h, default 10, remembered on the device. "Stop music" sits on the good-night close.
 
 ```bash
 # Once per track: builds a seamless loop, −24 LUFS, uploads to the public bucket,

@@ -117,6 +117,7 @@
 		"listenAgain": "Erneut anhören",
 		"stopMusic": "Musik stoppen",
 		"musicAfterStory": "Musik nach der Geschichte",
+		"musicHours": "{hours} Std.",
 		"musicOff": "Aus",
 		"bedtimeMusic": "Gute-Nacht-Musik"
 	},

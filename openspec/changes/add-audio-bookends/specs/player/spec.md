@@ -2,7 +2,7 @@
 
 ### Requirement: Bedtime music after the story
 
-When a tale plays to its end, or a book episode plays to its end and the next episode does not start, the player SHALL play the bedtime music track in a loop for the length the listener has chosen, then fade it out and stop. The choices SHALL be off, 5, 10, 20 and 30 minutes, with 10 minutes as the default. The choice SHALL be remembered on the device only, without an account. The music SHALL keep playing with the screen locked, SHALL be controllable from the lock screen, and SHALL NOT count as listening to the episode. When no bedtime music track exists, the player SHALL offer no music choice and play no music.
+When a tale plays to its end, or a book episode plays to its end and the next episode does not start, the player SHALL play the bedtime music track in a loop for the length the listener has chosen, then fade it out and stop. The choices SHALL be off, 5, 10, 20, 30 and 45 minutes, and 1, 1½ and 2 hours, with 10 minutes as the default. The choice SHALL be remembered on the device only, without an account. The music SHALL keep playing with the screen locked, SHALL be controllable from the lock screen, and SHALL NOT count as listening to the episode. When no bedtime music track exists, the player SHALL offer no music choice and play no music.
 
 #### Scenario: Tale ends with the default choice
 
@@ -26,8 +26,8 @@ When a tale plays to its end, or a book episode plays to its end and the next ep
 
 #### Scenario: Choice remembered
 
-- **WHEN** a listener chooses 20 minutes and returns to the site on the same device the next evening
-- **THEN** the music choice is still 20 minutes
+- **WHEN** a listener chooses 2 hours and returns to the site on the same device the next evening
+- **THEN** the music choice is still 2 hours
 
 #### Scenario: Sleep timer during the music
 

@@ -123,6 +123,7 @@
 		"stopMusic": "Stop music",
 		"musicAfterStory": "Music after the story",
 		"musicOff": "Off",
+		"musicHours": "{hours} h",
 		"bedtimeMusic": "Bedtime music"
 	},
 	"locked": {

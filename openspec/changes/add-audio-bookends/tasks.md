@@ -21,7 +21,7 @@
 ## 4. Site: bedtime music in the player
 
 - [x] 4.1 Track info module over `bedtime-music.json` + public base URL; `track: null` hides everything
-- [x] 4.2 Music choice (Off · 5 · 10 · 20 · 30 min, default 10) in the player menu, stored on the device; en/de messages
+- [x] 4.2 Music choice (Off · 5 · 10 · 20 · 30 · 45 min · 1 · 1½ · 2 h, default 10) in the player menu, stored on the device; en/de messages
 - [x] 4.3 Music mode on the same `<audio>` element: start after a tale ends or an episode ends without the next starting; loop; wall-clock length with a fade; story handlers gated; Media Session title; sleep timer fades it; "Stop music" and "Listen again" on the good-night close
 - [x] 4.4 Unit tests (choice storage, start decision) and e2e (music after a tale, off, autoplay without music, no track)
 

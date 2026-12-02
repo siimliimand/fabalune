@@ -29,7 +29,23 @@ export type BedtimeMusicConfig = {
 export type BedtimeMusicTrack = { url: string; version: number };
 
 /** The parent's choices, in minutes; 0 is "Off". */
-export const MUSIC_MINUTES = [5, 10, 20, 30] as const;
+export const MUSIC_MINUTES = [5, 10, 20, 30, 45, 60, 90, 120] as const;
+
+/**
+ * The select label of a choice: minutes under an hour ("20 min"), whole and
+ * half hours from 60 up ("1 h", "1½ h", "2 h"), from the localized templates.
+ */
+export function musicChoiceLabel(
+	minutes: number,
+	templates: { minutes: string; hours: string },
+): string {
+	if (minutes < 60) {
+		return templates.minutes.replace("{minutes}", String(minutes));
+	}
+	const whole = Math.floor(minutes / 60);
+	const hours = minutes % 60 === 30 ? `${whole}½` : String(minutes / 60);
+	return templates.hours.replace("{hours}", hours);
+}
 
 /** The default when the parent has not chosen (owner decision). */
 export const DEFAULT_MUSIC_MINUTES = 10;

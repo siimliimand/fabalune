@@ -59,7 +59,7 @@ _Alternative considered:_ mixing the music into every episode file — rejected 
 - **When:** a tale reaches `ended` (good-night close), or a book episode ends and the next one does not start (stop-after chosen, next locked, last episode). Autoplay-next → no music. Choice "off" or `track: null` → nothing, and no music control is shown.
 - **Same `<audio>` element:** the player swaps `src` to the music URL and plays it with `loop = true`. iOS often blocks `play()` on a second element started from `ended` with the screen locked, while continuing on the element that was already playing is allowed. A mode ref gates every story handler (analytics, resume saving, progress sync, autoplay, ended → close) so music events never count as listening; the story's completion is recorded before the swap.
 - **Length:** wall-clock time from the music start (timeupdate + a timer, since background tabs throttle), then a ~10 s fade and stop. Paused time from the lock screen does not count.
-- **Choice:** "Music after the story" in the player menu next to the sleep timer: Off · 5 · 10 · 20 · 30 min, default 10, device-only localStorage (try/catch; unavailable storage → default).
+- **Choice:** "Music after the story" in the player menu next to the sleep timer: Off · 5 · 10 · 20 · 30 · 45 min · 1 · 1½ · 2 h, default 10, device-only localStorage (try/catch; unavailable storage → default).
 - **Close:** "Stop music" (1.5 s fade, then stop; the close stays). "Listen again" swaps back to the story and plays from the start.
 - **Sleep timer:** a fixed timer expiring during music fades and stops it. Media Session shows a localized "Bedtime music" title with the story's artwork.
 - **Lengths, analytics, podcast feed:** unchanged — the episode file is the story.
