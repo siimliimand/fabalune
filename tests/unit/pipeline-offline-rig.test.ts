@@ -12,7 +12,11 @@ import { createManifest, readManifest, writeManifest } from "../../pipeline/io/m
 import type { StateStore } from "../../pipeline/io/store";
 import type { ScribeResponse, SpeechProvider } from "../../pipeline/providers/elevenlabs";
 import type { BookendsLookup } from "../../pipeline/steps/bookends";
-import { type MasterOptions, runMaster } from "../../pipeline/steps/master";
+import {
+	type MasterOptions,
+	parseLoudnormMeasurements,
+	runMaster,
+} from "../../pipeline/steps/master";
 import { runQa } from "../../pipeline/steps/qa";
 import { DEFAULT_VOICE_MODE, isSafeToRetry, runVoice } from "../../pipeline/steps/voice";
 
@@ -1111,8 +1115,10 @@ describe("master chain v6: intro + story + outro (synthetic tones)", { timeout: 
 					(error, _out, err) => (error ? reject(error) : resolve(err)),
 				);
 			});
-			const json = JSON.parse(stderr.slice(stderr.lastIndexOf("{"))) as Record<string, string>;
-			return { lufs: Number(json.input_i), truePeak: Number(json.input_tp) };
+			// The JSON block, not "everything after the last {": newer ffmpeg
+			// builds print more lines after it (CI's did).
+			const measured = parseLoudnormMeasurements(stderr);
+			return { lufs: measured.inputI, truePeak: measured.inputTp };
 		} finally {
 			await rm(dir, { recursive: true, force: true });
 		}
