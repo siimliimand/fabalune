@@ -218,11 +218,16 @@ async function StoryOrBook({
 				})}
 			/>
 			<JsonLd node={breadcrumbNode(origin, breadcrumbs)} />
+			<Breadcrumbs items={breadcrumbs} />
+			{/* Title and favorites heart share one row (2026-12-02 critique: the
+			    heart floated alone between the breadcrumb and the title). The
+			    heart resolves client-side — the page's ISR-cached HTML holds no
+			    user state (add-free-accounts task 3.3). */}
 			<div className="flex items-start justify-between gap-3">
-				<Breadcrumbs items={breadcrumbs} />
-				{/* The favorites heart (add-free-accounts task 3.3): resolves
-				    client-side — the page's ISR-cached HTML holds no user state. */}
-				<div className="mt-1 shrink-0">
+				<h1 className="mt-1 text-3xl font-semibold">
+					{page.i18n.title} {page.i18n.status === "beta" && <BetaLabel />}
+				</h1>
+				<div className="shrink-0">
 					<FavoriteToggle
 						storyId={page.story.id}
 						lang={lang}
@@ -235,10 +240,7 @@ async function StoryOrBook({
 					/>
 				</div>
 			</div>
-			<h1 className="mt-3 text-3xl font-semibold">
-				{page.i18n.title} {page.i18n.status === "beta" && <BetaLabel />}
-			</h1>
-			<p className="mt-2 text-neutral-600">{page.i18n.summary}</p>
+			<p className="mt-2 max-w-prose text-neutral-600">{page.i18n.summary}</p>
 			<p className="mt-2 text-sm text-neutral-500">
 				{/* Length leads, as on the tonight card: "is this the right length
 				    for tonight" is the question (refine-bedtime-ritual 3.5). */}
@@ -260,17 +262,18 @@ async function StoryOrBook({
 				)}
 			/>
 			{page.collections.length > 0 && (
-				<p className="mt-1 text-sm text-neutral-500">
+				<p className="flex flex-wrap items-center gap-x-1 text-sm text-neutral-500">
 					{t("partOf")}{" "}
 					{page.collections.map((collection, index) => (
-						<span key={collection.slug}>
-							{index > 0 && ", "}
+						<span key={collection.slug} className="inline-flex items-center">
 							<Link
 								href={`${sectionPath(lang, "collections")}/${collection.slug}`}
-								className="underline hover:no-underline"
+								className="inline-flex min-h-11 items-center underline hover:no-underline"
 							>
 								{collection.name}
 							</Link>
+							{/* The comma trails its link, so a wrap never strands it. */}
+							{index < page.collections.length - 1 && ","}
 						</span>
 					))}
 				</p>

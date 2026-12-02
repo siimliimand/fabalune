@@ -24,29 +24,29 @@ heart-red: "#dc2626"
 error-red: "#b91c1c"
 bedtime-bg: "#14110d"
 bedtime-text: "#b3a899"
-bedtime-text-strong: "#c9beb0"
-bedtime-text-muted: "#8d8275"
-bedtime-border: "#332e28"
-bedtime-text-secondary: "#bdb2a4"
-bedtime-text-muted-strong: "#a2978a"
-bedtime-text-faint: "#7a7062"
-bedtime-border-strong: "#3a342d"
-bedtime-border-touch: "#46403a"
-bedtime-border-edge: "#524b43"
-bedtime-surface: "#1b1712"
-bedtime-hover: "#1f1a15"
-bedtime-chip: "#2a251f"
-bedtime-button: "#2e2822"
-bedtime-amber: "#a98a56"
-bedtime-amber-deep: "#b0955c"
-bedtime-amber-soft: "#2a2318"
-bedtime-green: "#a3c3a5"
-bedtime-green-soft: "#1e2a20"
-bedtime-red: "#c98f85"
-bedtime-red-soft: "#241a17"
-bedtime-red-border: "#55322d"
-bedtime-red-solid: "#6f2a24"
-bedtime-red-hover: "#7d312a"
+bedtime-text-strong: "#b3a99c"
+bedtime-text-muted: "#978d81"
+bedtime-border: "#2f2b25"
+bedtime-text-secondary: "#a99f92"
+bedtime-text-muted-strong: "#a0968a"
+bedtime-text-faint: "#8c8275"
+bedtime-border-strong: "#353029"
+bedtime-border-touch: "#403a35"
+bedtime-border-edge: "#70675c"
+bedtime-surface: "#1a1611"
+bedtime-hover: "#1e1914"
+bedtime-chip: "#27231d"
+bedtime-button: "#2b251f"
+bedtime-amber: "#a8895a"
+bedtime-amber-deep: "#af9560"
+bedtime-amber-soft: "#272117"
+bedtime-green: "#92ae93"
+bedtime-green-soft: "#1d271e"
+bedtime-red: "#c08a80"
+bedtime-red-soft: "#221916"
+bedtime-red-border: "#4d2e29"
+bedtime-red-solid: "#642721"
+bedtime-red-hover: "#702d27"
 typography:
 display:
 fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
@@ -159,7 +159,7 @@ typography: "{typography.overline}"
 
 Fabaluna looks like a small, well-kept shelf of bedtime books seen by lamplight. The interface is ink on paper — near-black text on a plain white field — with structure carried entirely by 1px hairlines and quiet tonal steps, never by shadows, imagery, or ornament. The system is deliberately quiet: the story text is the only thing allowed to be prominent, and every chrome element (headers, metadata, filters, badges) recedes a step below it in size or gray. Trust is the aesthetic: the restrained, almost administrative calm of the pages is what makes an AI-narrated product feel reviewed, safe, and dependable in the hands of a parent at bedtime.
 
-Personality lives in two places only. First, in small editorial signals — the uppercase tracking-wide section eyebrows ("Tonight's story", "More stories"), the dot-separated metadata lines, the mandatory disclosure set in 12px gray — which read like a librarian's neat card catalog. Second, in the bedtime theme: a warm, low-lamp dark presentation (`[data-bedtime="on"]`) whose palette sits deliberately below full white, dimming the whole content column a notch further so a returning listener never sees a light flash. Color is otherwise banned from decoration: amber, green, and red appear only when they mean something (beta, free, favorite/error).
+Personality lives in two places only. First, in small editorial signals — the uppercase tracking-wide section eyebrows ("Tonight's story", "More stories"), the dot-separated metadata lines, the mandatory disclosure set in 12px gray — which read like a librarian's neat card catalog. Second, in the bedtime theme: a warm, low-lamp dark presentation (`[data-bedtime="on"]`) whose palette sits deliberately below full white, dimming its pictures and holding every color below white so a returning listener never sees a light flash. Color is otherwise banned from decoration: amber, green, and red appear only when they mean something (beta, free, favorite/error).
 
 **Key Characteristics:**
 
@@ -170,7 +170,7 @@ Personality lives in two places only. First, in small editorial signals — the 
 - One centered reading column (`max-w-3xl`), airy but compact vertical rhythm
 - Bedtime mode is a first-class second presentation with its own warm palette and remap table — the default in the evening, switchable from every page's header
 - One solid round control: the 56px ink play circle — the thing a sleepy thumb finds
-- No imagery or illustration in content surfaces — text, hairlines, and tiny SVG glyphs
+- One sanctioned image surface — the story cover (the Cover Rule); everything else is text, hairlines, and tiny SVG glyphs
 
 ## Colors
 
@@ -183,7 +183,7 @@ A lamplit monochrome: warm near-black ink over white paper, slate-gray steps in 
 
 ### Secondary
 
-- **Ember Amber** — soft #fef3c7 / base #92400e / deep #78350f: the beta signal. A soft amber chip (`bg-amber-100`, deep text) marks unreviewed language versions next to the title; the base tone colors the beta note line. Amber is the palette's one warm light in the day theme — it never decorates anything that isn't a beta caveat. In bedtime mode amber remaps to a dimmed lamp tone (#a98a56).
+- **Ember Amber** — soft #fef3c7 / base #92400e / deep #78350f: the beta signal. A soft amber chip (`bg-amber-100`, deep text) marks unreviewed language versions next to the title; the base tone colors the beta note line. Amber is the palette's one warm light in the day theme — it never decorates anything that isn't a beta caveat. In bedtime mode amber remaps to a dimmed lamp tone (#a8895a).
 
 ### Tertiary
 
@@ -205,9 +205,9 @@ The slate-gray ladder (Tailwind `neutral-*`, all load-bearing):
 
 ### The Bedtime Palette
 
-The sanctioned dark presentation (`[data-bedtime="on"]`, applied pre-paint from the listener's persisted choice or, without one, the device's dark-appearance preference or evening clock — see the Evening Default Rule): **Bedtime Background** #14110d (warm near-black), **Bedtime Text** #b3a899 (warm parchment), strong text #c9beb0, muted #8d8275, borders #332e28 / #3a342d, hover wash #1f1a15. The whole `[lang]` content column additionally dims to 0.88 opacity. No bedtime text reaches full white — the palette sits deliberately below it.
+The sanctioned dark presentation (`[data-bedtime="on"]`, applied pre-paint from the listener's persisted choice or, without one, the device's dark-appearance preference or evening clock — see the Evening Default Rule): **Bedtime Background** #14110d (warm near-black), **Bedtime Text** #b3a899 (warm parchment), strong text #b3a99c, muted #978d81, borders #2f2b25 / #353029, hover wash #1e1914. There is no page-wide opacity layer (removed 2026-12-02: it pushed secondary text under WCAG AA): every value is the final rendered color, and pictures are dimmed with `filter: brightness(.7) saturate(.7)` — instantly, no transition. No bedtime text reaches full white — the palette sits deliberately below it. The page's `theme-color` follows bedtime (#14110d), so a phone's address bar is never the one white thing in a dark room.
 
-The full remap ladder lives in `globals.css` (`[data-bedtime="on"] .bedtime-scope …`) and covers every neutral/green/amber/red utility in use — text #c9beb0 / #bdb2a4 / #a2978a / #8d8275 / #7a7062, surfaces #1b1712 / #1f1a15 / #2a251f / #2e2822, borders #332e28 → #524b43, green #1e2a20 + #a3c3a5, amber #2a2318 + #a98a56 / #b0955c, red #6f2a24 + #c98f85. **Primary buttons keep a drawn edge in bedtime:** they lift to #2e2822 inside a #524b43 border — never a borderless dark chip on a dark card (the 2026-11-28 re-critique's finding).
+The full remap ladder lives in `globals.css` (`[data-bedtime="on"] .bedtime-scope …`) and covers every neutral/green/amber/red utility in use — text #b3a99c / #a99f92 / #a0968a / #978d81 / #8c8275, surfaces #1a1611 / #1e1914 / #27231d / #2b251f, borders #2f2b25 → #70675c, green #1d271e + #92ae93, amber #272117 + #a8895a / #af9560, red #642721 + #c08a80. **Primary buttons and form fields keep a drawn edge in bedtime** (3:1 against every bedtime surface, enforced by `tests/unit/contrast.test.ts`): primary buttons lift to #2b251f inside a #70675c border — never a borderless dark chip on a dark card (the 2026-11-28 re-critique's finding).
 
 ### Named Rules
 
@@ -215,7 +215,7 @@ The full remap ladder lives in `globals.css` (`[data-bedtime="on"] .bedtime-scop
 
 **The Bedtime Remap Rule.** Every color a new surface introduces must have a bedtime mapping in the remap table (`globals.css`, `[data-bedtime="on"] .bedtime-scope …`). A surface that only works in daylight is broken.
 
-**The Sanctioned Warmth Rule.** Daylight paper stays #ffffff on every surface except one: the tonight's-story card on the home page — the product's emotional peak — sits on **Paper Warm** #faf7ef inside a **Hairline Warm** #e7e0d2 border: lamplight hinted, not drawn. Warmth is reserved for that surface exactly as amber is reserved for beta; a second warm surface needs its own named rule, never a quiet extension. In bedtime mode the warm card remaps onto the hover-wash tone (#1f1a15) over the standard bedtime border (#3a342d).
+**The Sanctioned Warmth Rule.** Daylight paper stays #ffffff on every surface except one: the tonight's-story card on the home page — the product's emotional peak — sits on **Paper Warm** #faf7ef inside a **Hairline Warm** #e7e0d2 border: lamplight hinted, not drawn. Warmth is reserved for that surface exactly as amber is reserved for beta; a second warm surface needs its own named rule, never a quiet extension. In bedtime mode the warm card remaps onto the hover-wash tone (#1e1914) over the standard bedtime border (#353029).
 
 **The Evening Default Rule.** A visitor who never chose gets bedtime mode when the device prefers a dark appearance, or from 19:00 to 06:00 on the device's local clock, decided by the pre-paint bootstrap (`resolveBedtime` in `src/lib/player/bedtime.ts`) before anything is shown. An explicit choice — on or off, made with the header's bedtime control — always wins and is remembered on the device. The appearance preference and the clock are read in the browser only; the server render is the same for everyone. The page never switches theme under an open page when the clock crosses the boundary. `prefers-color-scheme` is only an input to this default — it never styles anything itself.
 
@@ -276,7 +276,7 @@ Small radii on a hairline skeleton. Buttons, inputs, selects, and badges use the
 - **Shape:** gently rounded rectangles (4px radius), quiet size — 14px medium text, 6px×12px padding. Every button and link-button a thumb uses on a phone reaches a 44px hit area (`min-h-11`).
 - **Primary:** solid Ink (#171717) with Paper text (`bg-neutral-900 text-white text-sm font-medium rounded px-3 py-1.5`); hover deepens to #404040; disabled fades to 50% opacity. Used for the one committed action on a surface ("Send sign-in link").
 - **Secondary / Ghost:** transparent with a 1px Hairline Strong border, same metrics; hover washes Paper Tint. Used for optional actions (the bedtime control, the phone catalog's "Filter" disclosure, Google sign-in).
-- **Play circle:** 56px solid Ink circle with Paper glyph (24px) and a 1px Ink edge, hover Ink Secondary; `aria-label` mandatory (it replaces browser media chrome). In bedtime it lifts to #2e2822 inside its #524b43 edge, like every primary button. The one solid round control in the system.
+- **Play circle:** 56px solid Ink circle with Paper glyph (24px) and a 1px Ink edge, hover Ink Secondary; `aria-label` mandatory (it replaces browser media chrome). In bedtime it lifts to #2b251f inside its #70675c edge, like every primary button. The one solid round control in the system.
 
 ### Badges & Chips
 
@@ -293,10 +293,21 @@ Small radii on a hairline skeleton. Buttons, inputs, selects, and badges use the
 - **Internal Padding:** 16px.
 - **Anatomy:** semibold 16px title (plain link, hover underline) → 14px Ink Soft meta line joined by " · " separators (type, ages, minutes) → 14px Ink Secondary summary.
 
+### Covers (the Cover Rule)
+
+The story cover is the one picture the system sanctions. It is a content image, never decoration, and it follows five rules:
+
+- **Surfaces:** a listing thumbnail (512 px square, full card width, above the title), the tonight's-story card (above the details on phones, a 14rem column from `sm` up), and the story page (full reading-column width, above the player — the owner's decision of 2026-12-02, reconfirmed: the cover stays above the player on every device). Nowhere else.
+- **Frame:** 8px radius, 1px Hairline, no shadow, no overlay, no caption inside the frame. Alt text is required.
+- **Bedtime:** covers are dimmed and desaturated (`brightness(.7) saturate(.7)`), instantly. A cover is never the brightest thing on a bedtime screen.
+- **Placeholder:** a story without a cover shows a flat, borderless tile of the same square in the Hairline tone (#e5e5e5; bedtime #27231d) with the title in 18px semibold Ink Secondary — system face, no gradient, no serif, no text shadow — so the layout stays even and the contrast is a plain text pair.
+- **Lettering is part of the cover:** the pipeline paints the title and the `fabaluna.com` author line into the image, like a printed book cover, and the same file serves the site, social cards and image search. This is the owner's choice (2026-12-02); no text-free rendition.
+
 ### Inputs / Fields
 
 - **Style:** 4px radius, 1px Hairline Strong (#d4d4d4) border, transparent or Paper background, 6px×8px padding; 14px text in dense rows, 16px in the filter grid.
-- **Focus:** the platform focus ring (no custom override — the system never restyles focus, accessibility beats styling).
+- **Focus:** the platform focus ring (no custom override — the system never restyles focus, accessibility beats styling). Checked 2026-12-02: the platform ring stays visible on the dark selects.
+- **Edge:** fields and selects use 1px Ink Soft (#737373, 4.7:1 on Paper) so the boundary alone identifies them (WCAG 1.4.11); in bedtime #70675c.
 - **Error:** 14px Error Red (#b91c1c) line with `role="alert"`; the form-level error sits on a soft red panel with a red hairline border.
 
 ### Navigation
@@ -305,7 +316,7 @@ Header is a centered row that wraps below ~340px: the wordmark ("Fabaluna", 18px
 
 ### Signature Component: the Bedtime Player
 
-Text-first — no bytes flow until play. The main row: the 56px play circle, then a full-width range slider (`accent-current`, so the seek bar inherits the text color) with a 14px tabular-numeral clock in Ink Muted. At rest the clock shows the narration's known length alone ("12:00"), never "0:00 / 0:00"; once playing, "m:ss / m:ss". A quieter second row carries the sleep-timer select (14px Ink Soft label). Below, the 12px Ink Soft AI-narration disclosure. The bedtime control lives in the header, not here. On `[data-bedtime="on"]` the whole column dims (0.88 opacity) and every color rides the remap table.
+Text-first — no bytes flow until play. The main row: the 56px play circle, then a full-width range slider (`accent-current`, so the seek bar inherits the text color) with a 14px tabular-numeral clock in Ink Muted. At rest the clock shows the narration's known length alone ("12:00"), never "0:00 / 0:00"; once playing, "m:ss / m:ss". A quieter second row carries the sleep-timer select (14px Ink Soft label). Below, the 12px Ink Soft AI-narration disclosure. The bedtime control lives in the header, not here. On `[data-bedtime="on"]` every color rides the remap table; the play circle's edge is #70675c (3:1), so it is found by its outline as well as its glyph.
 
 On the home page the player sits inside the tonight's-story card: tonight's tale starts with one tap, no navigation.
 
@@ -320,14 +331,14 @@ The site's front door at `/`: the wordmark (Display), one line of purpose (18px 
 ### Do:
 
 - **Do** give every new color a bedtime remap entry in `globals.css` (the Bedtime Remap Rule) — new surfaces ship dark-ready.
-- **Do** keep bedtime text below full white; the ceiling is #c9beb0 (strong text).
+- **Do** keep bedtime text below full white; the ceiling is #b3a99c (strong text), and every text pair at 4.5:1 or better.
 - **Do** use the " · " dot separator for metadata lines, and 14px Ink Soft for them.
 - **Do** use overline eyebrows (14px semibold uppercase, tracked, Ink Soft) to open a section.
 - **Do** draw structure with 1px hairlines (#e5e5e5 surfaces, #d4d4d4 touchable) and Paper Dim tonal steps.
 - **Do** keep the disclosure line 12px Ink Soft on every page that plays audio — it is mandatory and part of the visual system.
 - **Do** use `tabular-nums` for any time or count that updates in place.
 - **Do** show lengths from the finished narration when one exists (cards, tonight's card, meta lines, chapter rows) — the estimate is only the fallback.
-- **Do** give every phone-tappable control a 44px hit area.
+- **Do** give every phone-tappable control a 44px hit area — header, breadcrumb, footer, "Also in" and collection links included (the text stays where it is; the area grows).
 
 ### Don't:
 
@@ -335,7 +346,8 @@ The site's front door at `/`: the wordmark (Display), one line of purpose (18px 
 - **Don't** introduce a webfont, a new type size, or colored text that isn't amber/green/red with its assigned meaning.
 - **Don't** brighten the bedtime palette or add full-white/near-white elements to it.
 - **Don't** build a second dark theme on `prefers-color-scheme` — bedtime mode, driven by the listener's persisted choice or the Evening Default Rule (which does read the device's dark preference), is the sanctioned dark presentation.
-- **Don't** decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play/pause, replay, heart, crescent); the page is text on paper.
+- **Don't** decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play/pause, replay, heart, crescent) and the story cover (the Cover Rule); the page is text on paper.
+- **Don't** show a cover without its bedtime treatment, or give the cover placeholder a gradient, serif face, or text shadow.
 - **Don't** add a second solid round control — the play circle is the only one.
 - **Don't** widen the reading column beyond `max-w-3xl` or let prose exceed `max-w-prose` without a measured reason.
 - **Don't** put the free badge's green on anything but "free", or amber on anything but beta.

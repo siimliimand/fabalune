@@ -22,6 +22,7 @@
 		"footerNote": "Klassische Märchen und Bücher, neu erzählt für Fabaluna und mit KI-Stimmen unter menschlicher redaktioneller Prüfung gelesen."
 	},
 	"home": {
+		"tagline": "Klassische Gutenachtgeschichten für Kinder, neu erzählt und vorgelesen – von Menschen geprüft, mit KI-Stimmen gesprochen.",
 		"tonightsStory": "Die Geschichte des Abends",
 		"tonightLead": "Eine Gutenacht-Auswahl aus unserem Regal, jede Nacht neu gewählt.",
 		"highlights": "Weitere Geschichten",
@@ -34,10 +35,13 @@
 	"catalog": {
 		"title": "Alle Geschichten",
 		"lead": "Jedes Märchen und jedes Buch auf Fabaluna, kostenlos zum Lesen.",
+		"leadTales": "Jedes Märchen auf Fabaluna, kostenlos zum Lesen.",
+		"leadBooks": "Jedes Buch auf Fabaluna, kostenlos zum Lesen.",
 		"countNone": "Noch keine Geschichten",
 		"countOne": "1 Geschichte",
 		"countMany": "{count} Geschichten",
 		"empty": "Keine Geschichten passen zu diesen Filtern.",
+		"emptyClear": "Filter zurücksetzen",
 		"filters": {
 			"legend": "Geschichten filtern",
 			"clear": "Filter zurücksetzen",
@@ -72,7 +76,7 @@
 		"alsoIn": "Auch auf",
 		"typeTale": "Märchen",
 		"typeBook": "Buch",
-		"ages": "Ab {min}–{max} Jahren",
+		"ages": "{min}–{max} Jahre",
 		"minutes": "Etwa {minutes} Minuten Hörzeit",
 		"minutesApprox": "ca. {minutes} Min.",
 		"noLengthEstimate": "Hördauer wird noch bekannt gegeben",
@@ -135,6 +139,7 @@
 	"disclosure": {
 		"title": "Über diese Geschichte",
 		"retoldEditedBy": "Gemeinfreier Klassiker, neu erzählt mit KI und redigiert von {name}.",
+		"retoldEditedReviewedBy": "Gemeinfreier Klassiker, neu erzählt mit KI, redigiert und geprüft von {name}.",
 		"retold": "Gemeinfreier Klassiker, neu erzählt mit KI.",
 		"narrated": "Gelesen mit KI-Stimmen.",
 		"illustration": "Illustration mit KI erstellt und von einem Menschen geprüft.",

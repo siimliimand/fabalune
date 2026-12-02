@@ -23,19 +23,23 @@ export async function OtherLanguages({
 	}
 	const t = await getTranslations({ locale: lang, namespace: "story" });
 	return (
-		<p className="mt-1 text-sm text-neutral-500" data-testid="other-languages">
+		<p
+			className="mt-2 flex flex-wrap items-center gap-x-1 text-sm text-neutral-500"
+			data-testid="other-languages"
+		>
 			{t("alsoIn")}{" "}
 			{links.map((link, index) => (
-				<span key={link.lang}>
-					{index > 0 && ", "}
+				<span key={link.lang} className="inline-flex items-center">
 					<Link
 						href={link.href}
 						hrefLang={link.lang}
 						lang={link.lang}
-						className="underline hover:no-underline"
+						className="inline-flex min-h-11 items-center underline hover:no-underline"
 					>
 						{link.name}
 					</Link>
+					{/* The comma trails its link, so a wrap never strands it. */}
+					{index < links.length - 1 && ","}
 				</span>
 			))}
 		</p>

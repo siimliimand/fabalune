@@ -13,6 +13,9 @@ export default defineConfig(async () => {
 		test: {
 			projects: [
 				{
+					// `@/…` as in the app, so a unit test can render a component that
+					// uses it (tests/unit/catalog-size.test.ts).
+					resolve: { alias: { "@": path.join(import.meta.dirname, "src") } },
 					test: {
 						name: "unit",
 						include: ["tests/unit/**/*.test.ts"],

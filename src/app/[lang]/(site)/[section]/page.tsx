@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CatalogBrowser, type CatalogBrowserStrings } from "@/components/story/catalog-browser";
+import { catalogLeadKey, presentStoryTypes } from "@/lib/catalog-filters";
 import { isLang } from "@/lib/languages";
 import { LENGTH_BUCKET_THRESHOLDS } from "@/lib/length-buckets";
 import { listingCover } from "@/lib/player/artwork";
@@ -29,14 +30,20 @@ export async function generateMetadata({
 	setRequestLocale(lang);
 	const t = await getTranslations({ locale: lang, namespace: "catalog" });
 	const origin = await getSiteUrl();
+	// The description names only the story types that exist (cached read).
+	const lead = t(
+		catalogLeadKey(
+			presentStoryTypes((await getCatalogPage(lang)).entries.map((entry) => entry.story)),
+		),
+	);
 	return {
 		title: `${t("title")} — Fabaluna`,
-		description: t("lead"),
+		description: lead,
 		...socialMetadata({
 			origin,
 			path: sectionPath(lang, "stories"),
 			title: `${t("title")} — Fabaluna`,
-			description: t("lead"),
+			description: lead,
 			lang,
 			// Each language's own section word (/de/geschichten ↔ /en/stories).
 			versions: sectionLanguagePaths("stories"),
@@ -117,6 +124,7 @@ export default async function SectionPage({
 			max: LENGTH_BUCKET_THRESHOLDS.mediumMaxMinutes,
 		}),
 		lengthLong: t("filters.length.long", { min: LENGTH_BUCKET_THRESHOLDS.mediumMaxMinutes }),
+		emptyClear: t("emptyClear"),
 		resultNone: t("countNone"),
 		resultOne: t("countOne"),
 		resultMany: t("countMany", { count: "{count}" }),
@@ -130,7 +138,9 @@ export default async function SectionPage({
 	return (
 		<div className="py-4">
 			<h1 className="text-2xl font-semibold">{t("title")}</h1>
-			<p className="mt-1 text-sm text-neutral-500">{t("lead")}</p>
+			<p className="mt-1 text-sm text-neutral-500">
+				{t(catalogLeadKey(presentStoryTypes(stories)))}
+			</p>
 			<CatalogBrowser
 				stories={stories}
 				collections={collections}

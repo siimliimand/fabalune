@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-12-01",
+	"generatedAt": "2026-12-02",
 	"title": "Design System: Fabaluna",
 	"extensions": {
 		"colorMeta": {
@@ -156,11 +156,11 @@
 				"tonalRamp": [
 					"#0d0b08",
 					"#14110d",
-					"#1f1a15",
-					"#332e28",
-					"#3a342d",
-					"#8d8275",
-					"#a2978a",
+					"#1e1914",
+					"#2f2b25",
+					"#353029",
+					"#978d81",
+					"#a0968a",
 					"#b3a899"
 				]
 			},
@@ -172,17 +172,17 @@
 			"bedtime-text-strong": {
 				"role": "primary",
 				"displayName": "Bedtime Text Strong",
-				"canonical": "#c9beb0"
+				"canonical": "#b3a99c"
 			},
 			"bedtime-text-muted": {
 				"role": "neutral",
 				"displayName": "Bedtime Text Muted",
-				"canonical": "#8d8275"
+				"canonical": "#978d81"
 			},
 			"bedtime-border": {
 				"role": "neutral",
 				"displayName": "Bedtime Border",
-				"canonical": "#332e28"
+				"canonical": "#2f2b25"
 			},
 			"bedtime-text-secondary": {
 				"role": "neutral",
@@ -410,7 +410,7 @@
 	],
 	"narrative": {
 		"northStar": "The Night Shelf",
-		"overview": "Fabaluna looks like a small, well-kept shelf of bedtime books seen by lamplight. The interface is ink on paper — near-black text on a plain white field — with structure carried entirely by 1px hairlines and quiet tonal steps, never by shadows, imagery, or ornament. The system is deliberately quiet: the story text is the only thing allowed to be prominent, and every chrome element (headers, metadata, filters, badges) recedes a step below it in size or gray. Trust is the aesthetic: the restrained, almost administrative calm of the pages is what makes an AI-narrated product feel reviewed, safe, and dependable in the hands of a parent at bedtime.\n\nPersonality lives in two places only. First, in small editorial signals — the uppercase tracking-wide section eyebrows (\"Tonight's story\", \"More stories\"), the dot-separated metadata lines, the mandatory disclosure set in 12px gray — which read like a librarian's neat card catalog. Second, in the bedtime theme: a warm, low-lamp dark presentation ([data-bedtime=\"on\"]) whose palette sits deliberately below full white, dimming the whole content column a notch further so a returning listener never sees a light flash. Color is otherwise banned from decoration: amber, green, and red appear only when they mean something (beta, free, favorite/error).",
+		"overview": "Fabaluna looks like a small, well-kept shelf of bedtime books seen by lamplight. The interface is ink on paper — near-black text on a plain white field — with structure carried entirely by 1px hairlines and quiet tonal steps, never by shadows, decoration, or ornament; the story cover is the one sanctioned picture. The system is deliberately quiet: the story text is the only thing allowed to be prominent, and every chrome element (headers, metadata, filters, badges) recedes a step below it in size or gray. Trust is the aesthetic: the restrained, almost administrative calm of the pages is what makes an AI-narrated product feel reviewed, safe, and dependable in the hands of a parent at bedtime.\n\nPersonality lives in two places only. First, in small editorial signals — the uppercase tracking-wide section eyebrows (\"Tonight's story\", \"More stories\"), the dot-separated metadata lines, the mandatory disclosure set in 12px gray — which read like a librarian's neat card catalog. Second, in the bedtime theme: a warm, low-lamp dark presentation ([data-bedtime=\"on\"]) whose palette sits deliberately below full white, dimming the whole content column a notch further so a returning listener never sees a light flash. Color is otherwise banned from decoration: amber, green, and red appear only when they mean something (beta, free, favorite/error).",
 		"keyCharacteristics": [
 			"Ink-on-paper monochrome; the accent is the near-black itself (solid-ink primary buttons)",
 			"Flat by default — zero box-shadows; hairline borders and tonal steps carry all structure",
@@ -419,7 +419,7 @@
 			"One centered reading column (`max-w-3xl`), airy but compact vertical rhythm",
 			"Bedtime mode is a first-class second presentation with its own warm palette and remap table — the default in the evening, switchable from every page's header",
 			"One solid round control: the 56px ink play circle — the thing a sleepy thumb finds",
-			"No imagery or illustration in content surfaces — text, hairlines, and tiny SVG glyphs"
+			"One sanctioned image surface — the story cover (the Cover Rule); everything else is text, hairlines, and tiny SVG glyphs"
 		],
 		"rules": [
 			{
@@ -434,7 +434,7 @@
 			},
 			{
 				"name": "The Sanctioned Warmth Rule",
-				"body": "Daylight paper stays #ffffff on every surface except one: the tonight's-story card on the home page — the product's emotional peak — sits on **Paper Warm** #faf7ef inside a **Hairline Warm** #e7e0d2 border: lamplight hinted, not drawn. Warmth is reserved for that surface exactly as amber is reserved for beta; a second warm surface needs its own named rule, never a quiet extension. In bedtime mode the warm card remaps onto the hover-wash tone (#1f1a15) over the standard bedtime border (#3a342d).",
+				"body": "Daylight paper stays #ffffff on every surface except one: the tonight's-story card on the home page — the product's emotional peak — sits on **Paper Warm** #faf7ef inside a **Hairline Warm** #e7e0d2 border: lamplight hinted, not drawn. Warmth is reserved for that surface exactly as amber is reserved for beta; a second warm surface needs its own named rule, never a quiet extension. In bedtime mode the warm card remaps onto the hover-wash tone (#1e1914) over the standard bedtime border (#353029).",
 				"section": "colors"
 			},
 			{
@@ -465,7 +465,7 @@
 		],
 		"dos": [
 			"Do give every new color a bedtime remap entry in `globals.css` (the Bedtime Remap Rule) — new surfaces ship dark-ready.",
-			"Do keep bedtime text below full white; the ceiling is #c9beb0 (strong text).",
+			"Do keep bedtime text below full white; the ceiling is #b3a99c (strong text).",
 			"Do use the \" · \" dot separator for metadata lines, and 14px Ink Soft for them.",
 			"Do use overline eyebrows (14px semibold uppercase, tracked, Ink Soft) to open a section.",
 			"Do draw structure with 1px hairlines (#e5e5e5 surfaces, #d4d4d4 touchable) and Paper Dim tonal steps.",
@@ -479,7 +479,7 @@
 			"Don't introduce a webfont, a new type size, or colored text that isn't amber/green/red with its assigned meaning.",
 			"Don't brighten the bedtime palette or add full-white/near-white elements to it.",
 			"Don't build dark styling on `prefers-color-scheme` — bedtime mode, driven by the listener's persisted choice or the Evening Default Rule, is the sanctioned dark presentation.",
-			"Don't decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play/pause, replay, heart, crescent); the page is text on paper.",
+			"Don't decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play/pause, replay, heart, crescent) and the story cover (the Cover Rule); the page is text on paper.",
 			"Don't add a second solid round control — the play circle is the only one.",
 			"Don't widen the reading column beyond `max-w-3xl` or let prose exceed `max-w-prose` without a measured reason.",
 			"Don't put the free badge's green on anything but \"free\", or amber on anything but beta."

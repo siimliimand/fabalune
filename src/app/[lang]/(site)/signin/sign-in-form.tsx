@@ -49,6 +49,15 @@ type MagicLinkState = "idle" | "sending" | "sent" | "error";
 
 const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
 
+/**
+ * Runs while the page is parsed — right after the widget's div, before api.js
+ * (async) scans for it — and gives the widget its dark appearance when bedtime
+ * mode is applied (player spec "Bedtime mode": no light box in a dark room).
+ * A fixed string: no user input reaches it. Changing bedtime later on this
+ * page takes effect at the next load.
+ */
+const TURNSTILE_THEME_SCRIPT = `(function(){var d=document.querySelector(".cf-turnstile");if(d&&document.documentElement.getAttribute("data-bedtime")==="on")d.setAttribute("data-theme","dark")})()`;
+
 /** The slice of the widget's global API this form uses (api.js sets window.turnstile). */
 type TurnstileApi = { reset: (widget?: string | HTMLElement) => void };
 
@@ -195,7 +204,7 @@ export function SignInForm({
 						required
 						autoComplete="email"
 						disabled={magicLinkState === "sending"}
-						className="min-w-0 flex-1 rounded border border-neutral-300 bg-transparent px-2 py-1.5"
+						className="min-w-0 flex-1 rounded border border-neutral-500 bg-transparent px-2 py-1.5"
 					/>
 					<button
 						type="submit"
@@ -218,9 +227,12 @@ export function SignInForm({
 							data-sitekey={siteKey}
 							data-response-field-name="turnstileToken"
 							data-theme="light"
+							suppressHydrationWarning
 							aria-label={strings.widgetLabel}
 							role="group"
 						/>
+						{/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed string (TURNSTILE_THEME_SCRIPT) — no user input can reach it — and it must run at parse time, before the widget script renders. The sign-in CSP allows inline scripts. */}
+						<script dangerouslySetInnerHTML={{ __html: TURNSTILE_THEME_SCRIPT }} />
 					</div>
 				)}
 				{/* Neutral by design: never reveal whether the address is allowlisted. */}

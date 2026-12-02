@@ -41,15 +41,17 @@ export async function StoryCard({
 				</Link>
 			</h3>
 			<p className="mt-1 text-sm text-neutral-500">
+				{/* Length leads, as on the story page and the tonight card:
+				    one order everywhere (2026-12-02 critique). */}
+				{totalMinutes !== null && (
+					<>
+						{t("minutesApprox", { minutes: totalMinutes })}
+						{" · "}
+					</>
+				)}
 				{isTale ? t("typeTale") : t("typeBook")}
 				{" · "}
 				{t("ages", { min: ageMin, max: ageMax })}
-				{totalMinutes !== null && (
-					<>
-						{" · "}
-						{t("minutesApprox", { minutes: totalMinutes })}
-					</>
-				)}
 			</p>
 			<p className="mt-2 text-sm text-neutral-700">{summary}</p>
 		</article>

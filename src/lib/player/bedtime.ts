@@ -18,6 +18,17 @@ export const BEDTIME_ATTRIBUTE = "data-bedtime";
 
 export const BEDTIME_ON = "on";
 
+/**
+ * The browser-interface colour (`<meta name="theme-color" id=…>`): daylight
+ * white, or the bedtime background while bedtime is on, so a phone's address
+ * bar never stays white in a dark room. The tag itself is rendered by
+ * ThemeColorMeta (the global 404 document has none: the bootstrap creates it
+ * there); this module only switches or creates its `content`.
+ */
+export const THEME_COLOR_META_ID = "fab-theme-color";
+export const THEME_COLOR_DAYLIGHT = "#ffffff";
+export const THEME_COLOR_BEDTIME = "#14110d";
+
 /** The stored value of an explicit daylight choice. */
 export const BEDTIME_OFF = "off";
 
@@ -59,26 +70,45 @@ export function resolveBedtime(
  * disabled storage — storage failure falls back to the appearance + clock;
  * an unsupported matchMedia counts as a light device).
  */
-export const BEDTIME_BOOTSTRAP_SCRIPT = `(function(){var s=null;try{s=localStorage.getItem(${JSON.stringify(
-	BEDTIME_STORAGE_KEY,
-)})}catch(e){}var d=false;try{d=matchMedia("(prefers-color-scheme: dark)").matches}catch(e){}try{var h=new Date().getHours();if(s===${JSON.stringify(BEDTIME_ON)}||(s!==${JSON.stringify(
-	BEDTIME_OFF,
-)}&&(d||h>=${EVENING_START_HOUR}||h<${MORNING_END_HOUR})))document.documentElement.setAttribute(${JSON.stringify(
-	BEDTIME_ATTRIBUTE,
-)},${JSON.stringify(BEDTIME_ON)})}catch(e){}})()`;
+export const BEDTIME_BOOTSTRAP_SCRIPT = [
+	"(function(){",
+	"var s=null;",
+	`try{s=localStorage.getItem(${JSON.stringify(BEDTIME_STORAGE_KEY)})}catch(e){}`,
+	"var d=false;",
+	'try{d=matchMedia("(prefers-color-scheme: dark)").matches}catch(e){}',
+	"try{",
+	"var h=new Date().getHours();",
+	`if(s===${JSON.stringify(BEDTIME_ON)}||(s!==${JSON.stringify(BEDTIME_OFF)}&&(d||h>=${EVENING_START_HOUR}||h<${MORNING_END_HOUR}))){`,
+	`document.documentElement.setAttribute(${JSON.stringify(BEDTIME_ATTRIBUTE)},${JSON.stringify(BEDTIME_ON)});`,
+	`var m=document.getElementById(${JSON.stringify(THEME_COLOR_META_ID)});`,
+	// Pages without the daylight tag (the global 404 document) get one made.
+	`if(!m){m=document.createElement("meta");m.id=${JSON.stringify(THEME_COLOR_META_ID)};m.name="theme-color";document.head.appendChild(m)}`,
+	`m.setAttribute("content",${JSON.stringify(THEME_COLOR_BEDTIME)})`,
+	"}",
+	"}catch(e){}",
+	"})()",
+].join("");
 
 /** Whether bedtime mode is currently applied to the document. */
 export function isBedtimeOn(document_: Document = document): boolean {
 	return document_.documentElement.getAttribute(BEDTIME_ATTRIBUTE) === BEDTIME_ON;
 }
 
-/** Apply or clear bedtime mode on the document. */
+/** Apply or clear bedtime mode on the document (and the browser-interface colour with it). */
 export function setBedtime(on: boolean, document_: Document = document): void {
 	if (on) {
 		document_.documentElement.setAttribute(BEDTIME_ATTRIBUTE, BEDTIME_ON);
 	} else {
 		document_.documentElement.removeAttribute(BEDTIME_ATTRIBUTE);
 	}
+	let meta = document_.getElementById(THEME_COLOR_META_ID);
+	if (!meta && on) {
+		meta = document_.createElement("meta");
+		meta.id = THEME_COLOR_META_ID;
+		meta.setAttribute("name", "theme-color");
+		document_.head.appendChild(meta);
+	}
+	meta?.setAttribute("content", on ? THEME_COLOR_BEDTIME : THEME_COLOR_DAYLIGHT);
 }
 
 /** Persist the preference (best effort — storage may be unavailable). */
@@ -87,5 +117,34 @@ export function storeBedtime(on: boolean): void {
 		localStorage.setItem(BEDTIME_STORAGE_KEY, on ? BEDTIME_ON : BEDTIME_OFF);
 	} catch {
 		// private mode / storage disabled: the toggle still works for this view
+	}
+}
+
+/**
+ * Apply the remembered choice / the Evening Default on the client, for pages
+ * the server could not give the pre-paint bootstrap: a `notFound()` raised
+ * while a response is streaming is delivered as an error shell that React
+ * renders in the browser, and inline scripts inserted that way never run.
+ * Same decision as the bootstrap ({@link resolveBedtime}); a no-op when
+ * bedtime is already applied.
+ */
+export function applyBedtimeFromDevice(document_: Document = document): void {
+	if (isBedtimeOn(document_)) {
+		return;
+	}
+	let stored: string | null = null;
+	try {
+		stored = localStorage.getItem(BEDTIME_STORAGE_KEY);
+	} catch {
+		// storage disabled: fall back to appearance + clock
+	}
+	let prefersDark = false;
+	try {
+		prefersDark = matchMedia("(prefers-color-scheme: dark)").matches;
+	} catch {
+		// unsupported matchMedia counts as a light device
+	}
+	if (resolveBedtime(stored, new Date().getHours(), prefersDark)) {
+		setBedtime(true, document_);
 	}
 }

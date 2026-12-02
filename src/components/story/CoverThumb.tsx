@@ -9,6 +9,11 @@
  * whole card (the card is `relative`, the link has an `after:inset-0`
  * overlay), so a tap on the cover opens the story without a second link. The placeholder repeats the title visually only (aria-hidden),
  * so screen readers do not hear the title twice.
+ *
+ * The placeholder follows the Cover Rule (DESIGN.md): a flat, borderless
+ * neutral tile (a bordered one reads as a card inside the card), the title in the system face and ink — no gradient, serif
+ * face or text shadow — so its contrast is the plain text pair (>= 4.5:1) in
+ * daylight and, through the bedtime remap, at night.
  */
 export function CoverThumb({
 	src,
@@ -29,9 +34,9 @@ export function CoverThumb({
 			<div
 				aria-hidden="true"
 				data-testid="cover-placeholder"
-				className={`flex aspect-square w-full items-center justify-center rounded-md bg-gradient-to-br from-[#C9A15B] via-[#A9A27A] to-[#8FA58A] p-4 ${className}`}
+				className={`flex aspect-square w-full items-center justify-center rounded-md bg-neutral-200 p-4 ${className}`}
 			>
-				<span className="line-clamp-3 text-center font-serif text-lg font-semibold text-[#fbf3e4] [text-shadow:0_1px_2px_rgb(43_29_20/0.5)]">
+				<span className="line-clamp-3 text-center text-lg font-semibold text-neutral-700">
 					{title}
 				</span>
 			</div>

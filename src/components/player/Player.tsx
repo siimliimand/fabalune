@@ -1155,7 +1155,7 @@ export function Player({
 						id="sleep-select"
 						value={sleepChoice}
 						onChange={(event) => onSleepChange(event.currentTarget.value)}
-						className="min-h-11 rounded border border-neutral-300 bg-transparent px-2 text-sm text-neutral-600"
+						className="min-h-11 rounded border border-neutral-500 bg-transparent px-2 text-sm text-neutral-600"
 					>
 						<option value="off">{strings.sleepOff}</option>
 						{SLEEP_MINUTES.map((minutes) => (
@@ -1178,7 +1178,7 @@ export function Player({
 							id="music-select"
 							value={musicMinutes > 0 ? String(musicMinutes) : "off"}
 							onChange={(event) => onMusicChoice(event.currentTarget.value)}
-							className="min-h-11 rounded border border-neutral-300 bg-transparent px-2 text-sm text-neutral-600"
+							className="min-h-11 rounded border border-neutral-500 bg-transparent px-2 text-sm text-neutral-600"
 						>
 							<option value="off">{strings.musicOff}</option>
 							{MUSIC_MINUTES.map((minutes) => (

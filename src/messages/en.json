@@ -27,6 +27,7 @@
 		"footerNote": "Classic tales and books, retold for Fabaluna and narrated with AI voices under human editorial review."
 	},
 	"home": {
+		"tagline": "Classic bedtime stories for children, retold and read aloud — reviewed by people, narrated by AI voices.",
 		"tonightsStory": "Tonight's story",
 		"tonightLead": "A bedtime pick from our shelf, chosen fresh each night.",
 		"highlights": "More stories",
@@ -39,10 +40,13 @@
 	"catalog": {
 		"title": "All stories",
 		"lead": "Every tale and book on Fabaluna, free to read.",
+		"leadTales": "Every tale on Fabaluna, free to read.",
+		"leadBooks": "Every book on Fabaluna, free to read.",
 		"countNone": "No stories yet",
 		"countOne": "1 story",
 		"countMany": "{count} stories",
 		"empty": "No stories match these filters.",
+		"emptyClear": "Clear filters",
 		"filters": {
 			"legend": "Filter stories",
 			"clear": "Clear filters",
@@ -140,6 +144,7 @@
 	"disclosure": {
 		"title": "About this tale",
 		"retoldEditedBy": "Public-domain classic, retold with AI and edited by {name}.",
+		"retoldEditedReviewedBy": "Public-domain classic, retold with AI, edited and reviewed by {name}.",
 		"retold": "Public-domain classic, retold with AI.",
 		"narrated": "Narrated by AI voices.",
 		"illustration": "Illustration generated with AI and reviewed by a person.",

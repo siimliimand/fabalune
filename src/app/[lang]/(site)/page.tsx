@@ -84,6 +84,12 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 			    (add-seo-base task 2.2). */}
 			<JsonLd node={websiteNode({ url: `${origin}/${lang}`, inLanguage: lang })} />
 			<JsonLd node={organizationNode({ url: origin, description: t("metaDescription") })} />
+			{/* What this site is, in one line, for a visitor who lands here
+			    directly (search, podcast) and never saw the chooser
+			    (content-catalog "Home page"). */}
+			<p className="mb-4 max-w-prose text-sm text-neutral-600" data-testid="home-tagline">
+				{t("tagline")}
+			</p>
 			{home.tonightsStory ? (
 				<section aria-labelledby="tonights-story">
 					{/* The h1 the page never had (the critique's heading finding):
@@ -125,7 +131,10 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 						</Link>
 						<div className="min-w-0 sm:flex-1">
 							<h2 className="text-2xl font-semibold leading-tight tracking-tight">
-								<Link href={tonightHref ?? storiesBase} className="hover:underline">
+								<Link
+									href={tonightHref ?? storiesBase}
+									className="inline-flex min-h-11 items-center hover:underline"
+								>
 									{home.tonightsStory.i18n.title}
 								</Link>
 							</h2>
@@ -192,18 +201,21 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 
 			{home.highlights.length > 0 && (
 				<section aria-labelledby="highlights" className="mt-10">
-					<div className="flex items-baseline justify-between">
+					<div className="flex items-center justify-between">
 						<h2
 							id="highlights"
 							className="text-sm font-semibold tracking-wide text-neutral-500 uppercase"
 						>
 							{t("highlights")}
 						</h2>
-						<Link href={storiesBase} className="text-sm underline hover:no-underline">
+						<Link
+							href={storiesBase}
+							className="inline-flex min-h-11 items-center text-sm underline hover:no-underline"
+						>
 							{t("browseAll")}
 						</Link>
 					</div>
-					<ul className="mt-3 grid gap-3 sm:grid-cols-2">
+					<ul className="card-grid mt-3 grid gap-3 sm:grid-cols-2">
 						{home.highlights.map((entry) => (
 							<li key={entry.story.id}>
 								<StoryCard

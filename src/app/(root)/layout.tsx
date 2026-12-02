@@ -1,60 +1,18 @@
-import type { Metadata, Viewport } from "next";
-import {
-	DEFAULT_OG_PATH,
-	OG_IMAGE_ALT,
-	OG_IMAGE_HEIGHT,
-	OG_IMAGE_WIDTH,
-} from "@/lib/seo/page-metadata";
-import { siteUrl } from "@/lib/seo/site-url";
-import { getSiteUrl } from "@/lib/seo/site-url-server";
-import "./globals.css";
+import type { Metadata } from "next";
+import { ThemeColorMeta } from "@/components/layout/ThemeColorMeta";
+import { generateRootMetadata } from "@/lib/seo/root-metadata";
+import "../globals.css";
 
-// metadataBase + the default card come from the same runtime origin as every
-// page's canonical/og:url (add-seo-base task 2.1). The pages compose their
-// absolute addresses themselves, so metadataBase is not load-bearing — it is
-// the framework's fallback for any URL-based field a route forgets. At build
-// time (the static chooser prerender) getSiteUrl falls back to the fixed
-// production constant, the same one robots.txt bakes.
+/**
+ * Root layout of the pages OUTSIDE a language segment: the language chooser
+ * at `/` and the `/dev` tools. The language tree has its own root layout
+ * (`src/app/[lang]/layout.tsx`) so `<html lang>` follows the URL
+ * (fix-design-review-findings decision 1). The chooser is English by
+ * default; each language entry on it carries its own `lang` attribute.
+ */
 export async function generateMetadata(): Promise<Metadata> {
-	const origin = await getSiteUrl();
-	return {
-		metadataBase: new URL(origin),
-		title: "Fabaluna",
-		description: "Classic stories for children, told aloud.",
-		icons: {
-			icon: "/favicon.svg",
-			// Home-screen install on iOS reads the apple-touch-icon link (task
-			// 3.1); Android uses the manifest's icons.
-			apple: "/apple-touch-icon.png",
-		},
-		appleWebApp: {
-			capable: true,
-			title: "Fabaluna",
-			statusBarStyle: "default",
-		},
-		openGraph: {
-			type: "website",
-			siteName: "Fabaluna",
-			images: [
-				{
-					url: siteUrl(origin, DEFAULT_OG_PATH),
-					width: OG_IMAGE_WIDTH,
-					height: OG_IMAGE_HEIGHT,
-					alt: OG_IMAGE_ALT,
-				},
-			],
-		},
-		twitter: {
-			card: "summary_large_image",
-		},
-	};
+	return generateRootMetadata();
 }
-
-// theme_color belongs to the viewport export (Next.js metadata docs); it
-// feeds the manifest's theme_color and the browser UI color.
-export const viewport: Viewport = {
-	themeColor: "#ffffff",
-};
 
 export default function RootLayout({
 	children,
@@ -65,6 +23,7 @@ export default function RootLayout({
 		<html lang="en" suppressHydrationWarning>
 			<head>
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
+				<ThemeColorMeta />
 			</head>
 			<body className="antialiased">{children}</body>
 		</html>

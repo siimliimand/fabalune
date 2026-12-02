@@ -12,12 +12,12 @@ export function Breadcrumbs({ items }: { items: readonly Breadcrumb[] }) {
 		<nav aria-label="Breadcrumb" className="text-sm text-neutral-500">
 			<ol className="flex flex-wrap items-center gap-1">
 				{items.map((item, index) => (
-					<li key={item.href} className="flex items-center gap-1">
+					<li key={item.href} className="flex min-h-11 items-center gap-1">
 						{index > 0 && <span aria-hidden="true">/</span>}
 						{index === items.length - 1 ? (
 							<span aria-current="page">{item.label}</span>
 						) : (
-							<Link href={item.href} className="hover:underline">
+							<Link href={item.href} className="inline-flex min-h-11 items-center hover:underline">
 								{item.label}
 							</Link>
 						)}

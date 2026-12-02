@@ -222,14 +222,12 @@ test("the locked panel's sign-in looks like a link", async ({ page }) => {
 test.describe("phone-width catalog", () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
-	test("the filters collapse behind one disclosure", async ({ page }) => {
+	test("a small catalog has no filter disclosure at phone width", async ({ page }) => {
+		// Filters (and their phone disclosure) appear from 20 stories; below that
+		// the list is the whole catalog (content-catalog "Catalog browsing").
 		await page.goto("/en/stories");
-		const toggle = page.getByRole("button", { name: "Filter", exact: true });
-		await expect(toggle).toHaveAttribute("aria-expanded", "false");
-		await expect(page.getByLabel("Listening length")).toBeHidden();
-		await toggle.click();
-		await expect(page.getByLabel("Listening length")).toBeVisible();
-		await page.getByLabel("Listening length").selectOption({ label: "Under 6 min" });
-		await expect(page.getByRole("button", { name: "Filter (1)" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Filter", exact: true })).toHaveCount(0);
+		await expect(page.getByLabel("Listening length")).toHaveCount(0);
 	});
 });

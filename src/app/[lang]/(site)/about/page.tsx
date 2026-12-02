@@ -55,7 +55,7 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
 	return (
 		<article className="py-4">
 			<h1 className="text-3xl font-semibold">{t("title")}</h1>
-			<div className="mt-4 space-y-4 text-neutral-700">
+			<div className="mt-4 max-w-prose space-y-4 text-neutral-700">
 				{paragraphs.map((paragraph) => (
 					<p key={paragraph.slice(0, 32)}>{paragraph}</p>
 				))}

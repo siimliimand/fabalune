@@ -122,3 +122,33 @@ export function isFilterEmpty(state: CatalogFilterState): boolean {
 		state.lengthBucket === undefined
 	);
 }
+
+/**
+ * Below this many published stories a language's catalog shows its whole list
+ * and no filter controls (content-catalog "Catalog browsing", "Small
+ * catalog"): five filters over eight near-identical tales only add decisions.
+ */
+export const CATALOG_FILTER_MIN = 20;
+
+export function showCatalogFilters(storyCount: number): boolean {
+	return storyCount >= CATALOG_FILTER_MIN;
+}
+
+/** The story types that have at least one entry, in display order (tale, book). */
+export function presentStoryTypes(stories: ReadonlyArray<{ type: string }>): StoryTypeFilter[] {
+	return (["tale", "book"] as const).filter((type) => stories.some((story) => story.type === type));
+}
+
+/**
+ * Which catalog lead line fits: it names only the types that exist
+ * ("Every tale and book…" only when both do — content-catalog "Only existing
+ * types offered").
+ */
+export function catalogLeadKey(
+	types: readonly StoryTypeFilter[],
+): "lead" | "leadTales" | "leadBooks" {
+	if (types.length === 1) {
+		return types[0] === "tale" ? "leadTales" : "leadBooks";
+	}
+	return "lead";
+}

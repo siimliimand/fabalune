@@ -66,50 +66,20 @@ test("the catalog lists the published stories in the initial HTML", async ({ pag
 	await expect(page.getByText("Seed Draft Story")).toHaveCount(0);
 });
 
-test("the catalog filters by type without a network call", async ({ page }) => {
+// The filters (type, age overlap, length, collection) appear only once a
+// language has CATALOG_FILTER_MIN (20) stories (fix-design-review-findings,
+// content-catalog "Catalog browsing"); the e2e seed has a handful, so the
+// interactive behaviour is pinned by tests/unit/catalog-filters.test.ts (the
+// filter semantics) and tests/unit/catalog-size.test.ts (what renders at which
+// size), and was run end to end once with the threshold lowered.
+test("a small catalog shows every story and no filter controls", async ({ page }) => {
 	await page.goto("/en/stories");
-	await openCatalogFilters(page);
-	await page.getByLabel("Type").selectOption({ label: "Tales" });
-	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
-	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toHaveCount(0);
-	await page.getByRole("button", { name: "Clear filters" }).click();
-	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
-});
-
-test("the catalog age filter matches by overlap", async ({ page }) => {
-	await page.goto("/en/stories");
-	await openCatalogFilters(page);
-	// Spec scenario: a story for 4-8 shows under a 6-9 filter.
-	const from = page.getByLabel("From", { exact: true });
-	const to = page.getByLabel("to", { exact: true });
-	await from.selectOption("6");
-	await to.selectOption("9");
 	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
 	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
-	// Window 8-9: the pigs tale (3-7) drops out, Oz (4-9) stays.
-	await from.selectOption("8");
-	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toHaveCount(0);
-	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
-});
-
-test("the catalog length filter uses the displayed listening minutes", async ({ page }) => {
-	await page.goto("/en/stories");
-	await openCatalogFilters(page);
-	await page.getByLabel("Listening length").selectOption({ label: "Under 6 min" });
-	// Lengths follow the narration when one exists (content-catalog
-	// "Displayed story length"): the sleepy train's two 30 s chapters sum to
-	// 2 (short); the pigs tale's 12-min master beats its 4-min estimate (long).
 	await expect(page.getByRole("link", { name: "The Sleepy Train" })).toBeVisible();
-	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toHaveCount(0);
-	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toHaveCount(0);
-});
-
-test("the catalog collection filter narrows to the collection's stories", async ({ page }) => {
-	await page.goto("/en/stories");
-	await openCatalogFilters(page);
-	await page.getByLabel("Collection").selectOption({ label: "Brothers Grimm" });
-	await expect(page.getByRole("link", { name: "The Three Little Pigs" })).toBeVisible();
-	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: /^Filter/ })).toHaveCount(0);
+	await expect(page.getByLabel("Listening length")).toHaveCount(0);
+	await expect(page.getByLabel("Type")).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------
@@ -138,9 +108,10 @@ test("the tale page shows text, the about block, the disclosure and the free pla
 	// PRODUCT.md's binding wording (refine-bedtime-ritual 4.1).
 	const disclosure = page.getByTestId("disclosure");
 	await expect(disclosure).toContainText(
-		"Public-domain classic, retold with AI and edited by seed. Narrated by AI voices.",
+		// The seed's editor is also its reviewer: one merged clause names them once.
+		"Public-domain classic, retold with AI, edited and reviewed by seed. Narrated by AI voices.",
 	);
-	await expect(disclosure).toContainText("Reviewed by seed");
+	await expect(disclosure).not.toContainText("· Reviewed by");
 	// The free player points at the stream endpoint (playback itself is
 	// proven by stream.spec.ts; this pins the page composition).
 	const audio = page.locator("audio");

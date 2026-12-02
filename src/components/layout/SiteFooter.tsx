@@ -26,12 +26,12 @@ export async function SiteFooter({ lang }: { lang: Lang }) {
 	return (
 		<footer className="border-t border-neutral-200 py-6 text-xs text-neutral-500">
 			<p>{t("footerNote")}</p>
-			<p className="mt-2 flex flex-wrap gap-3">
+			<p className="mt-1 flex flex-wrap gap-x-4">
 				{LINKS.map((link) => (
 					<Link
 						key={link.path}
 						href={`/${lang}/${link.path}`}
-						className="underline hover:no-underline"
+						className="inline-flex min-h-11 items-center underline hover:no-underline"
 					>
 						{t(link.key)}
 					</Link>

@@ -85,7 +85,7 @@ test("an unknown story slug renders 404", async ({ request }) => {
 });
 
 test("an unknown language segment renders 404", async ({ request }) => {
-	// "xx" is not an enabled language: src/app/[lang]/layout.tsx gates on
+	// "xx" is not an enabled language: src/app/[lang]/(site)/layout.tsx gates on
 	// isLang and renders the 404 page (there is no middleware in the stack).
 	const response = await request.get("/xx/stories/whatever");
 	expect(response.status()).toBe(404);

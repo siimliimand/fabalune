@@ -96,7 +96,7 @@ export function FavoriteToggle({
 			<Link
 				href={signInHref}
 				aria-label={strings.signIn}
-				className="inline-flex h-11 w-11 items-center justify-center text-neutral-400 hover:text-neutral-600"
+				className="inline-flex h-11 w-11 items-center justify-center text-neutral-500 hover:text-neutral-900"
 			>
 				<HeartShape filled={false} />
 			</Link>
@@ -110,7 +110,7 @@ export function FavoriteToggle({
 			aria-label={state.kind === "ready" && state.favorited ? strings.remove : strings.add}
 			aria-pressed={state.kind === "ready" ? state.favorited : undefined}
 			disabled={state.kind !== "ready"}
-			className="inline-flex h-11 w-11 items-center justify-center text-neutral-400 hover:text-neutral-600 disabled:opacity-50"
+			className="inline-flex h-11 w-11 items-center justify-center text-neutral-500 hover:text-neutral-900 disabled:opacity-50"
 		>
 			<HeartShape filled={state.kind === "ready" && state.favorited} />
 		</button>

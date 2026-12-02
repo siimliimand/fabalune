@@ -82,7 +82,7 @@ export function DeleteAccountSection({
 				value={confirmation}
 				onChange={(event) => setConfirmation(event.currentTarget.value)}
 				disabled={pending}
-				className="mt-1 w-full max-w-sm rounded border border-neutral-300 bg-transparent px-2 py-1.5"
+				className="mt-1 w-full max-w-sm rounded border border-neutral-500 bg-transparent px-2 py-1.5"
 			/>
 			<div className="mt-3 flex gap-2">
 				<button

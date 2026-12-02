@@ -20,6 +20,9 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/lib/i18n/request.ts");
 
 const nextConfig: NextConfig = {
+	// A complete 404 document for addresses outside every language
+	// (src/app/global-not-found.tsx; fix-design-review-findings decision 2).
+	experimental: { globalNotFound: true },
 	headers() {
 		const headers: Array<{ key: string; value: string }> = [
 			// HSTS: HTTPS-only for 1 year (>= the required 1 year minimum).
