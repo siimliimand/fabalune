@@ -167,6 +167,23 @@
 			"name": "LISTEN_LIMITER",
 			"namespace_id": "1003",
 			"simple": { "limit": 60, "period": 60 }
+		},
+		// STREAM_LIMITER (fix-site-review-findings task 1.10, audio-delivery
+		// "Rate limiting"): paid audio requests, 60 per 60 s PER SIGNED-IN USER
+		// (keyed by user id, not IP). A player issues a handful of range
+		// requests per minute; a scripted bulk download hits the limit.
+		// DATA_LIMITER (task 5.3): favorites and listening-position writes,
+		// 60 per 60 s per user. Namespaces: staging 1005/1007, production
+		// 1006/1008 (the local top-level block shares staging's).
+		{
+			"name": "STREAM_LIMITER",
+			"namespace_id": "1005",
+			"simple": { "limit": 60, "period": 60 }
+		},
+		{
+			"name": "DATA_LIMITER",
+			"namespace_id": "1007",
+			"simple": { "limit": 60, "period": 60 }
 		}
 	],
 
@@ -255,6 +272,16 @@
 				{
 					"name": "LISTEN_LIMITER",
 					"namespace_id": "1003",
+					"simple": { "limit": 60, "period": 60 }
+				},
+				{
+					"name": "STREAM_LIMITER",
+					"namespace_id": "1005",
+					"simple": { "limit": 60, "period": 60 }
+				},
+				{
+					"name": "DATA_LIMITER",
+					"namespace_id": "1007",
 					"simple": { "limit": 60, "period": 60 }
 				}
 			]
@@ -347,6 +374,16 @@
 				{
 					"name": "LISTEN_LIMITER",
 					"namespace_id": "1004",
+					"simple": { "limit": 60, "period": 60 }
+				},
+				{
+					"name": "STREAM_LIMITER",
+					"namespace_id": "1006",
+					"simple": { "limit": 60, "period": 60 }
+				},
+				{
+					"name": "DATA_LIMITER",
+					"namespace_id": "1008",
 					"simple": { "limit": 60, "period": 60 }
 				}
 			]

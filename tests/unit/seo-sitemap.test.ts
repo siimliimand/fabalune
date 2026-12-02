@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	languageSitemapEntries,
 	type SitemapEntry,
+	sitemapIndexXml,
 	sitemapXml,
 } from "../../src/lib/seo/sitemap-xml";
 
@@ -40,7 +41,14 @@ describe("languageSitemapEntries", () => {
 	it("opens with the home and catalog of the language", () => {
 		expect(entries[0]?.url).toBe("https://fabaluna.com/en");
 		expect(entries[1]?.url).toBe("https://fabaluna.com/en/stories");
-		expect(entries[0]?.lastModified).toBeUndefined();
+		// The listing pages carry the newest content date (fix-site-review-findings 3.6).
+		expect(entries[0]?.lastModified).toBeInstanceOf(Date);
+		expect(entries[1]?.lastModified).toEqual(entries[0]?.lastModified);
+	});
+
+	it("leaves the listing pages without lastmod when the language has no content", () => {
+		const empty = languageSitemapEntries("https://fabaluna.com", "en", { stories: [], hubs: [] });
+		expect(empty[0]?.lastModified).toBeUndefined();
 	});
 
 	it("lists hubs with lastmod", () => {
@@ -196,5 +204,14 @@ describe("sitemap images (add-story-covers 5.4)", () => {
 		]);
 		expect(escaped).toContain("<image:loc>https://x/y?a=1&amp;v=2</image:loc>");
 		expect(sitemapXml([{ url: "https://fabaluna.com/a" }])).not.toContain("<image:image>");
+	});
+});
+
+describe("sitemapIndexXml", () => {
+	it("lists one sitemap per enabled language", () => {
+		const xml = sitemapIndexXml("https://fabaluna.com", ["en", "de"]);
+		expect(xml).toContain("<sitemapindex");
+		expect(xml).toContain("<loc>https://fabaluna.com/en/sitemap.xml</loc>");
+		expect(xml).toContain("<loc>https://fabaluna.com/de/sitemap.xml</loc>");
 	});
 });

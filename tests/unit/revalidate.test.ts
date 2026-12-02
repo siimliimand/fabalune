@@ -109,4 +109,10 @@ describe("parseRevalidateBody", () => {
 	it("rejects unknown extra keys (strict object)", () => {
 		expect(() => parseRevalidateBody({ tags: ["t"], paths: ["/"], extra: true })).toThrow(ZodError);
 	});
+
+	it("accepts an optional boolean expire flag", () => {
+		expect(parseRevalidateBody({ tags: ["t"], expire: true }).expire).toBe(true);
+		expect(parseRevalidateBody({ tags: ["t"] }).expire).toBeUndefined();
+		expect(() => parseRevalidateBody({ tags: ["t"], expire: "yes" })).toThrow(ZodError);
+	});
 });

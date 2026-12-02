@@ -56,6 +56,12 @@ for (const path of [
 	"/en/stories/seed-the-three-little-pigs",
 	"/de",
 	"/en/about",
+	"/en/signin",
+	"/en/account",
+	// Book, episode and locked-episode pages (seeded staging/e2e books).
+	"/en/stories/seed-the-secret-garden",
+	"/en/stories/seed-the-secret-garden/1",
+	"/en/stories/seed-the-secret-garden/2",
 ]) {
 	test(`${path}: targets are at least 44 px or well spaced`, async ({ page }) => {
 		await page.addInitScript(() => localStorage.setItem("fab:bedtime", "off"));

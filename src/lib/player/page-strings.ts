@@ -14,6 +14,9 @@ export async function getPlayerStrings(): Promise<PlayerStrings> {
 	return {
 		play: t("play"),
 		pause: t("pause"),
+		resume: t("resume"),
+		skipBack: t("skipBack"),
+		skipForward: t("skipForward"),
 		seek: t("seek"),
 		sleep: t("sleep"),
 		sleepOff: t("sleepOff"),

@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { CoverThumb } from "@/components/story/CoverThumb";
 import { StoryCard } from "@/components/story/StoryCard";
 import { isLang } from "@/lib/languages";
+import { pagePath } from "@/lib/pages";
 import { coverUrl, listingCover } from "@/lib/player/artwork";
 import { getPublicAudioBaseUrl } from "@/lib/player/artwork-server";
 import { getPlayerStrings } from "@/lib/player/page-strings";
@@ -83,22 +84,37 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 			{/* Structured data: the site and the organization behind it
 			    (add-seo-base task 2.2). */}
 			<JsonLd node={websiteNode({ url: `${origin}/${lang}`, inLanguage: lang })} />
-			<JsonLd node={organizationNode({ url: origin, description: t("metaDescription") })} />
+			<JsonLd
+				node={organizationNode({
+					url: origin,
+					description: t("metaDescription"),
+					logo: `${origin}/icon-512.png`,
+					publishingPrinciples: `${origin}${pagePath(lang, "editorial-policy")}`,
+				})}
+			/>
 			{/* What this site is, in one line, for a visitor who lands here
 			    directly (search, podcast) and never saw the chooser
 			    (content-catalog "Home page"). */}
-			<p className="mb-4 max-w-prose text-sm text-neutral-600" data-testid="home-tagline">
+			{/* The page's one h1 (fix-site-review-findings 1.9): the stable
+			    statement of what the site offers — it never changes with the
+			    night's pick, so the page keeps one descriptive heading; the
+			    pick below is a secondary heading. Styled as the quiet
+			    one-liner it always was. */}
+			<h1
+				className="mb-4 max-w-prose text-sm font-normal text-neutral-600"
+				data-testid="home-tagline"
+			>
 				{t("tagline")}
-			</p>
+			</h1>
 			{home.tonightsStory ? (
 				<section aria-labelledby="tonights-story">
-					{/* The h1 the page never had (the critique's heading finding):
-					    a real heading that carries its own weight — the STORY
-					    below it is the page's dominant object, per the Overview
-					    principle that only the story may be prominent. */}
-					<h1 id="tonights-story" className="text-lg font-semibold">
+					{/* A heading that carries its own weight — the STORY below it
+					    is the page's dominant object, per the Overview principle
+					    that only the story may be prominent. A secondary heading:
+					    the h1 above is the stable description of the site. */}
+					<h2 id="tonights-story" className="text-lg font-semibold">
 						{t("tonightsStory")}
-					</h1>
+					</h2>
 					<p className="mt-1 text-sm text-neutral-500">{t("tonightLead")}</p>
 					{/* Sanctioned Warmth (DESIGN.md Named Rules): the one warm
 					    surface in daylight. Duration leads the meta line —
@@ -130,14 +146,14 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 							/>
 						</Link>
 						<div className="min-w-0 sm:flex-1">
-							<h2 className="text-2xl font-semibold leading-tight tracking-tight">
+							<h3 className="text-2xl font-semibold leading-tight tracking-tight">
 								<Link
 									href={tonightHref ?? storiesBase}
 									className="inline-flex min-h-11 items-center hover:underline"
 								>
 									{home.tonightsStory.i18n.title}
 								</Link>
-							</h2>
+							</h3>
 							<p className="mt-2 text-sm text-neutral-600">
 								{home.tonightsStory.totalMinutes !== null && (
 									<>

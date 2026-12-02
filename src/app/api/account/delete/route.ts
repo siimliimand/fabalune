@@ -20,14 +20,24 @@ export async function POST(request: Request): Promise<Response> {
 		return refused;
 	}
 
+	// One better-auth session read serves both the user id and the session's
+	// creation time (the recent-sign-in gate). better-auth is constructed per
+	// request from the request's environment (design decision 9); null means
+	// anonymous.
+	let sessionRead: Promise<
+		Awaited<ReturnType<ReturnType<typeof getAuth>["api"]["getSession"]>>
+	> | null = null;
+	const readSession = () => {
+		sessionRead ??= getAuth(env).api.getSession({ headers: request.headers });
+		return sessionRead;
+	};
+
 	const deps: DeleteAccountDeps = {
 		db: getDb(),
-		getSession: async () => {
-			// better-auth is constructed per request from the request's
-			// environment (design decision 9); null means anonymous.
-			const auth = getAuth(env);
-			const session = await auth.api.getSession({ headers: request.headers });
-			return session?.user?.id ?? null;
+		getSession: async () => (await readSession())?.user?.id ?? null,
+		getSessionCreatedAt: async () => {
+			const createdAt = (await readSession())?.session?.createdAt;
+			return createdAt ? new Date(createdAt).getTime() : null;
 		},
 	};
 

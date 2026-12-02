@@ -147,6 +147,7 @@ describe("coverUrlsFor", () => {
 			large: `${BASE}/covers/en/oz-e03-1200.webp?v=7`,
 			og: `${BASE}/covers/en/oz-e03-og.jpg?v=7`,
 			artwork: `${BASE}/covers/en/oz-e03-512.webp?v=7`,
+			srcSet: `${BASE}/covers/en/oz-e03-512.webp?v=7 512w, ${BASE}/covers/en/oz-e03-768.webp?v=7 768w, ${BASE}/covers/en/oz-e03-1200.webp?v=7 1200w`,
 			alt: "An alt",
 		});
 	});

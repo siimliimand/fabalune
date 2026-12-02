@@ -16,6 +16,7 @@ import { StoryCard } from "@/components/story/StoryCard";
 import { displayMinutes } from "@/db/queries/content";
 import type { Lang } from "@/lib/languages";
 import { isLang } from "@/lib/languages";
+import { pagePath } from "@/lib/pages";
 import { coverUrlsFor, listingCover, resolvePublishedCover } from "@/lib/player/artwork";
 import { getPublicAudioBaseUrl, resolveCoverOgUrl } from "@/lib/player/artwork-server";
 import { getPlayerStrings } from "@/lib/player/page-strings";
@@ -24,6 +25,7 @@ import { audiobookNode, breadcrumbNode } from "@/lib/seo/jsonld";
 import { collectionVersionPaths, socialMetadata, storyVersionPaths } from "@/lib/seo/page-metadata";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 import { getCollectionPage, getStoryPage } from "@/lib/stories";
+import { HubView, hubMetadata } from "./hub";
 
 export async function generateStaticParams() {
 	return [];
@@ -48,7 +50,25 @@ export async function generateMetadata({
 			return {};
 		}
 		const origin = await getSiteUrl();
-		const title = page.i18n.seoTitle ?? page.i18n.title;
+		// A tale's title names its listening length and ages, so titles differ
+		// from page to page (task 3.8); books and tales without a known
+		// length keep the editorial SEO title.
+		const metaT = await getTranslations({ locale: lang, namespace: "story" });
+		const tuneMinutes = page.chapters.map(({ audio, i18n }) =>
+			displayMinutes(audio?.durationS ?? null, i18n.estMinutes),
+		);
+		const tuneTotal = tuneMinutes.every((minutes) => minutes === null)
+			? null
+			: tuneMinutes.reduce<number>((sum, minutes) => sum + (minutes ?? 0), 0);
+		const title =
+			page.story.type === "tale" && tuneTotal !== null
+				? metaT("seoTitleTale", {
+						title: page.i18n.title,
+						minutes: tuneTotal,
+						min: page.story.ageMin,
+						max: page.story.ageMax,
+					})
+				: (page.i18n.seoTitle ?? page.i18n.title);
 		const description = page.i18n.seoDesc ?? page.i18n.summary;
 		const metadata: Metadata = {
 			title,
@@ -81,6 +101,9 @@ export async function generateMetadata({
 			metadata.robots = { index: false, follow: false };
 		}
 		return metadata;
+	}
+	if (resolved === "browse") {
+		return hubMetadata(lang, slug);
 	}
 	if (resolved === "collections") {
 		const page = await getCollectionPage(lang, slug);
@@ -143,6 +166,9 @@ export default async function StoryPage({
 	if (resolved === "collections") {
 		return <CollectionHub lang={lang} slug={slug} />;
 	}
+	if (resolved === "browse") {
+		return <HubView lang={lang} slug={slug} />;
+	}
 	return <StoryOrBook lang={lang} slug={slug} storiesBase={sectionPath(lang, "stories")} />;
 }
 
@@ -161,9 +187,10 @@ async function StoryOrBook({
 	}
 	const t = await getTranslations("story");
 	const betaT = await getTranslations("beta");
+	const disclosureT = await getTranslations("disclosure");
 	const favT = await getTranslations("account");
 	const isBook = page.story.type === "book";
-	const policyHref = `/${lang}/editorial-policy`;
+	const policyHref = pagePath(lang, "editorial-policy");
 	const origin = await getSiteUrl();
 	const pageHref = `${storiesBase}/${slug}`;
 	// The published cover (own story_i18n cover or none), as URLs; null → no
@@ -181,6 +208,14 @@ async function StoryOrBook({
 	];
 
 	const episodeHref = (number: number) => `${storiesBase}/${slug}/${number}`;
+
+	const storyFacts = [
+		page.story.originalAuthor ? t("originalBy", { author: page.story.originalAuthor }) : null,
+		page.story.sourceCollection ? t("fromSource", { source: page.story.sourceCollection }) : null,
+		page.i18n.reviewedBy ? t("reviewedBy", { name: page.i18n.reviewedBy }) : null,
+	]
+		.filter((part): part is string => part !== null)
+		.join(" · ");
 
 	// The audiobook's free/paid reality: a tale is fully free; a book is
 	// free only when every chapter of the language version is (design
@@ -215,6 +250,18 @@ async function StoryOrBook({
 					durationSeconds: totalAudioSeconds > 0 ? totalAudioSeconds : null,
 					isAccessibleForFree,
 					image: coverUrls ? { contentUrl: coverUrls.large, caption: coverUrls.alt } : null,
+					origin,
+					datePublished: new Date(page.i18n.publishedAt ?? page.story.createdAt).toISOString(),
+					dateModified: new Date(page.i18n.updatedAt ?? page.story.updatedAt).toISOString(),
+					ageMin: page.story.ageMin,
+					ageMax: page.story.ageMax,
+					genre: t("genre"),
+					basedOn: page.story.sourceCollection
+						? { name: page.story.sourceCollection, author: page.story.originalAuthor }
+						: null,
+					editor: page.i18n.editedBy,
+					reviewer: page.i18n.reviewedBy,
+					narrationStatement: disclosureT("narrated"),
 				})}
 			/>
 			<JsonLd node={breadcrumbNode(origin, breadcrumbs)} />
@@ -254,7 +301,18 @@ async function StoryOrBook({
 				{" · "}
 				{t("ages", { min: page.story.ageMin, max: page.story.ageMax })}
 			</p>
-			{coverUrls && <CoverImage src={coverUrls.large} alt={coverUrls.alt} />}
+			{/* The page's plain-text facts (seo-discovery "Story facts"): where
+			    the story comes from and who vouched for this language version —
+			    server-rendered, before the story text, so readers and crawlers
+			    alike meet them first. */}
+			{storyFacts && (
+				<p className="mt-1 text-sm text-neutral-500" data-testid="story-facts">
+					{storyFacts}
+				</p>
+			)}
+			{coverUrls && (
+				<CoverImage src={coverUrls.large} srcSet={coverUrls.srcSet} alt={coverUrls.alt} />
+			)}
 			<OtherLanguages
 				lang={lang}
 				versions={storyVersionPaths(page.siblings, (siblingLang) =>
@@ -313,7 +371,7 @@ async function StoryOrBook({
 					</ul>
 				</section>
 			) : (
-				<section className="mt-6" aria-label={t("readAloud")}>
+				<section className="mt-6" aria-labelledby="story-text">
 					{page.chapters[0]?.audio ? (
 						<Player
 							assetId={page.chapters[0].audio.id}
@@ -333,6 +391,12 @@ async function StoryOrBook({
 					) : (
 						<p className="mt-4 text-sm text-neutral-500">{t("audioPending")}</p>
 					)}
+					{/* The text's own heading (seo-discovery "Story facts"): screen
+					    readers and crawlers get a landmark between the player and
+					    the words; sighted readers need no extra label. */}
+					<h2 id="story-text" className="sr-only">
+						{t("theStory")}
+					</h2>
 					<div className="mt-4 max-w-prose space-y-4 text-lg leading-relaxed text-neutral-900">
 						<Paragraphs md={page.chapters[0]?.i18n.textMd ?? ""} />
 					</div>
@@ -348,6 +412,7 @@ async function StoryOrBook({
 				reviewedBy={page.i18n.reviewedBy}
 				policyHref={policyHref}
 				hasCover={coverUrls !== null}
+				isBook={isBook}
 			/>
 
 			{page.related.length > 0 && (

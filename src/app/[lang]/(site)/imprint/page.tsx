@@ -7,7 +7,8 @@ import {
 	type OperatorBlock,
 	OperatorCard,
 } from "@/components/legal/LegalArticle";
-import { isLang } from "@/lib/languages";
+import { ENABLED_LANGUAGES, isLang } from "@/lib/languages";
+import { pageLanguagePaths, pagePath } from "@/lib/pages";
 import { socialMetadata } from "@/lib/seo/page-metadata";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 
@@ -35,7 +36,8 @@ export async function generateMetadata({
 		description,
 		...socialMetadata({
 			origin,
-			path: `/${lang}/imprint`,
+			path: pagePath(lang, "imprint"),
+			versions: pageLanguagePaths("imprint", ENABLED_LANGUAGES),
 			title: `${t("title")} — Fabaluna`,
 			description,
 			lang,

@@ -761,3 +761,17 @@ Code-side fixes from the 2026-12-01 code-quality and security review are in the 
 5. **Production confirmation.** Mutating `pnpm pipeline` / `pnpm email` / `pnpm metrics` commands against production ask for the environment name on a TTY; pass `--yes` in non-interactive use.
 6. **`/dev` pages** now 404 on production (they render only in development and on staging). The Phase 5 device checklist's `/dev/stream-test` step therefore runs on staging; C13 task 5.4's "against production" wording needs that adjustment.
 7. **New rate-limit binding** `LISTEN_LIMITER` (60 requests / 60 s per IP on `/api/listen`) deploys with the next Worker deploy; no dashboard step.
+
+## Site review fixes (fix-site-review-findings, 2026-12-02)
+
+Code-side fixes from the 2026-12-02 five-area review are in the working tree (`openspec/changes/fix-site-review-findings/`). Owner steps, **in this order**:
+
+1. **Zone (Cloudflare dashboard).** (a) Single Redirect: `www.fabaluna.com/*` → `https://fabaluna.com/${1}`, 301. (b) Attach the custom domain `media.fabaluna.com` to the public audio bucket and add a Cache Rule for that host (Edge TTL 1 year, Browser TTL 1 year; files are versioned by `?v=`).
+2. **Cover sizes BEFORE the page code deploys.** The pages now reference a 768 px cover. For every published cover, staging first, then production: `pnpm pipeline cover --backfill-sizes` (per story and language). Skipping this gives phones a 404 for the 768 entry.
+3. **German slugs.** `pnpm pipeline rename-slug <old> <new> --lang de --dry-run`, then without `--dry-run`, staging first, using the confirmed map in `design.md` Decision 1. Verify the page, its sitemap entry, hreflang and the cover.
+4. **Migrations.** `0009` (two indexes) and `0010` (`story_i18n.published_at` / `updated_at`, backfilled from the story's dates) apply with the normal deploy.
+5. **Media host cutover.** Set `PUBLIC_AUDIO_BASE_URL=https://media.fabaluna.com` (staging, then production secrets) and build with the repository variable `CSP_MEDIA_ORIGINS=https://media.fabaluna.com`, which narrows `media-src`/`img-src` from the `*.r2.dev` wildcard. Check a cover, an audio file and the podcast feed on staging first.
+6. **Launch variable.** At C13 5.2 set the repository variable `PRODUCTION_LAUNCHED=true`. The "Deploy production" workflow then builds with indexing on and the confirm phrase becomes `deploy production`; it fails the run if the live `robots.txt` still says `Disallow: /`.
+7. **Secrets.** `EMAIL_UNSUBSCRIBE_SECRET` in staging and production. After Paddle and Google callbacks move to the apex domain, set `workers_dev: false` (until then `*.workers.dev` answers with a 301 to the canonical host, except webhooks and OAuth callbacks).
+8. **New rate-limit bindings** `STREAM_LIMITER` and `DATA_LIMITER` deploy with the Worker; no dashboard step.
+9. **Search Console / Bing:** submit `https://fabaluna.com/sitemap.xml` (the index; the per-language sitemaps stay as they are).

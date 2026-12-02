@@ -49,6 +49,7 @@ describe("crawlerPolicy", () => {
 			expect(rule.disallow).toEqual(rules[0]?.disallow);
 		}
 		expect(policy.sitemap).toEqual([
+			"https://fabaluna.com/sitemap.xml",
 			"https://fabaluna.com/en/sitemap.xml",
 			"https://fabaluna.com/de/sitemap.xml",
 		]);
@@ -66,5 +67,37 @@ describe("crawlerPolicy", () => {
 		}
 		expect(rules.some((rule) => rule.userAgent === "GPTBot")).toBe(true);
 		expect(rules.some((rule) => rule.userAgent === "Google-Extended")).toBe(true);
+	});
+});
+
+describe("named AI crawlers (fix-site-review-findings 3.3)", () => {
+	it("names every search, retrieval and training agent, none blocked", () => {
+		for (const agent of [
+			"GPTBot",
+			"OAI-SearchBot",
+			"ChatGPT-User",
+			"ClaudeBot",
+			"Claude-SearchBot",
+			"Claude-User",
+			"PerplexityBot",
+			"Perplexity-User",
+			"Google-Extended",
+			"Applebot-Extended",
+			"CCBot",
+			"Bytespider",
+			"meta-externalagent",
+		]) {
+			expect(AI_CRAWLERS as readonly string[]).toContain(agent);
+		}
+		const { rules } = crawlerPolicy({
+			allowIndexing: true,
+			origin: "https://fabaluna.com",
+			languages: ["en"],
+		}) as { rules: Array<{ userAgent: string; allow?: string; disallow?: string | string[] }> };
+		for (const rule of rules) {
+			expect(rule.allow).toBe("/");
+			expect(rule.disallow).not.toContain("/");
+			expect(rule.disallow).toContain("/account");
+		}
 	});
 });

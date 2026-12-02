@@ -98,8 +98,23 @@ body {
 [data-bedtime="on"] .bedtime-scope .text-green-900 {
 	color: #92ae93;
 }
+[data-bedtime="on"] .bedtime-scope .text-red-600 {
+	color: #b8786c;
+}
 [data-bedtime="on"] .bedtime-scope .text-red-700 {
 	color: #c08a80;
+}
+[data-bedtime="on"] .bedtime-scope .text-green-700 {
+	color: #8aa68b;
+}
+[data-bedtime="on"] .bedtime-scope .hover\:text-neutral-900:hover {
+	color: #b3a99c;
+}
+[data-bedtime="on"] .bedtime-scope .hover\:border-neutral-400:hover {
+	border-color: #5a5148;
+}
+[data-bedtime="on"] .bedtime-scope .hover\:border-neutral-500:hover {
+	border-color: #80766a;
 }
 [data-bedtime="on"] .bedtime-scope .text-white {
 	color: #b3a99c;

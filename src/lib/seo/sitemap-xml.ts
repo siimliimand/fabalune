@@ -11,6 +11,7 @@
  */
 
 import { DEFAULT_LANG, isLang, type Lang } from "../languages";
+import { pagePath } from "../pages";
 import { coverAssetUrl } from "../player/artwork";
 import { sectionPath } from "../sections";
 import { siteUrl } from "./site-url";
@@ -99,6 +100,27 @@ export function sitemapXml(entries: readonly SitemapEntry[]): string {
 }
 
 /**
+ * The sitemap index: one `<sitemap>` per enabled language's sitemap, for
+ * Search Console and Bing (seo-discovery "Sitemap discovery"). The
+ * per-language sitemaps stay the units of content.
+ */
+export function sitemapIndexXml(origin: string, languages: readonly string[]): string {
+	const items = languages
+		.map(
+			(lang) =>
+				`\t<sitemap>\n\t\t<loc>${escapeXml(siteUrl(origin, `/${lang}/sitemap.xml`))}</loc>\n\t</sitemap>`,
+		)
+		.join("\n");
+	return [
+		`<?xml version="1.0" encoding="UTF-8"?>`,
+		`<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
+		items,
+		`</sitemapindex>`,
+		"",
+	].join("\n");
+}
+
+/**
  * Every indexable page of one language, in sitemap order: the language
  * home, the catalog, the collection hubs, the story and episode pages, and
  * the static About / editorial-policy / legal pages (terms, privacy,
@@ -110,7 +132,12 @@ export function sitemapXml(entries: readonly SitemapEntry[]): string {
 export function languageSitemapEntries(
 	origin: string,
 	lang: string,
-	pages: { stories: readonly IndexableStory[]; hubs: readonly IndexableHub[] },
+	pages: {
+		stories: readonly IndexableStory[];
+		hubs: readonly IndexableHub[];
+		/** Root-relative addresses of the length/age hubs worth indexing (3+ stories). */
+		browse?: readonly string[];
+	},
 	storyPath: StoryPathResolver = defaultStoryPath,
 	/** The public audio base URL cover files live under; null lists no images. */
 	coverBase: string | null = null,
@@ -120,9 +147,16 @@ export function languageSitemapEntries(
 	const storiesBase = sectionPath(lang as Lang, "stories");
 	const collectionsBase = sectionPath(lang as Lang, "collections");
 
+	// The listing pages change when their newest content does: lastmod is the
+	// latest story or hub date (absent when the language has no content yet).
+	const newest = Math.max(
+		...pages.stories.map((story) => story.updatedAt),
+		...pages.hubs.map((hub) => hub.createdAt),
+	);
+	const listingLastModified = Number.isFinite(newest) ? new Date(newest) : undefined;
 	const entries: SitemapEntry[] = [
-		{ url: siteUrl(origin, `/${lang}`) },
-		{ url: siteUrl(origin, storiesBase) },
+		{ url: siteUrl(origin, `/${lang}`), lastModified: listingLastModified },
+		{ url: siteUrl(origin, storiesBase), lastModified: listingLastModified },
 	];
 
 	for (const hub of pages.hubs) {
@@ -130,6 +164,10 @@ export function languageSitemapEntries(
 			url: siteUrl(origin, `${collectionsBase}/${hub.slug}`),
 			lastModified: new Date(hub.createdAt),
 		});
+	}
+
+	for (const path of pages.browse ?? []) {
+		entries.push({ url: siteUrl(origin, path), lastModified: listingLastModified });
 	}
 
 	for (const story of pages.stories) {
@@ -180,13 +218,13 @@ export function languageSitemapEntries(
 	}
 
 	entries.push(
-		{ url: siteUrl(origin, `/${lang}/about`) },
-		{ url: siteUrl(origin, `/${lang}/editorial-policy`) },
+		{ url: siteUrl(origin, pagePath(lang, "about")) },
+		{ url: siteUrl(origin, pagePath(lang, "editorial-policy")) },
 	);
 	// The legal pages (add-legal-pages) are indexable public static pages,
 	// timestamp-less like the other static entries.
 	for (const page of ["terms", "privacy", "refund", "imprint"] as const) {
-		entries.push({ url: siteUrl(origin, `/${lang}/${page}`) });
+		entries.push({ url: siteUrl(origin, pagePath(lang, page)) });
 	}
 	return entries;
 }

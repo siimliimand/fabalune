@@ -8,6 +8,7 @@
 	},
 	"nav": {
 		"siteName": "Fabaluna",
+		"main": "Hauptnavigation",
 		"home": "Start",
 		"stories": "Geschichten",
 		"about": "Über uns",
@@ -19,24 +20,69 @@
 		"account": "Konto",
 		"language": "Sprache",
 		"allLanguages": "Alle Sprachen",
-		"footerNote": "Klassische Märchen und Bücher, neu erzählt für Fabaluna und mit KI-Stimmen unter menschlicher redaktioneller Prüfung gelesen."
+		"footerNote": "Klassische Märchen und Bücher, neu erzählt für Fabaluna und von KI-Stimmen unter menschlicher redaktioneller Prüfung gelesen."
 	},
 	"home": {
-		"tagline": "Klassische Gutenachtgeschichten für Kinder, neu erzählt und vorgelesen – von Menschen geprüft, mit KI-Stimmen gesprochen.",
+		"tagline": "Klassische Gutenachtgeschichten für Kinder, neu erzählt und vorgelesen – von Menschen geprüft, gelesen von KI-Stimmen.",
 		"tonightsStory": "Die Geschichte des Abends",
 		"tonightLead": "Eine Gutenacht-Auswahl aus unserem Regal, jede Nacht neu gewählt.",
 		"highlights": "Weitere Geschichten",
 		"browseAll": "Alle Geschichten ansehen",
 		"listen": "Anhören",
 		"metaTitle": "Fabaluna — klassische Geschichten für Kinder, vorgelesen",
-		"metaDescription": "Gemeinfreie Klassiker, neu erzählt für Kinder und mit KI-Stimmen gelesen. Jeden Abend eine neue Gutenacht-Geschichte.",
+		"metaDescription": "Gemeinfreie Klassiker, neu erzählt für Kinder und gelesen von KI-Stimmen. Jeden Abend eine Gutenacht-Geschichte zur Auswahl.",
 		"empty": "Die Geschichten werden noch vorbereitet. Bitte schauen Sie bald wieder vorbei."
+	},
+	"hubs": {
+		"browseBy": "Nach Dauer und Alter stöbern",
+		"byLength": "Nach Dauer",
+		"byAge": "Nach Alter",
+		"empty": "Hier gibt es noch keine Geschichten – schauen Sie bald wieder vorbei.",
+		"items": {
+			"short": {
+				"title": "Kurze Gutenachtgeschichten",
+				"label": "Unter 6 Minuten",
+				"intro": "Geschichten, die in weniger als sechs Minuten zu Ende sind – für die Abende, an denen es schon spät ist, oder wenn ein kleiner Zuhörer noch eine einzige möchte, bevor das Licht ausgeht. Jede Geschichte zeigt ihre genaue Hördauer und das passende Alter.",
+				"description": "Kurze Gutenachtgeschichten für Kinder, jeweils unter 6 Minuten Hördauer. Gelesen von KI-Stimmen, mit dem passenden Alter zu jeder Geschichte."
+			},
+			"medium": {
+				"title": "Gutenachtgeschichten von 6 bis 10 Minuten",
+				"label": "6 bis 10 Minuten",
+				"intro": "Die klassische Gutenachtlänge: lang genug für ein ganzes Märchen mit Anfang, Mitte und Ende, kurz genug, um fertig zu sein, bevor die müden Augen zufallen. Jede Geschichte nennt ihre Hördauer und ihr Alter.",
+				"description": "Klassische Gutenachtgeschichten von 6 bis 10 Minuten für Kinder: ganze Märchen, gelesen von KI-Stimmen, mit Hördauer und passendem Alter."
+			},
+			"long": {
+				"title": "Längere Gutenachtgeschichten",
+				"label": "Über 10 Minuten",
+				"intro": "Längere Märchen und Kinderbücher für Kinder, die es sich gern gemütlich machen – gut für Autofahrten, ruhige Nachmittage und Abende, die ein bisschen mehr Geschichte brauchen. Bücher sind in Folgen aufgeteilt, sodass Sie dort weitermachen, wo Sie aufgehört haben.",
+				"description": "Längere Klassiker und Kinderbücher mit über 10 Minuten Hördauer, gelesen von KI-Stimmen in Folgen, bei denen Sie dort weiterhören, wo Sie stehen blieben."
+			},
+			"ages3to5": {
+				"title": "Gutenachtgeschichten für Kinder von 3 bis 5 Jahren",
+				"label": "3 bis 5 Jahre",
+				"intro": "Sanfte, vertraute Märchen für die jüngsten Zuhörer: klare Handlung, viele Wiederholungen und ein ruhiges Ende. Jede Geschichte nennt das passende Alter, damit Sie nach Ihrem Kind wählen und nicht raten müssen.",
+				"description": "Klassische Gutenachtgeschichten für Kinder von 3 bis 5 Jahren: sanfte Märchen mit klarer Handlung, gelesen von KI-Stimmen, mit Hördauer."
+			},
+			"ages6to8": {
+				"title": "Gutenachtgeschichten für Kinder von 6 bis 8 Jahren",
+				"label": "6 bis 8 Jahre",
+				"intro": "Klassische Märchen mit etwas mehr Abenteuer für Kinder, die längeren Handlungen folgen und fragen, wie es weitergeht. Hören Sie gemeinsam zu, oder lassen Sie ein sicheres Lesekind im Text mitlesen.",
+				"description": "Klassische Geschichten für Kinder von 6 bis 8 Jahren: Märchen mit mehr Abenteuer, gelesen von KI-Stimmen, mit Hördauer in Minuten."
+			},
+			"ages9to12": {
+				"title": "Geschichten für Kinder von 9 bis 12 Jahren",
+				"label": "9 bis 12 Jahre",
+				"intro": "Kinderbücher und ausführlichere Klassiker für ältere Kinder – Abenteuer, denen man Abend für Abend folgt. Der Text bleibt kostenlos lesbar, und jedes Kapitel wird vorgelesen.",
+				"description": "Klassische Kinderbücher und Geschichten für 9 bis 12 Jahre, gelesen von KI-Stimmen in Folgen, der Text ist kostenlos lesbar."
+			}
+		}
 	},
 	"catalog": {
 		"title": "Alle Geschichten",
 		"lead": "Jedes Märchen und jedes Buch auf Fabaluna, kostenlos zum Lesen.",
 		"leadTales": "Jedes Märchen auf Fabaluna, kostenlos zum Lesen.",
 		"leadBooks": "Jedes Buch auf Fabaluna, kostenlos zum Lesen.",
+		"metaDescription": "Klassische Märchen und Gutenachtgeschichten für Kinder, mit Hörzeit in Minuten und passendem Alter. Gelesen von KI-Stimmen, kostenlos zum Anhören.",
 		"countNone": "Noch keine Geschichten",
 		"countOne": "1 Geschichte",
 		"countMany": "{count} Geschichten",
@@ -77,6 +123,12 @@
 		"typeTale": "Märchen",
 		"typeBook": "Buch",
 		"ages": "{min}–{max} Jahre",
+		"genre": "Klassische Kindergeschichte",
+		"seoTitleTale": "{title} – Gutenachtgeschichte, {minutes} Min., ab {min} Jahren",
+		"fromSource": "Nach {source}",
+		"originalBy": "Original von {author}",
+		"reviewedBy": "Geprüft von {name}",
+		"theStory": "Die Geschichte",
 		"minutes": "Etwa {minutes} Minuten Hörzeit",
 		"minutesApprox": "ca. {minutes} Min.",
 		"noLengthEstimate": "Hördauer wird noch bekannt gegeben",
@@ -99,14 +151,18 @@
 		"relatedStories": "Ähnliche Geschichten",
 		"inThisCollection": "Geschichten aus dieser Sammlung",
 		"collectionEmpty": "Noch keine Geschichten in dieser Sammlung.",
+		"breadcrumbLabel": "Brotkrumen-Navigation",
 		"breadcrumbHome": "Start",
 		"breadcrumbStories": "Geschichten"
 	},
 	"player": {
 		"fallback": "Ihr Browser unterstützt das Audio-Element nicht.",
-		"narrationNote": "Gelesen mit KI-Stimmen.",
+		"narrationNote": "Gelesen von KI-Stimmen.",
 		"play": "Abspielen",
 		"pause": "Pause",
+		"resume": "Fortsetzen",
+		"skipBack": "15 Sekunden zurück",
+		"skipForward": "15 Sekunden vor",
 		"seek": "Spulen",
 		"sleep": "Einschlaf-Timer",
 		"sleepOff": "Aus",
@@ -138,10 +194,11 @@
 	},
 	"disclosure": {
 		"title": "Über diese Geschichte",
+		"titleBook": "Über dieses Buch",
 		"retoldEditedBy": "Gemeinfreier Klassiker, neu erzählt mit KI und redigiert von {name}.",
 		"retoldEditedReviewedBy": "Gemeinfreier Klassiker, neu erzählt mit KI, redigiert und geprüft von {name}.",
 		"retold": "Gemeinfreier Klassiker, neu erzählt mit KI.",
-		"narrated": "Gelesen mit KI-Stimmen.",
+		"narrated": "Gelesen von KI-Stimmen.",
 		"illustration": "Illustration mit KI erstellt und von einem Menschen geprüft.",
 		"reviewedBy": "Geprüft von {name}",
 		"policyLink": "Wie wir redigieren"
@@ -149,7 +206,7 @@
 	"about": {
 		"title": "Über Fabaluna",
 		"paragraphs": [
-			"Fabaluna bringt die klassischen Geschichten der Gemeinfreiheit zu den Familien von heute: Märchen und Abenteuerbücher, Gutenacht-Favoriten — neu erzählt in frischer, klarer Sprache für Kinder und mit KI-Stimmen vorgelesen.",
+			"Fabaluna bringt die klassischen Geschichten der Gemeinfreiheit zu den Familien von heute: Märchen und Abenteuerbücher, Gutenacht-Favoriten — neu erzählt in frischer, klarer Sprache für Kinder und gelesen von KI-Stimmen.",
 			"Jede Geschichte auf Fabaluna stammt aus einer geprüften gemeinfreien Quelle, wird als neues Werk neu erzählt statt kopiert, und durchläuft eine menschliche redaktionelle Prüfung, bevor sie erscheint. Jede Geschichtsseite trägt einen „Über diese Geschichte“-Hinweis, der sagt, wer die Fassung geprüft hat, die Sie lesen.",
 			"Fabaluna ist ein kleines, unabhängiges Projekt. Es gibt keine Werbung und keine Tracker; Konten sind für Erwachsene, und das Audio kennzeichnet seine KI-Stimmen überall, wo es spielt."
 		]
@@ -192,9 +249,11 @@
 		"signOut": "Abmelden",
 		"deleteTitle": "Konto löschen",
 		"deleteBody": "Das Löschen Ihres Kontos entfernt Ihre Favoriten, Ihre gespeicherten Hörpositionen und Ihre E-Mail-Einstellungen aus unserer Datenbank und vergisst, welche Ereignisse Ihre waren. Dies kann nicht rückgängig gemacht werden.",
-		"deleteConfirmLabel": "Tippen Sie {email} zur Bestätigung",
+		"deleteConfirmLabel": "Geben Sie {email} ein",
 		"deleteButton": "Mein Konto löschen",
 		"deleting": "Wird gelöscht…",
+		"deleteReauthRequired": "Aus Sicherheitsgründen müssen Sie sich erneut anmelden, bevor Sie Ihr Konto löschen können. Melden Sie sich an; danach kehren Sie hierher zurück und können das Konto löschen.",
+		"deleteReauthButton": "Erneut anmelden",
 		"deleteCancelFirst": "Ihr Abo ist noch aktiv. Bitte kündigen Sie es zuerst, und löschen Sie dann Ihr Konto.",
 		"deleteError": "Das Konto konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
 		"favoriteRemove": "Aus Favoriten entfernen",
@@ -209,8 +268,8 @@
 	},
 	"feed": {
 		"channelTitle": "Fabaluna — Klassische Geschichten für Kinder",
-		"showDescription": "Klassische gemeinfreie Märchen, neu erzählt für Kinder und mit KI-Stimmen unter menschlicher redaktioneller Prüfung gelesen. Jede Folge ist eine vollständige Geschichte, kostenlos zum Anhören. Die gesamte Bibliothek aus Märchen und Kapitelbüchern finden Sie auf fabaluna.com.",
-		"episodeDescription": "{summary}\n\nLesen Sie die Geschichte und hören Sie sie auf {url}. Neu erzählt und gelesen mit KI-Stimmen, geprüft von einem menschlichen Redakteur."
+		"showDescription": "Klassische gemeinfreie Märchen, neu erzählt für Kinder und von KI-Stimmen unter menschlicher redaktioneller Prüfung gelesen. Jede Folge ist eine vollständige Geschichte, kostenlos zum Anhören. Die gesamte Bibliothek aus Märchen und Kapitelbüchern finden Sie auf fabaluna.com.",
+		"episodeDescription": "{summary}\n\nLesen Sie die Geschichte und hören Sie sie auf {url}. Neu erzählt und gelesen von KI-Stimmen, geprüft von einem menschlichen Redakteur."
 	},
 	"unsubscribe": {
 		"confirmTitle": "Abmeldung bestätigen",
@@ -233,7 +292,7 @@
 				"heading": "Was Fabaluna ist",
 				"paragraphs": [
 					"Fabaluna ist eine Sammlung klassischer Kindergeschichten: Märchen und Bücher, deren Originaltexte gemeinfrei sind, neu erzählt für die Familien von heute und als Audio gelesen. Jede Geschichtsseite verzeichnet die Quelle, auf der ihre Neuerzählung beruht.",
-					"Sämtliches Audio auf Fabaluna wird mit KI-Stimmen gelesen und vor der Veröffentlichung von einem menschlichen Redakteur geprüft. Wir kennzeichnen das auf jeder Seite — KI-generiertes Lesen wird nie als menschliche Darbietung ausgegeben."
+					"Sämtliches Audio auf Fabaluna wird von KI-Stimmen gelesen und vor der Veröffentlichung von einem menschlichen Redakteur geprüft. Wir kennzeichnen das auf jeder Seite — KI-generiertes Lesen wird nie als menschliche Darbietung ausgegeben."
 				]
 			},
 			{
@@ -247,8 +306,8 @@
 			{
 				"heading": "Kostenlose Geschichten und bezahlte Abos",
 				"paragraphs": [
-					"Eine wechselnde Auswahl von Geschichten ist kostenlos anhörbar. Fabaluna bietet zusätzlich bezahlte Abos an, die das gesamte Angebot freischalten. Preise und was kostenlos oder bezahlt ist, entscheidet der Dienst — nie der Kunde im Checkout.",
-					"Abos werden über Paddle abgerechnet, das als Händler des Rekords auftritt: Paddle verarbeitet Zahlung, Rechnung und anfallende Steuern sowie Rückerstattungen. Die Kündigung erfolgt in Selbstbedienung und stoppt künftige Abbuchungen. Die Rückerstattungsrichtlinien unter /refund beschreiben Ihre Geld-zurück-Ansprüche."
+					"Jedes Märchen ist kostenlos anhörbar, ebenso die ersten Kapitel jedes Buches. Fabaluna bietet zusätzlich bezahlte Abos an, die alle Kapitel aller Bücher freischalten. Preise und was kostenlos oder bezahlt ist, entscheidet der Dienst — nie der Kunde im Checkout.",
+					"Abos werden über Paddle abgerechnet, das als Händler des Rekords auftritt: Paddle verarbeitet Zahlung, Rechnung und anfallende Steuern sowie Rückerstattungen. Die Kündigung erfolgt in Selbstbedienung und stoppt künftige Abbuchungen. Die [Rückerstattungsrichtlinien](page:refund) beschreiben Ihre Geld-zurück-Ansprüche."
 				]
 			},
 			{

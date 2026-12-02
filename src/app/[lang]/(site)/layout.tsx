@@ -58,7 +58,7 @@ export default async function SiteLayout({
 					{t("siteName")}
 				</Link>
 				<div className="ml-auto flex items-center gap-3">
-					<nav aria-label={t("stories")} className="flex gap-3 text-sm">
+					<nav aria-label={t("main")} className="flex gap-3 text-sm">
 						<Link href={storiesHref} className="inline-flex min-h-11 items-center hover:underline">
 							{t("stories")}
 						</Link>

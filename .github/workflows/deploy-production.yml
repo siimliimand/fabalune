@@ -11,6 +11,14 @@
 # workflow dispatch is for pre-launch use or an emergency re-close of
 # indexing (the launch sweep's robots.txt check exposes the state either way).
 #
+# LAUNCHED POSTURE (fix-site-review-findings task 1.7): once the owner sets the
+# repository VARIABLE `PRODUCTION_LAUNCHED=true` at launch (C13 5.2), the
+# workflow's build sets ALLOW_INDEXING=true, so a dispatch can no longer take
+# a launched site dark by accident, and a post-deploy step fails the run if
+# the live robots.txt still disallows everything. The emergency re-close is
+# then done on purpose: unset the variable first. `CSP_MEDIA_ORIGINS` (a
+# repository variable, optional) pins the media host in the CSP at build time.
+#
 # REPOSITORY SECRETS the owner must create before this workflow can succeed
 # (same pair as deploy-staging.yml; blocked on task 1.x):
 #   - CLOUDFLARE_API_TOKEN  — a Cloudflare API token that may deploy the Worker
@@ -30,7 +38,7 @@ on:
       # launch that de-indexes the live site, so the operator must type the
       # phrase to show they mean it (harden-review-findings 5.1).
       confirm:
-        description: 'Type "deploy dark production" — this build is noindex (de-indexes a launched site)'
+        description: 'Type "deploy dark production" (noindex build) — or "deploy production" once the repository variable PRODUCTION_LAUNCHED is true'
         required: true
         type: string
 
@@ -52,7 +60,7 @@ jobs:
     # Production deploys only from main (harden-review-findings 5.1): a
     # dispatch from any other branch would migrate and deploy unreviewed code.
     # inputs.confirm is compared here, never interpolated into a run: script.
-    if: github.ref == 'refs/heads/main' && inputs.confirm == 'deploy dark production'
+    if: github.ref == 'refs/heads/main' && (inputs.confirm == 'deploy dark production' || (vars.PRODUCTION_LAUNCHED == 'true' && inputs.confirm == 'deploy production'))
     runs-on: ubuntu-latest
     # Generous: chromium install + two OpenNext builds + tests with CI retries.
     timeout-minutes: 40
@@ -139,10 +147,33 @@ jobs:
         run: pnpm exec wrangler d1 migrations apply fabaluna-db --env=production --remote
 
       # Deploy deploys a BUILT app (no internal build), so build first —
-      # same order as plan §12: migrations, then build, then deploy.
+      # same order as plan §12: migrations, then build, then deploy. After
+      # launch the build stays indexable (LAUNCHED POSTURE above); the
+      # expression yields an empty string (flag unset → dark) before launch.
       - name: Build the OpenNext worker
         run: pnpm exec opennextjs-cloudflare build
+        env:
+          ALLOW_INDEXING: ${{ vars.PRODUCTION_LAUNCHED == 'true' && 'true' || '' }}
+          CSP_MEDIA_ORIGINS: ${{ vars.CSP_MEDIA_ORIGINS }}
 
       # The deploy command also populates the page cache (plan §12).
       - name: Deploy to production
         run: pnpm exec opennextjs-cloudflare deploy --env=production
+
+      # A launched production must stay crawlable: fail the run when the live
+      # robots.txt is the pre-launch "Disallow: /" policy. Retries ride out
+      # the edge cache; the file only changes with a deploy.
+      - name: Check production robots.txt (launched sites only)
+        if: vars.PRODUCTION_LAUNCHED == 'true'
+        run: |
+          for attempt in 1 2 3 4 5; do
+            robots="$(curl -fsS https://fabaluna.com/robots.txt || true)"
+            if [ -n "$robots" ] && ! printf '%s\n' "$robots" | grep -qxF 'Disallow: /'; then
+              echo "robots.txt allows crawling"
+              exit 0
+            fi
+            echo "attempt $attempt: robots.txt is empty or disallows everything; retrying"
+            sleep 15
+          done
+          echo "::error::production robots.txt still disallows everything although PRODUCTION_LAUNCHED is true"
+          exit 1

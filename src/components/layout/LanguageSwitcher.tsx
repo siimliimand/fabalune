@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ENABLED_LANGUAGES, LANGUAGE_NAMES, type Lang } from "@/lib/languages";
 import { otherLanguageLinks, staticLanguagePaths } from "@/lib/seo/alternates";
+import { LanguageLinkSync } from "./LanguageLinkSync";
 
 /**
  * The header's language control (add-language-switcher decisions 1–2): a
@@ -9,7 +10,8 @@ import { otherLanguageLinks, staticLanguagePaths } from "@/lib/seo/alternates";
  * ISR pages before hydration. The summary shows the current language's code;
  * the panel lists the OTHER enabled languages (each named in its own
  * language, linked to that language's home — the layout cannot know the
- * current page's equivalent without going dynamic) and "All languages" → the
+ * current page's equivalent without going dynamic; LanguageLinkSync then
+ * re-points them at the page's own translation) and "All languages" → the
  * chooser at `/`. Nothing is stored and nothing is guessed.
  *
  * The locale is pinned explicitly, like SiteFooter's.
@@ -31,6 +33,8 @@ export async function LanguageSwitcher({ lang }: { lang: Lang }) {
 						<Link
 							href={link.href}
 							hrefLang={link.lang}
+							data-language-link={link.lang}
+							data-home-href={link.href}
 							lang={link.lang}
 							className="flex min-h-11 items-center px-3 hover:bg-neutral-100"
 						>
@@ -47,6 +51,7 @@ export async function LanguageSwitcher({ lang }: { lang: Lang }) {
 					</Link>
 				</li>
 			</ul>
+			<LanguageLinkSync />
 		</details>
 	);
 }

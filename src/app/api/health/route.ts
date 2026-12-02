@@ -1,8 +1,11 @@
 /**
  * GET /api/health — deployment health probe.
  *
- * Answers 200 with `status: "ok"` when the database is reachable, 503 with
- * `status: "unhealthy"` otherwise; the body always carries the build version
+ * Answers 200 with `status: "ok"` when the database is reachable and the
+ * scheduled jobs are fresh; 503 with `status: "unhealthy"` when the database
+ * is down, or `status: "degraded"` plus `staleJobs` when a scheduled job
+ * (rollup, backup: 26 h; weekly digest: 8 d) has no recent successful run.
+ * Every response is `Cache-Control: no-store`. The body always carries the build version
  * (the genuine Next build id in built workers — see {@link getBuildVersion})
  * and the database reachability so a monitor can tell a broken deploy from a
  * broken database. The decision logic lives in src/lib/health.ts; this file
@@ -10,8 +13,11 @@
  * design decision 11).
  */
 
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getDb } from "@/db/client";
 import { checkHealth } from "@/lib/health";
+import { jsonError } from "@/lib/http/json-error";
+import { readJobHeartbeats } from "@/lib/jobs/heartbeat";
 
 /**
  * Resolve the deployed build version at runtime.
@@ -54,8 +60,24 @@ function getBuildVersion(): string {
 	return buildTimestamp ?? "unknown";
 }
 
-export async function GET(): Promise<Response> {
+const NO_STORE = { "cache-control": "no-store" };
+
+export async function GET(request: Request): Promise<Response> {
 	// Sync request context is valid in route handlers (see src/db/client.ts).
+	const { env } = getCloudflareContext();
+
+	// Per-IP limit through the existing LISTEN_LIMITER binding (no new
+	// config); the "health:" key prefix keeps the counter apart from the
+	// beacon's. Skipped under `next dev` / when the binding is absent.
+	const limiter = env.NEXTJS_ENV === "development" ? null : (env.LISTEN_LIMITER ?? null);
+	if (limiter) {
+		const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+		const { success } = await limiter.limit({ key: `health:${ip}` });
+		if (!success) {
+			return jsonError("too many requests", 429, { ...NO_STORE, "retry-after": "60" });
+		}
+	}
+
 	const db = getDb();
 	const result = await checkHealth({
 		// Lightest possible D1 round-trip: one constant select via drizzle's
@@ -65,9 +87,8 @@ export async function GET(): Promise<Response> {
 			await db.run("SELECT 1");
 		},
 		getBuildVersion,
+		readHeartbeats: () => readJobHeartbeats(env.DB),
 	});
-	return Response.json(
-		{ status: result.ok ? "ok" : "unhealthy", ...result },
-		{ status: result.ok ? 200 : 503 },
-	);
+	const status = !result.dbReachable ? "unhealthy" : result.ok ? "ok" : "degraded";
+	return Response.json({ status, ...result }, { status: result.ok ? 200 : 503, headers: NO_STORE });
 }

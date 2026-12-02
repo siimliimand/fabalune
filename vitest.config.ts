@@ -23,6 +23,9 @@ export default defineConfig(async () => {
 					},
 				},
 				{
+					// `@/…` as in the app, so a Workers test can import a route
+					// handler (tests/workers/webhook-route.test.ts).
+					resolve: { alias: { "@": path.join(import.meta.dirname, "src") } },
 					plugins: [
 						cloudflareTest({
 							wrangler: { configPath: "./tests/workers/wrangler.jsonc" },

@@ -140,7 +140,7 @@ const chapterFactsSchema = z.object({
 type StoryFacts = z.infer<typeof storyFactsSchema>;
 type ChapterFacts = z.infer<typeof chapterFactsSchema>;
 
-async function loadFacts(
+export async function loadFacts(
 	io: PipelineIo,
 	storyId: string,
 	lang: string,
@@ -758,6 +758,71 @@ export async function placeCover(
 		statement,
 		paths: episode ? [`${storyPath}/${episode}`] : [storyPath],
 	};
+}
+
+/**
+ * Re-encode an ALREADY published cover from its stored approved master and
+ * upload only the size files that are missing in the public bucket (the 768
+ * WebP added by fix-site-review-findings task 1.6). D1 and the cover version
+ * are untouched, so existing URLs and caches stay valid; running it before
+ * the page code that references the new size ships keeps every srcset entry
+ * resolvable. Idempotent: present files are left alone.
+ */
+export async function backfillCoverSizes(
+	io: PipelineIo,
+	manifest: Manifest,
+	params: { episode: number | null; dryRun?: boolean },
+): Promise<{ uploaded: string[]; present: string[] }> {
+	const { episode } = params;
+	const lang = manifest.lang;
+	if (!isLang(lang)) {
+		throw new Error(`"${lang}" is not an enabled site language`);
+	}
+	const facts = await loadFacts(io, manifest.storyId, lang);
+	if (!facts.story) {
+		throw new Error("the language version has no story_i18n row");
+	}
+	const slug = facts.story.slug;
+	const approval = readApproval(manifest, episode);
+	if (!approval || approval.publishedVersion === null || approval.publishedVersion === undefined) {
+		throw new Error("no published cover to backfill — approve and publish it first");
+	}
+	const candidate = readImageOutput(manifest, episode)?.candidates.find(
+		(c) => c.version === approval.publishedVersion,
+	);
+	if (!candidate) {
+		throw new Error(`the published cover v${approval.publishedVersion} has no candidate record`);
+	}
+	const uploaded: string[] = [];
+	const present: string[] = [];
+	const missing: CoverSize[] = [];
+	for (const size of Object.keys(COVER_SIZES) as CoverSize[]) {
+		const key = coverAssetPath(lang, slug, size, episode);
+		if (await io.publicStore.head(key)) {
+			present.push(key);
+		} else {
+			missing.push(size);
+		}
+	}
+	if (missing.length === 0 || params.dryRun) {
+		return {
+			uploaded: params.dryRun
+				? missing.map((size) => coverAssetPath(lang, slug, size, episode))
+				: uploaded,
+			present,
+		};
+	}
+	const master = await io.privateStore.get(candidate.masterKey);
+	const sizes = await encodeCoverSizes(master);
+	const approved = sha256Hex(master) === approval.sha256;
+	for (const size of missing) {
+		const key = coverAssetPath(lang, slug, size, episode);
+		await uploadPublished(io, key, sizes[size], COVER_SIZES[size].contentType, {
+			coverApproved: approved,
+		});
+		uploaded.push(key);
+	}
+	return { uploaded, present };
 }
 
 /** Record that a cover is now live in D1 (publishedVersion on the approval item). */

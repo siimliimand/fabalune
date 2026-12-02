@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { isLang } from "@/lib/languages";
+import { ENABLED_LANGUAGES, isLang } from "@/lib/languages";
+import { pageLanguagePaths, pagePath } from "@/lib/pages";
 import { socialMetadata } from "@/lib/seo/page-metadata";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 
@@ -29,7 +30,8 @@ export async function generateMetadata({
 		description,
 		...socialMetadata({
 			origin,
-			path: `/${lang}/editorial-policy`,
+			path: pagePath(lang, "editorial-policy"),
+			versions: pageLanguagePaths("editorial-policy", ENABLED_LANGUAGES),
 			title: `${t("title")} — Fabaluna`,
 			description,
 			lang,

@@ -204,12 +204,12 @@ export function SignInForm({
 						required
 						autoComplete="email"
 						disabled={magicLinkState === "sending"}
-						className="min-w-0 flex-1 rounded border border-neutral-500 bg-transparent px-2 py-1.5"
+						className="min-h-11 min-w-0 flex-1 rounded border border-neutral-500 bg-transparent px-2 py-1.5"
 					/>
 					<button
 						type="submit"
 						disabled={magicLinkState === "sending"}
-						className="rounded border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
+						className="min-h-11 rounded border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
 					>
 						{magicLinkState === "sending" ? strings.sending : strings.sendLink}
 					</button>
@@ -246,7 +246,7 @@ export function SignInForm({
 					type="button"
 					onClick={signInWithGoogle}
 					disabled={googlePending}
-					className="rounded border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100 disabled:opacity-50"
+					className="min-h-11 rounded border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100 disabled:opacity-50"
 				>
 					{googlePending ? strings.googleRedirecting : strings.googleButton}
 				</button>

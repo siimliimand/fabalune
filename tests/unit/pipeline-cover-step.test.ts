@@ -486,6 +486,7 @@ describe("approval and placement", () => {
 		const placed = await publishCover(io, approved, null);
 		expect(placed?.keys).toEqual([
 			"covers/en/slug-x-512.webp",
+			"covers/en/slug-x-768.webp",
 			"covers/en/slug-x-1200.webp",
 			"covers/en/slug-x-1400.jpg",
 			"covers/en/slug-x-og.jpg",

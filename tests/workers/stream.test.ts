@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/vitest-plugin/types" />
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "../../src/db/schema";
@@ -444,6 +444,46 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 		await expect(response.json()).resolves.toEqual({ error: "not entitled" });
 	});
 
+	it("answers 429 with Retry-After once the per-user limiter refuses, keyed by user id", async () => {
+		const keys: string[] = [];
+		const limiter = {
+			limit: ({ key }: { key: string }) => {
+				keys.push(key);
+				return Promise.resolve({ success: false });
+			},
+		};
+		const getSubscriptions = vi.fn(() => Promise.resolve([]));
+		const response = await handleStream(
+			streamRequest(BOOK.assetCh2),
+			BOOK.assetCh2,
+			makeEntitledDeps({ limiter, getSubscriptions }),
+		);
+		expect(response.status).toBe(429);
+		expect(response.headers.get("Retry-After")).toBe("60");
+		await expect(response.json()).resolves.toEqual({ error: "too many requests" });
+		expect(keys).toEqual([USER_ID]);
+		// Stopped before any entitlement lookup or R2 read.
+		expect(getSubscriptions).not.toHaveBeenCalled();
+	});
+
+	it("streams normally while the per-user limiter allows, and never limits free chapters", async () => {
+		const limiter = { limit: vi.fn(() => Promise.resolve({ success: true })) };
+		const paid = await handleStream(
+			streamRequest(BOOK.assetCh2),
+			BOOK.assetCh2,
+			makeEntitledDeps({ limiter }),
+		);
+		expect(paid.status).toBe(200);
+		expect(limiter.limit).toHaveBeenCalledTimes(1);
+		const free = await handleStream(
+			streamRequest(BOOK.assetCh1),
+			BOOK.assetCh1,
+			makeDeps({ limiter }),
+		);
+		expect(free.status).toBe(302);
+		expect(limiter.limit).toHaveBeenCalledTimes(1);
+	});
+
 	it("answers 403 for a signed-in user with a canceled subscription", async () => {
 		const response = await handleStream(
 			streamRequest(BOOK.assetCh2),
@@ -595,5 +635,59 @@ describe("handleStream (Workers runtime, task 9.3)", () => {
 		expect(ranged.body).toBeNull();
 		expect(ranged.headers.get("content-range")).toBe(`bytes 100-199/${BOOK.ch2Bytes}`);
 		expect(ranged.headers.get("content-length")).toBe("100");
+	});
+
+	it("a market restriction recorded after publication stops the stream (404); others are unaffected", async () => {
+		const restrict = (lang: string, restrictedUntil: number) =>
+			db.insert(schema.storyRestrictions).values({ storyId: BOOK.storyId, lang, restrictedUntil });
+		const clear = () =>
+			db.delete(schema.storyRestrictions).where(eq(schema.storyRestrictions.storyId, BOOK.storyId));
+		try {
+			// Unrestricted: the paid chapter streams.
+			const open = await handleStream(
+				streamRequest(BOOK.assetCh2),
+				BOOK.assetCh2,
+				makeEntitledDeps(),
+			);
+			expect(open.status).toBe(200);
+			await open.arrayBuffer();
+
+			// A restriction in ANOTHER market does not touch the English audio.
+			await restrict("de", FIXED_NOW + 3_600_000);
+			const other = await handleStream(
+				streamRequest(BOOK.assetCh2),
+				BOOK.assetCh2,
+				makeEntitledDeps(),
+			);
+			expect(other.status).toBe(200);
+			await other.arrayBuffer();
+			await clear();
+
+			// An EXPIRED restriction no longer blocks.
+			await restrict("en", FIXED_NOW - 1);
+			const expired = await handleStream(
+				streamRequest(BOOK.assetCh2),
+				BOOK.assetCh2,
+				makeEntitledDeps(),
+			);
+			expect(expired.status).toBe(200);
+			await expired.arrayBuffer();
+			await clear();
+
+			// An active restriction in the chapter's language: paid AND free
+			// chapters both answer 404 (the lookup runs before either branch).
+			await restrict("en", FIXED_NOW + 3_600_000);
+			const paid = await handleStream(
+				streamRequest(BOOK.assetCh2),
+				BOOK.assetCh2,
+				makeEntitledDeps(),
+			);
+			expect(paid.status).toBe(404);
+			expect(await paid.json()).toEqual({ error: "not found" });
+			const free = await handleStream(streamRequest(BOOK.assetCh1), BOOK.assetCh1, makeDeps());
+			expect(free.status).toBe(404);
+		} finally {
+			await clear();
+		}
 	});
 });

@@ -10,6 +10,8 @@ interface __BaseEnv_CloudflareEnv {
 	NEXT_TAG_CACHE_D1: D1Database;
 	AUTH_LIMITER: RateLimit;
 	LISTEN_LIMITER: RateLimit;
+	STREAM_LIMITER: RateLimit;
+	DATA_LIMITER: RateLimit;
 	IMAGES: ImagesBinding;
 	ASSETS: Fetcher;
 	DEPLOYMENT_ENV: "staging" | "production" | "local";
@@ -38,6 +40,8 @@ declare namespace Cloudflare {
 		NEXT_TAG_CACHE_D1: D1Database;
 		AUTH_LIMITER: RateLimit;
 		LISTEN_LIMITER: RateLimit;
+	STREAM_LIMITER: RateLimit;
+	DATA_LIMITER: RateLimit;
 		IMAGES: ImagesBinding;
 		ASSETS: Fetcher;
 		DEPLOYMENT_ENV: "staging";
@@ -61,6 +65,8 @@ declare namespace Cloudflare {
 		NEXT_TAG_CACHE_D1: D1Database;
 		AUTH_LIMITER: RateLimit;
 		LISTEN_LIMITER: RateLimit;
+	STREAM_LIMITER: RateLimit;
+	DATA_LIMITER: RateLimit;
 		IMAGES: ImagesBinding;
 		ASSETS: Fetcher;
 		DEPLOYMENT_ENV: "production";

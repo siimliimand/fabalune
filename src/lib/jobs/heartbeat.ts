@@ -90,3 +90,24 @@ export async function runGuarded(
 		);
 	}
 }
+
+/**
+ * Per job: the finish time of the last successful run and of the last run of
+ * any outcome (the health probe's staleness input, src/lib/health.ts). Jobs
+ * that never ran have no row and so are absent.
+ */
+export async function readJobHeartbeats(
+	db: D1Database,
+): Promise<Array<{ job: string; lastOkAt: number | null; lastRunAt: number }>> {
+	const { results } = await db
+		.prepare(
+			"SELECT job, MAX(CASE WHEN outcome = 'ok' THEN finished_at END) AS last_ok_at, " +
+				"MAX(finished_at) AS last_run_at FROM cron_heartbeats GROUP BY job",
+		)
+		.all<{ job: string; last_ok_at: number | null; last_run_at: number }>();
+	return results.map((row) => ({
+		job: row.job,
+		lastOkAt: row.last_ok_at,
+		lastRunAt: row.last_run_at,
+	}));
+}

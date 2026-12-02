@@ -74,10 +74,10 @@ export default async function SignInPage({ params }: { params: Promise<{ lang: s
 	};
 
 	return (
-		<main className="py-8">
+		<div className="py-8">
 			<h1 className="text-3xl font-semibold">{t("title")}</h1>
 			<p className="mt-2 max-w-prose text-neutral-600">{t("lead")}</p>
 			<SignInForm lang={lang} siteKey={siteKey} strings={strings} />
-		</main>
+		</div>
 	);
 }

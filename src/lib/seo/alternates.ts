@@ -12,7 +12,7 @@
  *   self + x-default; C17 completes the clusters on exactly this mechanism.
  * - A beta current version is absent from its own cluster (its siblings come
  *   from the published-only query layer) — a noindex page never advertises
- *   itself as an alternate of another language.
+ *   itself, so published pages and the beta page agree.
  */
 
 import { DEFAULT_LANG, ENABLED_LANGUAGES, isLang, LANGUAGE_NAMES, type Lang } from "../languages";
@@ -25,14 +25,16 @@ export type LanguagePath = { lang: string; path: string };
 export type PageAlternates = {
 	canonical: string;
 	languages: Record<string, string>;
+	/** Feed autodiscovery: media type → absolute address (seo-discovery "Feed autodiscovery"). */
+	types?: Record<string, string>;
 };
 
 /**
  * Builds the alternates: `canonical` from the page's own path, `languages`
  * from the given per-language paths, `x-default` → the default-language
- * entry. The page's own path is ALWAYS in the map (hreflang self) even when
- * `languagePaths` omits it (the beta-page case) — unless the path carries
- * no enabled language segment (the root chooser).
+ * entry. The page itself is in the map only when `languagePaths` lists it
+ * (hreflang self for published pages); a beta page is omitted, like in its
+ * siblings' clusters.
  */
 export function buildAlternates(
 	origin: string,
@@ -43,13 +45,11 @@ export function buildAlternates(
 	for (const { lang, path } of languagePaths) {
 		languages[lang] = siteUrl(origin, path);
 	}
-	// hreflang self — only for a language-prefixed page. The root chooser
-	// ("/") has no language of its own: it carries the per-language homes
-	// and x-default, never an empty hreflang.
-	const own = currentLang(pagePath);
-	if (isLang(own)) {
-		languages[own] = siteUrl(origin, pagePath);
-	}
+	// No implicit self entry: a page appears in its own cluster only when
+	// the caller lists it. A beta page (noindex) is not in its published
+	// siblings' clusters, so it must not advertise itself either — the
+	// relation stays reciprocal (fix-site-review-findings task 3.7). The root
+	// chooser carries the per-language homes and x-default the same way.
 
 	const defaultPath = languagePaths.find((entry) => entry.lang === DEFAULT_LANG);
 	if (defaultPath) {
@@ -69,11 +69,6 @@ export function buildAlternates(
  */
 export function staticLanguagePaths(pagePath: string, enabled: readonly string[]): LanguagePath[] {
 	return enabled.map((lang) => ({ lang, path: withLangSegment(pagePath, lang) }));
-}
-
-/** The leading segment of a root-relative path, e.g. "en" ("" for "/"). */
-function currentLang(pagePath: string): string {
-	return pagePath.split("/")[1] ?? "";
 }
 
 /** Swaps a path's language segment for `lang`, preserving the rest. */

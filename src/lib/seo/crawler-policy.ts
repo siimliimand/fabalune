@@ -20,8 +20,35 @@ import type { MetadataRoute } from "next";
 
 import { siteUrl } from "./site-url";
 
-/** The AI crawlers the site plan explicitly welcomes (§7.7). */
-export const AI_CRAWLERS = ["GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended"] as const;
+/**
+ * The AI crawlers the site plan explicitly welcomes (§7.7) — named one by one
+ * (fix-site-review-findings task 3.3, owner decision 2026-12-02: fully open,
+ * no crawler blocked). Search and retrieval agents fetch pages to answer a
+ * user's question or to build an assistant's search index; training crawlers
+ * collect text for models. Every one is allowed, each repeating the disallow
+ * list below, because a named group REPLACES the wildcard group for that
+ * crawler. Unnamed crawlers fall under `*` and are allowed the same way.
+ */
+export const AI_CRAWLERS = [
+	// OpenAI
+	"GPTBot",
+	"OAI-SearchBot",
+	"ChatGPT-User",
+	// Anthropic
+	"ClaudeBot",
+	"Claude-SearchBot",
+	"Claude-User",
+	// Perplexity
+	"PerplexityBot",
+	"Perplexity-User",
+	// Google and Apple opt-out tokens for AI training and Apple Intelligence
+	"Google-Extended",
+	"Applebot-Extended",
+	// Open datasets and other assistants' collectors
+	"CCBot",
+	"Bytespider",
+	"meta-externalagent",
+] as const;
 
 /**
  * Paths uncrawlable even when the site is indexed: the private dev surface,
@@ -85,6 +112,11 @@ export function crawlerPolicy(input: CrawlerPolicyInput): MetadataRoute.Robots {
 				disallow: [...DISALLOWED_PATHS],
 			})),
 		],
-		sitemap: input.languages.map((lang) => siteUrl(input.origin, `/${lang}/sitemap.xml`)),
+		// The index first (the one address for Search Console and Bing), then
+		// each language's own sitemap.
+		sitemap: [
+			siteUrl(input.origin, "/sitemap.xml"),
+			...input.languages.map((lang) => siteUrl(input.origin, `/${lang}/sitemap.xml`)),
+		],
 	};
 }

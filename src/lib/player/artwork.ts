@@ -28,6 +28,7 @@ const SLUG_SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  */
 export const COVER_SIZES = {
 	"512": { suffix: "512.webp", width: 512, height: 512, contentType: "image/webp" },
+	"768": { suffix: "768.webp", width: 768, height: 768, contentType: "image/webp" },
 	"1200": { suffix: "1200.webp", width: 1200, height: 1200, contentType: "image/webp" },
 	"1400": { suffix: "1400.jpg", width: 1400, height: 1400, contentType: "image/jpeg" },
 	og: { suffix: "og.jpg", width: 1200, height: 630, contentType: "image/jpeg" },
@@ -59,7 +60,7 @@ export function coverAssetPath(
 
 /** The documented shape of every cover key (the upload guard's validator). */
 const COVER_KEY =
-	/^covers\/[a-z]{2,8}\/[a-z0-9]+(?:-[a-z0-9]+)*-(?:512\.webp|1200\.webp|1400\.jpg|og\.jpg)$/;
+	/^covers\/[a-z]{2,8}\/[a-z0-9]+(?:-[a-z0-9]+)*-(?:512\.webp|768\.webp|1200\.webp|1400\.jpg|og\.jpg)$/;
 
 export function isCoverKey(key: string): boolean {
 	return COVER_KEY.test(key);
@@ -222,8 +223,15 @@ export function resolvePublishedCover(input: {
 	return null;
 }
 
-/** The three URLs a page needs for a resolved cover (null when unbuildable). */
-export type CoverUrls = { large: string; og: string; artwork: string; alt: string };
+/** The URLs a page needs for a resolved cover (null when unbuildable). */
+export type CoverUrls = {
+	large: string;
+	og: string;
+	artwork: string;
+	/** `srcset` of the page cover: 512, 768 and 1200 wide WebP. */
+	srcSet: string;
+	alt: string;
+};
 
 export function coverUrlsFor(
 	publicAudioBaseUrl: string | null | undefined,
@@ -236,10 +244,12 @@ export function coverUrlsFor(
 	const large = coverAssetUrl(publicAudioBaseUrl, cover.lang, cover.slug, "1200", opts);
 	const og = coverAssetUrl(publicAudioBaseUrl, cover.lang, cover.slug, "og", opts);
 	const artwork = coverAssetUrl(publicAudioBaseUrl, cover.lang, cover.slug, "512", opts);
-	if (!(large && og && artwork)) {
+	const medium = coverAssetUrl(publicAudioBaseUrl, cover.lang, cover.slug, "768", opts);
+	if (!(large && og && artwork && medium)) {
 		return null;
 	}
-	return { large, og, artwork, alt: cover.alt };
+	const srcSet = `${artwork} 512w, ${medium} 768w, ${large} 1200w`;
+	return { large, og, artwork, srcSet, alt: cover.alt };
 }
 
 /**

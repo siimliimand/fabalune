@@ -13,6 +13,7 @@
 	},
 	"nav": {
 		"siteName": "Fabaluna",
+		"main": "Main",
 		"home": "Home",
 		"stories": "Stories",
 		"about": "About",
@@ -34,14 +35,59 @@
 		"browseAll": "Browse all stories",
 		"listen": "Listen",
 		"metaTitle": "Fabaluna — classic stories for children, told aloud",
-		"metaDescription": "Public-domain classics retold for children and narrated with AI voices. A new bedtime story every night.",
+		"metaDescription": "Public-domain classics retold for children and narrated with AI voices. A bedtime story picked for you every night.",
 		"empty": "Stories are being prepared. Please check back soon."
+	},
+	"hubs": {
+		"browseBy": "Browse by length and age",
+		"byLength": "By length",
+		"byAge": "By age",
+		"empty": "No stories here yet — please check back soon.",
+		"items": {
+			"short": {
+				"title": "Short bedtime stories",
+				"label": "Under 6 minutes",
+				"intro": "Stories you can finish in under six minutes — for the nights when bedtime is already running late, or when a small listener wants just one more before the light goes out. Every story shows its exact listening time and the ages it suits.",
+				"description": "Short classic bedtime stories for children, each under 6 minutes of listening. Read aloud by AI voices, with the ages every story suits."
+			},
+			"medium": {
+				"title": "Bedtime stories of 6 to 10 minutes",
+				"label": "6 to 10 minutes",
+				"intro": "The classic bedtime length: long enough for a whole fairy tale with its beginning, middle and end, short enough to finish before sleepy eyes close. Each story lists its listening time and age range.",
+				"description": "Classic bedtime stories of 6 to 10 minutes for children: whole fairy tales, read aloud by AI voices, each with its listening time and ages."
+			},
+			"long": {
+				"title": "Longer bedtime stories",
+				"label": "Over 10 minutes",
+				"intro": "Longer tales and chapter books for children who like to settle in — good for car journeys, quiet afternoons and the nights that need a little more story. Chapter books are split into episodes, so you can pick up where you stopped.",
+				"description": "Longer classic stories and chapter books for children, over 10 minutes of listening, read aloud by AI voices in episodes you can resume."
+			},
+			"ages3to5": {
+				"title": "Bedtime stories for ages 3 to 5",
+				"label": "Ages 3 to 5",
+				"intro": "Gentle, familiar tales for the youngest listeners: clear plots, plenty of repetition and a calm ending. Every story states the ages it suits, so you can choose by your child instead of by guesswork.",
+				"description": "Classic bedtime stories for children aged 3 to 5: gentle tales with clear plots, read aloud by AI voices, with their listening time."
+			},
+			"ages6to8": {
+				"title": "Bedtime stories for ages 6 to 8",
+				"label": "Ages 6 to 8",
+				"intro": "Classic tales with a little more adventure, for children who follow longer plots and ask what happens next. Listen together, or let a confident reader follow along in the text.",
+				"description": "Classic stories for children aged 6 to 8: tales with more adventure, read aloud by AI voices, each with its listening time in minutes."
+			},
+			"ages9to12": {
+				"title": "Stories for ages 9 to 12",
+				"label": "Ages 9 to 12",
+				"intro": "Chapter books and fuller classics for older children — adventures to follow night after night. The text stays free to read, and every chapter is narrated aloud.",
+				"description": "Classic chapter books and stories for children aged 9 to 12, read aloud by AI voices in episodes, with the text free to read."
+			}
+		}
 	},
 	"catalog": {
 		"title": "All stories",
 		"lead": "Every tale and book on Fabaluna, free to read.",
 		"leadTales": "Every tale on Fabaluna, free to read.",
 		"leadBooks": "Every book on Fabaluna, free to read.",
+		"metaDescription": "Classic fairy tales and bedtime stories for children, with the listening time in minutes and the ages each suits. Read aloud by AI voices, free to start.",
 		"countNone": "No stories yet",
 		"countOne": "1 story",
 		"countMany": "{count} stories",
@@ -82,6 +128,12 @@
 		"typeTale": "Tale",
 		"typeBook": "Book",
 		"ages": "Ages {min}–{max}",
+		"genre": "Classic children's story",
+		"seoTitleTale": "{title} – {minutes}-minute bedtime story, ages {min}–{max}",
+		"fromSource": "From {source}",
+		"originalBy": "Original by {author}",
+		"reviewedBy": "Reviewed by {name}",
+		"theStory": "The story",
 		"minutes": "About {minutes} min of listening",
 		"minutesApprox": "~{minutes} min",
 		"noLengthEstimate": "Length to be announced",
@@ -104,6 +156,7 @@
 		"relatedStories": "More stories like this",
 		"inThisCollection": "Stories in this collection",
 		"collectionEmpty": "No stories in this collection yet.",
+		"breadcrumbLabel": "Breadcrumb",
 		"breadcrumbHome": "Home",
 		"breadcrumbStories": "Stories"
 	},
@@ -112,6 +165,9 @@
 		"narrationNote": "Narrated by AI voices.",
 		"play": "Play",
 		"pause": "Pause",
+		"resume": "Resume",
+		"skipBack": "Back 15 seconds",
+		"skipForward": "Forward 15 seconds",
 		"seek": "Seek",
 		"sleep": "Sleep timer",
 		"sleepOff": "Off",
@@ -143,6 +199,7 @@
 	},
 	"disclosure": {
 		"title": "About this tale",
+		"titleBook": "About this book",
 		"retoldEditedBy": "Public-domain classic, retold with AI and edited by {name}.",
 		"retoldEditedReviewedBy": "Public-domain classic, retold with AI, edited and reviewed by {name}.",
 		"retold": "Public-domain classic, retold with AI.",
@@ -200,6 +257,8 @@
 		"deleteConfirmLabel": "Type {email} to confirm",
 		"deleteButton": "Delete my account",
 		"deleting": "Deleting…",
+		"deleteReauthRequired": "For your security, please sign in again before deleting your account. Sign in, and you will return here to finish deleting it.",
+		"deleteReauthButton": "Sign in again",
 		"deleteCancelFirst": "Your subscription is still active. Please cancel it first, then delete your account.",
 		"deleteError": "The account could not be deleted. Try again.",
 		"favoriteRemove": "Remove from favorites",
@@ -252,8 +311,8 @@
 			{
 				"heading": "Free stories and paid subscriptions",
 				"paragraphs": [
-					"A rotating selection of stories is free to listen to. Fabaluna also offers paid subscriptions that unlock the full catalog. Prices and what is free or paid are decided by the service, never set in a checkout by the customer.",
-					"Subscriptions are billed through Paddle, which acts as merchant of record: Paddle processes the payment, the invoice and applicable taxes, and refunds. Cancellation is self-service and stops future billing. The refund policy at /refund describes your money-back rights."
+					"Every tale is free to listen to, and so are the first chapters of each book. Fabaluna also offers paid subscriptions that unlock every chapter of every book. Prices and what is free or paid are decided by the service, never set in a checkout by the customer.",
+					"Subscriptions are billed through Paddle, which acts as merchant of record: Paddle processes the payment, the invoice and applicable taxes, and refunds. Cancellation is self-service and stops future billing. The [refund policy](page:refund) describes your money-back rights."
 				]
 			},
 			{

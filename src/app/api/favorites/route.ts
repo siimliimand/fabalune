@@ -20,6 +20,9 @@ async function deps(request: Request): Promise<FavoritesDeps> {
 	const { env } = getCloudflareContext();
 	return {
 		db: getDb(),
+		// Per-user limiter (wrangler DATA_LIMITER); skipped in `next dev`,
+		// which has no bindings, like the other limiters.
+		limiter: env.NEXTJS_ENV === "development" ? null : (env.DATA_LIMITER ?? null),
 		getSession: async () => {
 			// better-auth is constructed per request from the request's
 			// environment (design decision 9); null means anonymous.

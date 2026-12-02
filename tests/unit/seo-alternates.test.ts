@@ -26,15 +26,12 @@ describe("buildAlternates", () => {
 		});
 	});
 
-	it("keeps the current page in the map even without siblings (beta pages)", () => {
-		// A beta en version's published-only sibling list is empty; the page
-		// still carries self hreflang + canonical, never advertising itself
-		// for other languages.
+	it("does not list a beta page in its own cluster (reciprocal with its siblings)", () => {
+		// A beta version's published-only sibling list excludes it, and the
+		// published siblings never list it back — so it advertises nothing.
 		const alternates = buildAlternates("https://fabaluna.com", "/en/stories/beta-tale", []);
-		expect(alternates.languages).toEqual({
-			en: "https://fabaluna.com/en/stories/beta-tale",
-		});
-		expect(alternates.languages["x-default"]).toBeUndefined();
+		expect(alternates.canonical).toBe("https://fabaluna.com/en/stories/beta-tale");
+		expect(alternates.languages).toEqual({});
 	});
 
 	it("keeps a noindex page's canonical honest", () => {

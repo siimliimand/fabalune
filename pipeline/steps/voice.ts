@@ -114,7 +114,7 @@ async function requireAudioAllowed(io: PipelineIo, manifest: Manifest): Promise<
 	await requireEnglishEditor(io, manifest);
 }
 
-async function loadScript(
+export async function loadScript(
 	io: PipelineIo,
 	manifest: Manifest,
 	chapterNumber: number,

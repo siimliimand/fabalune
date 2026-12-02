@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 
 import { getDbAsync } from "@/db/client";
 import { listIndexablePages } from "@/db/queries/content";
+import { HUBS, hubPath, MIN_INDEXABLE_HUB_STORIES } from "@/lib/hubs";
 import { isLang } from "@/lib/languages";
 import { getPublicAudioBaseUrl } from "@/lib/player/artwork-server";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 import { languageSitemapEntries, sitemapXml } from "@/lib/seo/sitemap-xml";
+import { getHubStories } from "@/lib/stories";
 
 // One sitemap per language, dynamic per request (add-seo-base design
 // decision 4): one D1 read per crawler hit, and the "SHALL update it when
@@ -36,7 +38,15 @@ export async function GET(
 		getPublicAudioBaseUrl(),
 	]);
 	const pages = await listIndexablePages(db, lang);
-	const xml = sitemapXml(languageSitemapEntries(origin, lang, pages, undefined, coverBase));
+	// Length/age hubs with fewer than three stories are noindex, so they stay
+	// out of the sitemap (content-catalog "Length and age hubs").
+	const counts = await Promise.all(HUBS.map((hub) => getHubStories(lang, hub)));
+	const browse = HUBS.filter(
+		(_, index) => (counts[index]?.length ?? 0) >= MIN_INDEXABLE_HUB_STORIES,
+	).map((hub) => hubPath(lang, hub));
+	const xml = sitemapXml(
+		languageSitemapEntries(origin, lang, { ...pages, browse }, undefined, coverBase),
+	);
 	return new NextResponse(xml, {
 		status: 200,
 		headers: { "Content-Type": "application/xml" },

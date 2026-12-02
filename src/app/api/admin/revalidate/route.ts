@@ -10,11 +10,15 @@
  * revalidate semantics: per the Next.js docs, "users receive stale content
  * while fresh data loads in the background". The single-argument revalidateTag
  * form is deprecated in Next 16, so the profile is always passed explicitly.
+ * With `expire: true` in the body (unpublish/takedown) the profile is
+ * `{ expire: 0 }`: stale content is never served, the next request is a
+ * blocking cache miss. revalidatePath already invalidates immediately.
  */
 
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { ZodError } from "zod";
+import { jsonError } from "@/lib/http/json-error";
 import { extractBearerToken, parseRevalidateBody, tokensMatch } from "@/lib/revalidate";
 
 export async function POST(request: Request): Promise<Response> {
@@ -23,20 +27,20 @@ export async function POST(request: Request): Promise<Response> {
 
 	const token = extractBearerToken(request.headers.get("authorization"));
 	if (!(await tokensMatch(token, env.REVALIDATE_TOKEN))) {
-		return Response.json({ error: "unauthorized" }, { status: 401 });
+		return jsonError("unauthorized", 401);
 	}
 
 	let body: unknown;
 	try {
 		body = await request.json();
 	} catch {
-		return Response.json({ error: "request body must be valid JSON" }, { status: 400 });
+		return jsonError("request body must be valid JSON", 400);
 	}
 
 	try {
-		const { tags, paths } = parseRevalidateBody(body);
+		const { tags, paths, expire } = parseRevalidateBody(body);
 		for (const tag of tags) {
-			revalidateTag(tag, "max");
+			revalidateTag(tag, expire ? { expire: 0 } : "max");
 		}
 		for (const path of paths) {
 			revalidatePath(path);

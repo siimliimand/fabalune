@@ -333,7 +333,10 @@ export function displayMinutes(durationS: number | null, estMinutes: number | nu
  * listing (cards, tonight's story, related stories, the length filter) reads
  * this one fragment, so lengths agree with the audio everywhere.
  */
-function totalMinutesInLang(lang: string): SQL<number | null> {
+function totalMinutesInLang(
+	lang: string,
+	storyId: SQL | typeof stories.id = stories.id,
+): SQL<number | null> {
 	return sql<number | null>`(
 		SELECT SUM(COALESCE(
 			(
@@ -348,7 +351,7 @@ function totalMinutesInLang(lang: string): SQL<number | null> {
 		))
 		FROM ${chapterI18n}
 		JOIN ${chapters} ON ${chapters.id} = ${chapterI18n.chapterId}
-		WHERE ${chapters.storyId} = ${stories.id} AND ${chapterI18n.lang} = ${lang}
+		WHERE ${chapters.storyId} = ${storyId} AND ${chapterI18n.lang} = ${lang}
 	)`;
 }
 
@@ -403,6 +406,7 @@ async function catalogRows(
 	lang: string,
 	filters: CatalogFilters,
 	membership?: { collectionId: string },
+	ranking?: { excludeId: string; orderBy: SQL[]; limit: number },
 ): Promise<CatalogEntry[]> {
 	const now = filters.now ?? Date.now();
 	const totalMinutes = totalMinutesInLang(lang);
@@ -434,6 +438,9 @@ async function catalogRows(
 				AND ${storyCollections.collectionId} = ${membership.collectionId}
 		)`);
 	}
+	if (ranking) {
+		where.push(sql`${stories.id} <> ${ranking.excludeId}`);
+	}
 	if (filters.ageMin !== undefined) {
 		where.push(gte(stories.ageMax, filters.ageMin));
 	}
@@ -444,14 +451,85 @@ async function catalogRows(
 		where.push(lengthBucketPredicate(filters.lengthBucket, totalMinutes));
 	}
 
-	const rows = await db
+	const query = db
 		.select({ story: stories, i18n: storyI18n, totalMinutes })
 		.from(storyI18n)
 		.innerJoin(stories, eq(stories.id, storyI18n.storyId))
-		.where(and(eq(storyI18n.lang, lang), ...where))
-		.orderBy(asc(storyI18n.title));
+		.where(and(eq(storyI18n.lang, lang), ...where));
+	const rows = await (ranking
+		? query.orderBy(...ranking.orderBy, asc(storyI18n.title)).limit(ranking.limit)
+		: query.orderBy(asc(storyI18n.title)));
 
 	return rows.map((row) => ({ ...row, totalMinutes: row.totalMinutes ?? null }));
+}
+
+/** The facts a similarity ranking compares against (the story page's own story). */
+export type SimilarityTarget = {
+	id: string;
+	ageMin: number;
+	ageMax: number;
+	originalAuthor: string | null;
+	sourceCollection: string;
+};
+
+/**
+ * Similar published stories in a language (seo-discovery "Internal linking"),
+ * one ranked query: shared editorial collection first, then the same
+ * original author or source anthology, then an overlapping age bracket, then
+ * the nearest displayed length, then the title. The story itself is
+ * excluded; market restrictions and publication rules are the catalog's, so
+ * a draft, beta or restricted version is never offered. Every story page
+ * with at least one other published story in the language gets a result.
+ */
+export async function listSimilarStories(
+	db: Db,
+	target: SimilarityTarget,
+	lang: string,
+	limit: number,
+	now?: number,
+): Promise<CatalogEntry[]> {
+	const sharedCollection = sql`CASE WHEN EXISTS (
+		SELECT 1 FROM ${storyCollections} AS mine
+		JOIN ${storyCollections} AS theirs ON theirs.collection_id = mine.collection_id
+		WHERE mine.story_id = ${stories.id} AND theirs.story_id = ${target.id}
+	) THEN 8 ELSE 0 END`;
+	const sameOrigin = sql`CASE
+		WHEN ${target.originalAuthor} IS NOT NULL AND ${stories.originalAuthor} = ${target.originalAuthor} THEN 4
+		WHEN ${stories.sourceCollection} = ${target.sourceCollection} THEN 3
+		ELSE 0 END`;
+	const ageOverlap = sql`CASE WHEN ${stories.ageMin} <= ${target.ageMax} AND ${stories.ageMax} >= ${target.ageMin} THEN 2 ELSE 0 END`;
+	const lengthGap = sql`ABS(
+		COALESCE(${totalMinutesInLang(lang)}, 0) - COALESCE(${totalMinutesInLang(lang, sql`${target.id}`)}, 0)
+	)`;
+	return catalogRows(db, lang, { now }, undefined, {
+		excludeId: target.id,
+		orderBy: [
+			sql`(${sharedCollection} + ${sameOrigin} + ${ageOverlap}) DESC`,
+			sql`${lengthGap} ASC`,
+		],
+		limit,
+	});
+}
+
+/**
+ * A story's collection memberships in a language: per-language slug and
+ * display name plus the collection id (hub links on the story page).
+ */
+export async function getStoryCollections(
+	db: Db,
+	storyId: string,
+	lang: string,
+): Promise<Array<{ id: string; slug: string; name: string }>> {
+	return db
+		.select({
+			id: storyCollections.collectionId,
+			slug: collectionI18n.slug,
+			name: collectionI18n.name,
+		})
+		.from(storyCollections)
+		.innerJoin(collectionI18n, eq(collectionI18n.collectionId, storyCollections.collectionId))
+		.where(and(eq(storyCollections.storyId, storyId), eq(collectionI18n.lang, lang)))
+		.orderBy(asc(collectionI18n.name));
 }
 
 export type ListedCollection = { collection: Collection; i18n: CollectionI18n };
@@ -561,7 +639,7 @@ export type IndexableStory = {
 	storyId: string;
 	slug: string;
 	type: StoryType;
-	/** The master row's update time — the sitemap `lastmod` (ms epoch). */
+	/** The language version's last publish (master row's update time when unset) — the sitemap `lastmod` (ms epoch). */
 	updatedAt: number;
 	/** Chapter numbers whose language version exists (episode addresses). */
 	chapterNumbers: number[];
@@ -597,7 +675,8 @@ export async function listIndexablePages(
 			storyId: stories.id,
 			slug: storyI18n.slug,
 			type: stories.type,
-			updatedAt: stories.updatedAt,
+			// The language version's own last publish, else the master row's.
+			updatedAt: sql<number>`COALESCE(${storyI18n.updatedAt}, ${stories.updatedAt})`,
 			coverVersion: storyI18n.coverVersion,
 		})
 		.from(storyI18n)

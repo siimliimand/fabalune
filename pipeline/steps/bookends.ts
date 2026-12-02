@@ -162,7 +162,7 @@ const chapterFactsSchema = z.object({
 	text_md: z.string(),
 });
 
-async function loadFacts(io: PipelineIo, storyId: string, lang: string) {
+export async function loadFacts(io: PipelineIo, storyId: string, lang: string) {
 	const [story] = await io.d1.rows(
 		{
 			sql: `SELECT s.type AS type, si.title AS title, si.status AS status

@@ -26,9 +26,13 @@ const STORY_A = "accounts-test-story-a";
 const STORY_B = "accounts-test-story-b";
 const CI_1 = "accounts-test-ci-1";
 const CI_2 = "accounts-test-ci-2";
+const STORY_DRAFT = "accounts-test-story-draft";
+const CI_DRAFT = "accounts-test-ci-draft";
+const CI_DRAFT_STORY = "accounts-test-ci-draft-story";
 
 function depsFor(getSession: () => Promise<string | null>) {
-	return { db, getSession };
+	// A fresh sign-in by default; the stale-session tests override it.
+	return { db, getSession, getSessionCreatedAt: async () => Date.now() as number | null };
 }
 
 const anonymous = () => depsFor(async () => null);
@@ -60,9 +64,77 @@ async function cleanup(): Promise<void> {
 	await db.delete(schema.user).where(like(schema.user.email, "accounts-%@example.com"));
 }
 
+/**
+ * Catalog fixtures the endpoints validate ids against: STORY_A/B published,
+ * STORY_DRAFT draft; CI_1/CI_2 published chapters of published stories,
+ * CI_DRAFT a draft chapter version, CI_DRAFT_STORY a published chapter
+ * version of the draft story.
+ */
+async function seedCatalog(): Promise<void> {
+	const now = Date.now();
+	const story = (id: string, status: string) => ({
+		id,
+		type: "tale",
+		originLang: "en",
+		sourceCollection: "accounts-test",
+		pdSourceRef: "x",
+		pdNotes: "x",
+		ageMin: 4,
+		ageMax: 8,
+		status,
+		createdAt: now,
+		updatedAt: now,
+	});
+	await db.delete(schema.stories).where(like(schema.stories.id, "accounts-test-%"));
+	await db.delete(schema.storyI18n).where(like(schema.storyI18n.storyId, "accounts-test-%"));
+	await db.delete(schema.chapters).where(like(schema.chapters.id, "accounts-test-%"));
+	await db.delete(schema.chapterI18n).where(like(schema.chapterI18n.id, "accounts-test-%"));
+	await db
+		.insert(schema.stories)
+		.values([
+			story(STORY_A, "published"),
+			story(STORY_B, "published"),
+			story(STORY_DRAFT, "draft"),
+		]);
+	await db.insert(schema.storyI18n).values(
+		[STORY_A, STORY_B, STORY_DRAFT].map((storyId) => ({
+			storyId,
+			lang: "en",
+			slug: storyId,
+			title: storyId,
+			summary: "s",
+			aboutMd: "a",
+			status: storyId === STORY_DRAFT ? "draft" : "published",
+		})),
+	);
+	await db.insert(schema.chapters).values([
+		{ id: "accounts-test-chapter-1", storyId: STORY_A, number: 1 },
+		{ id: "accounts-test-chapter-2", storyId: STORY_A, number: 2 },
+		{ id: "accounts-test-chapter-3", storyId: STORY_A, number: 3 },
+		{ id: "accounts-test-chapter-4", storyId: STORY_DRAFT, number: 1 },
+	]);
+	const version = (id: string, chapterId: string, status: string) => ({
+		id,
+		chapterId,
+		lang: "en",
+		title: id,
+		textMd: "t",
+		status,
+	});
+	await db
+		.insert(schema.chapterI18n)
+		.values([
+			version(CI_1, "accounts-test-chapter-1", "published"),
+			version(CI_2, "accounts-test-chapter-2", "published"),
+			version(CI_DRAFT, "accounts-test-chapter-3", "draft"),
+			version(CI_DRAFT_STORY, "accounts-test-chapter-4", "published"),
+		]);
+}
+
 beforeAll(async () => {
 	await applyD1Migrations(env.DB, migrations);
 	await cleanup();
+	await seedCatalog();
 });
 
 // ---------------------------------------------------------------------------
@@ -143,6 +215,43 @@ describe("favorites (POST/GET /api/favorites)", () => {
 			.from(schema.favorites)
 			.where(eq(schema.favorites.userId, USER.id));
 		expect(rows.map((row) => row.storyId)).toEqual([STORY_B]);
+	});
+
+	it("answers 404 for an unknown or draft story and inserts nothing", async () => {
+		const before = (await db.select().from(schema.favorites)).length;
+		for (const storyId of ["no-such-story", STORY_DRAFT]) {
+			const response = await handleFavoriteToggle(
+				post("/api/favorites", { storyId, favorite: true }),
+				asUser(),
+			);
+			expect(response.status, storyId).toBe(404);
+		}
+		expect((await db.select().from(schema.favorites)).length).toBe(before);
+	});
+
+	it("answers 429 with Retry-After when the per-user limiter refuses, keyed by user id", async () => {
+		const keys: string[] = [];
+		const limiter = {
+			limit: async ({ key }: { key: string }) => {
+				keys.push(key);
+				return { success: false };
+			},
+		};
+		const deps = { ...asUser(), limiter };
+		const toggle = await handleFavoriteToggle(
+			post("/api/favorites", { storyId: STORY_A, favorite: true }),
+			deps,
+		);
+		expect(toggle.status).toBe(429);
+		expect(toggle.headers.get("retry-after")).toBe("60");
+		expect((await handleFavoritesList(deps)).status).toBe(429);
+		expect(keys).toEqual([USER.id, USER.id]);
+		// Anonymous callers never spend the budget (auth comes first).
+		expect((await handleFavoritesList({ ...anonymous(), limiter })).status).toBe(401);
+		expect(keys).toHaveLength(2);
+		// A passing limiter lets the request through.
+		const ok = { ...asUser(), limiter: { limit: async () => ({ success: true }) } };
+		expect((await handleFavoritesList(ok)).status).toBe(200);
 	});
 
 	it("answers 400 on a malformed body and inserts nothing", async () => {
@@ -247,6 +356,43 @@ describe("progress (POST/GET /api/progress)", () => {
 		expect(((await other.json()) as { positionS: number }).positionS).toBe(55);
 	});
 
+	it("answers 404 when saving for an unknown or draft chapter, and stores nothing", async () => {
+		const before = (await db.select().from(schema.progress)).length;
+		for (const chapterI18nId of ["no-such-chapter", CI_DRAFT, CI_DRAFT_STORY]) {
+			const response = await handleProgressSave(
+				post("/api/progress", { chapterI18nId, positionSec: 5 }),
+				asUser(),
+			);
+			expect(response.status, chapterI18nId).toBe(404);
+		}
+		expect((await db.select().from(schema.progress)).length).toBe(before);
+	});
+
+	it("answers 429 with Retry-After when the per-user limiter refuses", async () => {
+		const keys: string[] = [];
+		const deps = {
+			...asUser(),
+			limiter: {
+				limit: async ({ key }: { key: string }) => {
+					keys.push(key);
+					return { success: false };
+				},
+			},
+		};
+		const save = await handleProgressSave(
+			post("/api/progress", { chapterI18nId: CI_1, positionSec: 5 }),
+			deps,
+		);
+		expect(save.status).toBe(429);
+		expect(save.headers.get("retry-after")).toBe("60");
+		const load = await handleProgressLoad(
+			new URL(`https://fabaluna.com/api/progress?chapter=${CI_1}`),
+			deps,
+		);
+		expect(load.status).toBe(429);
+		expect(keys).toEqual([USER.id, USER.id]);
+	});
+
 	it("answers 404 when no row exists and 400 on bad input", async () => {
 		const missing = await handleProgressLoad(
 			new URL("https://fabaluna.com/api/progress?chapter=none"),
@@ -328,6 +474,28 @@ async function seedUserFootprint(
 describe("account deletion (POST /api/account/delete)", () => {
 	it("answers 401 for anonymous requests", async () => {
 		expect((await handleDeleteAccount(anonymous())).status).toBe(401);
+	});
+
+	it("refuses with 403 reauth_required when the sign-in is older than 15 minutes, deleting nothing", async () => {
+		await cleanup();
+		const id = "accounts-del-stale";
+		await seedUserFootprint(id, `${id}@example.com`);
+		for (const createdAt of [Date.now() - 16 * 60 * 1000, null]) {
+			const response = await handleDeleteAccount({
+				...depsFor(async () => id),
+				getSessionCreatedAt: async () => createdAt,
+			});
+			expect(response.status).toBe(403);
+			expect(((await response.json()) as { error: string }).error).toBe("reauth_required");
+			expect(await db.select().from(schema.user).where(eq(schema.user.id, id))).toHaveLength(1);
+		}
+		// Just inside the window still deletes.
+		const ok = await handleDeleteAccount({
+			...depsFor(async () => id),
+			getSessionCreatedAt: async () => Date.now() - 14 * 60 * 1000,
+		});
+		expect(ok.status).toBe(204);
+		await cleanup();
 	});
 
 	it("refuses with 409 cancel-first while a subscription is active/trialing/past_due/paused", async () => {

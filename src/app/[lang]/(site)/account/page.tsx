@@ -63,6 +63,8 @@ export default async function AccountPage({ params }: { params: Promise<{ lang: 
 		deleteConfirmLabel: t("deleteConfirmLabel", { email: session?.user.email ?? "" }),
 		deleteButton: t("deleteButton"),
 		deleting: t("deleting"),
+		deleteReauthRequired: t("deleteReauthRequired"),
+		deleteReauthButton: t("deleteReauthButton"),
 		deleteCancelFirst: t("deleteCancelFirst"),
 		deleteError: t("deleteError"),
 		emailTitle: t("emailTitle"),
@@ -75,18 +77,18 @@ export default async function AccountPage({ params }: { params: Promise<{ lang: 
 
 	if (!session) {
 		return (
-			<main className="py-8">
+			<div className="py-8">
 				<h1 className="text-3xl font-semibold">{t("title")}</h1>
 				<p className="mt-3 max-w-prose text-neutral-600">{strings.signInPrompt}</p>
 				<p className="mt-4">
 					<Link
 						href={`/${lang}/signin`}
-						className="rounded border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
+						className="inline-flex min-h-11 items-center rounded border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
 					>
 						{strings.signInAction}
 					</Link>
 				</p>
-			</main>
+			</div>
 		);
 	}
 
@@ -101,7 +103,7 @@ export default async function AccountPage({ params }: { params: Promise<{ lang: 
 	const weeklyOptIn = await getWeeklyOptIn(getDb(), session.user.id);
 
 	return (
-		<main className="py-8">
+		<div className="py-8">
 			<h1 className="text-3xl font-semibold">{t("title")}</h1>
 			<p className="mt-2 text-sm text-neutral-600">
 				{strings.signedInAs} <span className="font-medium">{session.user.email}</span>
@@ -125,7 +127,7 @@ export default async function AccountPage({ params }: { params: Promise<{ lang: 
 										<Link
 											href={href}
 											hrefLang={favorite.lang}
-											className="underline hover:no-underline"
+											className="inline-flex min-h-11 items-center underline hover:no-underline"
 										>
 											{favorite.title}
 										</Link>
@@ -148,6 +150,6 @@ export default async function AccountPage({ params }: { params: Promise<{ lang: 
 			</section>
 
 			<DeleteAccountSection email={session.user.email} lang={lang} strings={strings} />
-		</main>
+		</div>
 	);
 }

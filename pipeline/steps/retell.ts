@@ -39,6 +39,8 @@ export type RetellDraft = {
 		about_block: string;
 		seo_title: string;
 		seo_desc: string;
+		/** Target-language address slug (localize drafts only; origin retells keep the story slug). */
+		slug?: string;
 	};
 	chapters: ReadonlyArray<{
 		number: number;

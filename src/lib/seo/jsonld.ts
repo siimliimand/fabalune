@@ -7,8 +7,11 @@
  * open a tag inside the script).
  *
  * The disclosure rule lives here: every audiobook node names its reader as
- * {@link AI_NARRATION_READBY} — the structured-data counterpart of the
- * mandatory "Narrated by AI voices" label (EU AI Act Art. 50). A null author
+ * {@link AI_NARRATION_READBY} and says so in its description — the
+ * structured-data counterpart of the mandatory "Narrated by AI voices" label
+ * (EU AI Act Art. 50). schema.org types `readBy` as a Person, so the node is
+ * a Person (a validator warns on an Organization); the name states what it
+ * is and the human editor and reviewer are named separately. A null author
  * OMITS the author field — pages never invent one.
  */
 
@@ -20,6 +23,16 @@ export const AI_NARRATION_READBY = "Fabaluna AI voices";
 
 /** The site name used on WebSite/Organization nodes. */
 export const SITE_NAME = "Fabaluna";
+
+/** The organization node's stable identifier under an origin. */
+export function organizationId(origin: string): string {
+	return `${origin.replace(/\/+$/, "")}/#organization`;
+}
+
+/** The AI reader as a schema.org Person (readBy's expected type). */
+function aiReader(): JsonLdNode {
+	return { "@type": "Person", name: AI_NARRATION_READBY };
+}
 
 /**
  * ISO 8601 duration from whole audio seconds: 30 → "PT30S", 60 → "PT1M",
@@ -73,6 +86,24 @@ export type AudiobookInput = {
 	isAccessibleForFree: boolean;
 	/** The published cover, or null/omitted (no `image` field). */
 	image?: CoverImageInput | null;
+	/** The site's origin: names the publisher Organization. */
+	origin?: string;
+	/** ISO 8601 dates of this language version; omitted when unknown. */
+	datePublished?: string | null;
+	dateModified?: string | null;
+	/** Recommended age bracket (inclusive) → typicalAgeRange and audience. */
+	ageMin?: number;
+	ageMax?: number;
+	/** The localized genre label (e.g. "Classic children's story"). */
+	genre?: string;
+	/** The original work this retelling is based on. */
+	basedOn?: { name: string; author?: string | null } | null;
+	/** The named human editor of the about block. */
+	editor?: string | null;
+	/** The native-language reviewer who signed off. */
+	reviewer?: string | null;
+	/** The localized sentence "Narrated by AI voices." appended to the description. */
+	narrationStatement?: string;
 };
 
 /** The story-level Audiobook node (tale page, book overview). */
@@ -81,14 +112,60 @@ export function audiobookNode(input: AudiobookInput): JsonLdNode {
 		"@context": "https://schema.org",
 		"@type": "Audiobook",
 		name: input.name,
-		description: input.description,
+		description: input.narrationStatement
+			? `${input.description} ${input.narrationStatement}`
+			: input.description,
 		inLanguage: input.inLanguage,
 		url: input.url,
-		readBy: { "@type": "Organization", name: AI_NARRATION_READBY },
+		readBy: aiReader(),
 		isAccessibleForFree: input.isAccessibleForFree,
 	};
 	if (input.author) {
 		node.author = { "@type": "Person", name: input.author };
+	}
+	if (input.origin) {
+		node.publisher = {
+			"@type": "Organization",
+			"@id": organizationId(input.origin),
+			name: SITE_NAME,
+			url: input.origin,
+		};
+	}
+	if (input.datePublished) {
+		node.datePublished = input.datePublished;
+	}
+	if (input.dateModified) {
+		node.dateModified = input.dateModified;
+	}
+	if (input.ageMin !== undefined && input.ageMax !== undefined) {
+		node.typicalAgeRange = `${input.ageMin}-${input.ageMax}`;
+		node.audience = {
+			"@type": "PeopleAudience",
+			suggestedMinAge: input.ageMin,
+			suggestedMaxAge: input.ageMax,
+		};
+	}
+	if (input.genre) {
+		node.genre = input.genre;
+	}
+	if (input.basedOn?.name) {
+		node.isBasedOn = {
+			"@type": "CreativeWork",
+			name: input.basedOn.name,
+			...(input.basedOn.author
+				? { author: { "@type": "Person", name: input.basedOn.author } }
+				: {}),
+		};
+	}
+	if (input.editor) {
+		node.editor = { "@type": "Person", name: input.editor };
+	}
+	if (input.reviewer) {
+		node.contributor = {
+			"@type": "Person",
+			name: input.reviewer,
+			roleName: "Native-language reviewer",
+		};
 	}
 	const duration = iso8601Duration(input.durationSeconds);
 	if (duration) {
@@ -124,7 +201,7 @@ export function chapterAudiobookNode(input: ChapterAudiobookInput): JsonLdNode {
 		name: input.name,
 		inLanguage: input.inLanguage,
 		url: input.url,
-		readBy: { "@type": "Organization", name: AI_NARRATION_READBY },
+		readBy: aiReader(),
 		isAccessibleForFree: input.isAccessibleForFree,
 		partOf: { "@type": "Audiobook", name: input.partOf.name, url: input.partOf.url },
 		duration: iso8601Duration(input.durationSeconds) ?? undefined,
@@ -163,13 +240,23 @@ export function websiteNode(input: { url: string; inLanguage: string | string[] 
 }
 
 /** The Organization node (home page). */
-export function organizationNode(input: { url: string; description: string }): JsonLdNode {
+export function organizationNode(input: {
+	url: string;
+	description: string;
+	/** Absolute address of the logo image. */
+	logo?: string;
+	/** Absolute address of the editorial policy page (publishing principles). */
+	publishingPrinciples?: string;
+}): JsonLdNode {
 	return {
 		"@context": "https://schema.org",
 		"@type": "Organization",
+		"@id": organizationId(input.url),
 		name: SITE_NAME,
 		url: input.url,
 		description: input.description,
+		...(input.logo ? { logo: input.logo } : {}),
+		...(input.publishingPrinciples ? { publishingPrinciples: input.publishingPrinciples } : {}),
 	};
 }
 
@@ -185,4 +272,22 @@ export function serializeJsonLd(node: JsonLdNode): string {
 function absolute(origin: string, href: string): string {
 	const cleanOrigin = origin.replace(/\/+$/, "");
 	return href.startsWith("/") ? `${cleanOrigin}${href}` : `${cleanOrigin}/${href}`;
+}
+
+/** The ItemList node of a listing page (hubs): ordered absolute addresses. */
+export function itemListNode(
+	origin: string,
+	items: ReadonlyArray<{ name: string; href: string }>,
+): JsonLdNode {
+	return {
+		"@context": "https://schema.org",
+		"@type": "ItemList",
+		numberOfItems: items.length,
+		itemListElement: items.map((item, index) => ({
+			"@type": "ListItem",
+			position: index + 1,
+			name: item.name,
+			url: absolute(origin, item.href),
+		})),
+	};
 }

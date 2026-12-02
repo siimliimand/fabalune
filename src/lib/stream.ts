@@ -20,6 +20,7 @@
  *   chapter is free                           → 302 Location: <public URL>
  *   free chapter but a malformed r2_key       → 500 { error: "internal error" }
  *   no session                                → 401 { error: "sign in required" }
+ *   user over the request-rate limit          → 429 { error: "too many requests" } + Retry-After
  *   not entitled                              → 403 { error: "not entitled" }
  *   Range header unsatisfiable                → 416 Content-Range: bytes *\/<size>
  *   Range header valid                        → 206 Content-Range, Content-Length
@@ -59,6 +60,7 @@
 // src/lib/billing/process.ts.
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
+import { visibleInMarket } from "../db/queries/content";
 import {
 	type AudioAsset,
 	audioAssets,
@@ -70,7 +72,11 @@ import {
 } from "../db/schema";
 import { r2KeySchema } from "./audio/r2-key";
 import { isEntitledByAny, isFreeChapter, type SubscriptionForEntitlement } from "./entitlement";
+import { jsonError } from "./http/json-error";
 import { type ByteRange, parseRangeHeader } from "./range";
+
+/** The Workers rate-limiting binding's shape (simple mode). */
+export type StreamLimiter = { limit(input: { key: string }): Promise<{ success: boolean }> };
 
 /** Language-version statuses whose audio is listenable (their pages are viewable). */
 const LISTENABLE_VERSION_STATUSES: StoryI18nStatus[] = ["published", "beta"];
@@ -96,6 +102,13 @@ export type StreamDeps = {
 	 * slash is stripped before appending the asset's `r2Key`.
 	 */
 	publicAudioBaseUrl: string;
+	/**
+	 * Per-user request-rate limiter (wrangler STREAM_LIMITER; audio-delivery
+	 * "Rate limiting"), keyed by the signed-in user's id. Null/absent skips it
+	 * — local dev has no bindings, and a missing binding must not silence
+	 * paying listeners.
+	 */
+	limiter?: StreamLimiter | null;
 	/** Clock override for tests; defaults to `Date.now()`. */
 	now?: number;
 };
@@ -134,11 +147,14 @@ export async function handleStream(
 				eq(audioAssets.id, assetId),
 				eq(stories.status, "published"),
 				inArray(storyI18n.status, LISTENABLE_VERSION_STATUSES),
+				// Defense in depth: a market restriction recorded after
+				// publication stops the audio too, in the chapter's language.
+				visibleInMarket(chapterI18n.lang, now),
 			),
 		);
 
 	if (row === undefined || row.asset.status !== "ready") {
-		return Response.json({ error: "not found" }, { status: 404 });
+		return jsonError("not found", 404);
 	}
 
 	if (isFreeChapter(row.story, row.chapter)) {
@@ -152,7 +168,7 @@ export async function handleStream(
 				`stream: asset ${row.asset.id} has a malformed r2_key ` +
 					`${JSON.stringify(row.asset.r2Key)}: ${parsedKey.error.issues[0]?.message}`,
 			);
-			return Response.json({ error: "internal error" }, { status: 500 });
+			return jsonError("internal error", 500);
 		}
 		// Free precedes auth (the decision-11 table lists the redirect above
 		// 401/403): signed-out visitors stream free chapters too, so the
@@ -166,12 +182,21 @@ export async function handleStream(
 
 	const session = await deps.getSession();
 	if (session === null) {
-		return Response.json({ error: "sign in required" }, { status: 401 });
+		return jsonError("sign in required", 401);
+	}
+
+	// After auth, before any further database or R2 work: a scripted bulk
+	// download is stopped here, per user, whether or not it is entitled.
+	if (deps.limiter) {
+		const { success } = await deps.limiter.limit({ key: session.userId });
+		if (!success) {
+			return jsonError("too many requests", 429, { "Retry-After": "60" });
+		}
 	}
 
 	const subscriptions = await deps.getSubscriptions(session.userId);
 	if (!isEntitledByAny(subscriptions, now)) {
-		return Response.json({ error: "not entitled" }, { status: 403 });
+		return jsonError("not entitled", 403);
 	}
 
 	const asset = row.asset;
@@ -195,7 +220,7 @@ export async function handleStream(
 		// and headers mirror what GET would answer (200 full / 206 ranged).
 		const object = await deps.privateBucket.head(asset.r2Key);
 		if (object === null) {
-			return Response.json({ error: "not found" }, { status: 404 });
+			return jsonError("not found", 404);
 		}
 		return new Response(null, { status: range === null ? 200 : 206, headers });
 	}
@@ -208,7 +233,7 @@ export async function handleStream(
 	if (object === null) {
 		// Ready row, missing object (e.g. the pipeline moved it): the same
 		// answer as a missing asset — see the module comment.
-		return Response.json({ error: "not found" }, { status: 404 });
+		return jsonError("not found", 404);
 	}
 	// The R2 body streams through as-is; nothing is buffered (decision 11).
 	return new Response(object.body, { status: range === null ? 200 : 206, headers });

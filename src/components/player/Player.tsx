@@ -45,6 +45,7 @@ import {
 	safeStorage,
 	savePosition,
 	shouldResume,
+	skipPosition,
 } from "@/lib/player/resume";
 import {
 	fadeVolume,
@@ -55,6 +56,13 @@ import {
 	sleepDeadlineMs,
 	sleepRemainingMs,
 } from "@/lib/player/sleep-timer";
+import {
+	clearMediaSessionHandlers,
+	hasMediaSession,
+	markMediaSessionDone,
+	publishMediaPosition,
+	useMediaSession,
+} from "./use-media-session";
 
 /**
  * The bedtime player (add-audio-player tasks 2.1–2.3, design decisions
@@ -97,10 +105,18 @@ import {
  * no client-side next-intl provider (the catalog-browser pattern).
  */
 
+/** The on-page skip controls' step (fix-site-review-findings 4.4). */
+const SKIP_SECONDS = 15;
+
 /** Pre-formatted label strings the page passes down. */
 export type PlayerStrings = {
 	play: string;
 	pause: string;
+	/** The play control's label while a saved position waits to be resumed. */
+	resume: string;
+	/** The −15 s / +15 s skip controls' labels. */
+	skipBack: string;
+	skipForward: string;
 	seek: string;
 	sleep: string;
 	sleepOff: string;
@@ -136,26 +152,6 @@ export type PlayerStrings = {
  */
 function deviceStorage() {
 	return safeStorage(() => window.localStorage);
-}
-
-/** The Media Session actions this player registers (cleared on unmount). */
-const MEDIA_SESSION_ACTIONS: readonly MediaSessionAction[] = [
-	"play",
-	"pause",
-	"seekbackward",
-	"seekforward",
-	"seekto",
-];
-
-/** Tell the lock screen playback is done (best effort). */
-function markMediaSessionDone(): void {
-	try {
-		if ("mediaSession" in navigator) {
-			navigator.mediaSession.playbackState = "none";
-		}
-	} catch {
-		// best effort
-	}
 }
 
 /** "m:ss", or "h:mm:ss" past an hour; "–:––" until the duration is known. */
@@ -258,6 +254,8 @@ export function Player({
 
 	const [playing, setPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
+	/** A saved position that will resume on play (shown at rest), else null. */
+	const [resumeAtS, setResumeAtS] = useState<number | null>(null);
 	const [duration, setDuration] = useState(0);
 	const [lockedHintShown, setLockedHintShown] = useState(false);
 	/** The good-night close is showing (a tale reached its natural end). */
@@ -583,45 +581,7 @@ export function Player({
 		};
 	}, []);
 
-	/** Media Session metadata and play/pause/seek handlers (decision 5). Best effort. */
-	const updateMediaSession = useCallback(
-		(audio: HTMLAudioElement, titleOverride?: string) => {
-			if (!("mediaSession" in navigator)) {
-				return;
-			}
-			try {
-				navigator.mediaSession.metadata = new MediaMetadata({
-					title: titleOverride ?? title,
-					artist: storyTitle,
-					album: "Fabaluna",
-					artwork: artworkUrl ? [{ src: artworkUrl, sizes: "512x512", type: "image/webp" }] : [],
-				});
-				navigator.mediaSession.setActionHandler("play", () => {
-					void audio.play().catch(() => {});
-				});
-				navigator.mediaSession.setActionHandler("pause", () => {
-					audio.pause();
-				});
-				navigator.mediaSession.setActionHandler("seekbackward", (details) => {
-					audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset ?? 10));
-				});
-				navigator.mediaSession.setActionHandler("seekforward", (details) => {
-					audio.currentTime = Math.min(
-						audio.duration || Number.POSITIVE_INFINITY,
-						audio.currentTime + (details.seekOffset ?? 10),
-					);
-				});
-				navigator.mediaSession.setActionHandler("seekto", (details) => {
-					if ("seekTime" in details && typeof details.seekTime === "number") {
-						audio.currentTime = details.seekTime;
-					}
-				});
-			} catch {
-				// a browser without (full) Media Session keeps working in-page
-			}
-		},
-		[artworkUrl, storyTitle, title],
-	);
+	const updateMediaSession = useMediaSession({ title, storyTitle, artworkUrl });
 
 	// -----------------------------------------------------------------
 	// Media element events.
@@ -663,6 +623,11 @@ export function Player({
 				// faster than the network) keeps its own resume decision.
 				if (!resumeAttemptedRef.current && winner !== null) {
 					pendingResumeRef.current = winner;
+					// Show it before play: "Resume" and "pos / total" at rest, only
+					// when the same eligibility the load applies would resume it.
+					if (shouldResume(winner.positionSec, durationS ?? Number.POSITIVE_INFINITY)) {
+						setResumeAtS(winner.positionSec);
+					}
 				}
 			} catch {
 				// the sync is best-effort; the device-local store still works
@@ -720,6 +685,7 @@ export function Player({
 				audio.currentTime = pending.positionSec;
 			}
 			pendingResumeRef.current = null;
+			setResumeAtS(null);
 		};
 		const onPlay = () => {
 			setPlaying(true);
@@ -762,20 +728,12 @@ export function Player({
 			const now = Date.now();
 			if (
 				now - lastPositionStateAtRef.current >= 1000 &&
-				"mediaSession" in navigator &&
+				hasMediaSession() &&
 				Number.isFinite(audio.duration) &&
 				audio.duration > 0
 			) {
 				lastPositionStateAtRef.current = now;
-				try {
-					navigator.mediaSession.setPositionState({
-						duration: audio.duration,
-						position: Math.min(audio.currentTime, audio.duration),
-					});
-				} catch {
-					// position state is best-effort; a refusing browser loses only
-					// the lock-screen scrubber's truthfulness
-				}
+				publishMediaPosition(audio);
 			}
 		};
 		const onEnded = () => {
@@ -894,15 +852,7 @@ export function Player({
 				maybeSaveServer(audio.currentTime, true);
 			}
 			// The lock-screen controls must not keep driving a detached element.
-			if ("mediaSession" in navigator) {
-				for (const action of MEDIA_SESSION_ACTIONS) {
-					try {
-						navigator.mediaSession.setActionHandler(action, null);
-					} catch {
-						// an unsupported action throws; nothing was registered for it
-					}
-				}
-			}
+			clearMediaSessionHandlers();
 			audio.removeEventListener("loadedmetadata", onLoadedMetadata);
 			audio.removeEventListener("play", onPlay);
 			audio.removeEventListener("pause", onPause);
@@ -925,6 +875,7 @@ export function Player({
 		router,
 		strings.bedtimeMusic,
 		updateMediaSession,
+		durationS,
 	]);
 
 	/** Leave music mode: the element takes the story's src back. */
@@ -1046,13 +997,30 @@ export function Player({
 		setCurrentTime(value);
 	}, []);
 
+	const onSkip = useCallback((deltaS: number) => {
+		const audio = audioRef.current;
+		if (!audio || modeRef.current === "music") {
+			return;
+		}
+		const next = skipPosition(audio.currentTime, deltaS, audio.duration);
+		audio.currentTime = next;
+		setCurrentTime(next);
+	}, []);
+
 	// The known length: the element's once metadata arrived, else the
 	// server's (decision 5). "At rest" = nothing played yet in this view.
 	const knownDuration = duration > 0 ? duration : (durationS ?? 0);
 	const atRest = !playing && currentTime === 0 && duration === 0;
 	const seekMax = knownDuration > 0 ? knownDuration : 1;
 	const sliderValue = knownDuration > 0 ? Math.min(currentTime, knownDuration) : 0;
-	const playLabel = closed ? strings.listenAgain : playing ? strings.pause : strings.play;
+	const resumeShown = resumeAtS !== null && atRest && !closed;
+	const playLabel = closed
+		? strings.listenAgain
+		: playing
+			? strings.pause
+			: resumeShown
+				? strings.resume
+				: strings.play;
 	// Music mode without a close (a book episode): the slider would describe
 	// the loop, not the story — a status line replaces it.
 	const showMusicLine = !closed && musicPhase !== null;
@@ -1138,11 +1106,15 @@ export function Player({
 								aria-hidden="true"
 								data-testid="player-time"
 							>
-								{atRest
-									? formatTime(knownDuration > 0 ? knownDuration : Number.NaN)
-									: `${audioBusy ? "…" : formatTime(currentTime)} / ${formatTime(
+								{resumeShown
+									? `${formatTime(resumeAtS ?? 0)} / ${formatTime(
 											knownDuration > 0 ? knownDuration : Number.NaN,
-										)}`}
+										)}`
+									: atRest
+										? formatTime(knownDuration > 0 ? knownDuration : Number.NaN)
+										: `${audioBusy ? "…" : formatTime(currentTime)} / ${formatTime(
+												knownDuration > 0 ? knownDuration : Number.NaN,
+											)}`}
 							</span>
 						</div>
 					)}
@@ -1152,6 +1124,28 @@ export function Player({
 			    countdown is visual sugar, aria-hidden so the select's accessible
 			    name stays stable. */}
 			<div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
+				{!closed && !showMusicLine && (
+					<div className="flex items-center gap-2">
+						<button
+							type="button"
+							onClick={() => onSkip(-SKIP_SECONDS)}
+							data-testid="player-skip-back"
+							className="inline-flex min-h-11 items-center rounded border border-neutral-300 px-3 text-sm text-neutral-700 transition-colors hover:border-neutral-500"
+						>
+							<span aria-hidden="true">−{SKIP_SECONDS}</span>
+							<span className="sr-only">{strings.skipBack}</span>
+						</button>
+						<button
+							type="button"
+							onClick={() => onSkip(SKIP_SECONDS)}
+							data-testid="player-skip-forward"
+							className="inline-flex min-h-11 items-center rounded border border-neutral-300 px-3 text-sm text-neutral-700 transition-colors hover:border-neutral-500"
+						>
+							<span aria-hidden="true">+{SKIP_SECONDS}</span>
+							<span className="sr-only">{strings.skipForward}</span>
+						</button>
+					</div>
+				)}
 				<div className="flex items-center gap-2">
 					<label htmlFor="sleep-select" className="text-sm text-neutral-500">
 						{strings.sleep}
@@ -1206,13 +1200,13 @@ export function Player({
 			</div>
 			{lockedHintShown && lockedNextHref && (
 				<p role="status" className="mt-2 text-sm text-neutral-600">
-					<Link href={lockedNextHref} className="hover:underline">
+					<Link href={lockedNextHref} className="inline-flex min-h-11 items-center hover:underline">
 						{strings.lockedNextHint}
 					</Link>
 				</p>
 			)}
 			{audioFailed && (
-				<p role="alert" className="mt-2 text-sm text-neutral-500">
+				<p role="alert" className="mt-2 text-sm text-red-700">
 					{strings.audioError}
 				</p>
 			)}

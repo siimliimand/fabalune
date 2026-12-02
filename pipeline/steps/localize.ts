@@ -15,6 +15,7 @@ import { priceLlmUsage } from "../../src/lib/pipeline/pricing";
 import { checkSimilarity } from "../../src/lib/pipeline/similarity";
 import type { PipelineIo } from "../context";
 import { getLlmFor } from "../context";
+import { assertSlug } from "../env";
 import {
 	ensureChapterIds,
 	inputHash,
@@ -61,6 +62,7 @@ const translationReplySchema = z.object({
 		about_block: z.string().min(1),
 		seo_title: z.string().default(""),
 		seo_desc: z.string().default(""),
+		slug: z.string().optional(),
 	}),
 	chapters: z
 		.array(
@@ -73,6 +75,30 @@ const translationReplySchema = z.object({
 		)
 		.min(1),
 });
+
+/**
+ * Lowercase ASCII, hyphen-separated address slug for a target-language title
+ * (localization spec "Localized, stable slugs"): umlauts and ß transliterate
+ * (ä→ae, ö→oe, ü→ue, ß→ss), other diacritics drop to their base letter.
+ */
+export function slugifyTitle(text: string): string {
+	return text
+		.toLowerCase()
+		.replace(/ä/g, "ae")
+		.replace(/ö/g, "oe")
+		.replace(/ü/g, "ue")
+		.replace(/ß/g, "ss")
+		.normalize("NFKD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "");
+}
+
+/** The model's suggested slug, normalized; falls back to the title. */
+export function localizedSlug(suggested: string | undefined, title: string): string {
+	const slug = slugifyTitle(suggested?.trim() ? suggested : title);
+	return assertSlug(slug);
+}
 
 export function sheetPath(slug: string, lang: string): string {
 	return join(import.meta.dirname, "..", "work", slug, `sheet.${lang}.md`);
@@ -246,7 +272,8 @@ export async function generateLocalization(
 					"use the sheet's known title, localized character names, opening and closing formulas,",
 					"and respect its market version notes. Warm, clear read-aloud language for children.",
 					`Target language: ${TARGET_LANG_NAMES[lang] ?? lang} (${lang}).`,
-					'Return JSON: {"story": {"title", "summary", "about_block", "seo_title", "seo_desc"}, "chapters": [{"number", "title", "recap", "text"}]}.',
+					'Return JSON: {"story": {"title", "slug", "summary", "about_block", "seo_title", "seo_desc"}, "chapters": [{"number", "title", "recap", "text"}]}.',
+					"The slug is the address of the story in the target language: the localized title in lowercase ASCII, words joined by single hyphens, umlauts and ß transliterated (ä→ae, ö→oe, ü→ue, ß→ss), no articles unless part of the known title.",
 					"The about_block is 80–150 words in the target language for parents.",
 					"Keep chapter numbers and the recap pattern of the source (recap null on chapter 1).",
 				].join("\n"),
@@ -259,7 +286,10 @@ export async function generateLocalization(
 		schema: translationReplySchema,
 	});
 	const draft: RetellDraft = {
-		story: translated.story,
+		story: {
+			...translated.story,
+			slug: localizedSlug(translated.story.slug, translated.story.title),
+		},
 		chapters: translated.chapters
 			.sort((a, b) => a.number - b.number)
 			.map((chapter) => ({
@@ -318,7 +348,7 @@ export async function applyLocalization(
 			params: [
 				manifest.storyId,
 				lang,
-				manifest.storySlug,
+				localizedSlug(draft.story.slug, draft.story.title),
 				draft.story.title,
 				draft.story.summary,
 				draft.story.about_block,

@@ -23,12 +23,26 @@ export function DeleteAccountSection({
 	const [confirmation, setConfirmation] = useState("");
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [reauth, setReauth] = useState(false);
 
 	async function deleteAccount(): Promise<void> {
 		setPending(true);
 		setError(null);
+		setReauth(false);
 		try {
 			const response = await fetch("/api/account/delete", { method: "POST" });
+			if (response.status === 403) {
+				const data: unknown = await response.json().catch(() => null);
+				if (
+					typeof data === "object" &&
+					data !== null &&
+					(data as { error?: unknown }).error === "reauth_required"
+				) {
+					// The sign-in is older than 15 minutes: nothing was deleted.
+					setReauth(true);
+					return;
+				}
+			}
 			if (response.status === 409) {
 				setError(strings.deleteCancelFirst);
 				return;
@@ -99,6 +113,7 @@ export function DeleteAccountSection({
 						setOpen(false);
 						setConfirmation("");
 						setError(null);
+						setReauth(false);
 					}}
 					disabled={pending}
 					aria-label="×"
@@ -107,6 +122,19 @@ export function DeleteAccountSection({
 					×
 				</button>
 			</div>
+			{reauth && (
+				<div role="alert" className="mt-3 text-sm">
+					<p className="text-red-700">{strings.deleteReauthRequired}</p>
+					{/* The sign-in page honors ?return= only for a path inside this
+					    language tree, so the fresh link lands back on the account page. */}
+					<a
+						href={`/${lang}/signin?return=${encodeURIComponent(`/${lang}/account`)}`}
+						className="mt-2 inline-block rounded border border-neutral-900 bg-neutral-900 px-3 py-1.5 font-medium text-white hover:bg-neutral-700"
+					>
+						{strings.deleteReauthButton}
+					</a>
+				</div>
+			)}
 			{error && (
 				<p role="alert" className="mt-3 text-sm text-red-700">
 					{error}

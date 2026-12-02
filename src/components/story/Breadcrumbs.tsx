@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 export type Breadcrumb = { label: string; href: string };
 
@@ -7,9 +8,10 @@ export type Breadcrumb = { label: string; href: string };
  * Labels arrive translated from the page; the component owns the shape and
  * the aria contract only.
  */
-export function Breadcrumbs({ items }: { items: readonly Breadcrumb[] }) {
+export async function Breadcrumbs({ items }: { items: readonly Breadcrumb[] }) {
+	const t = await getTranslations("story");
 	return (
-		<nav aria-label="Breadcrumb" className="text-sm text-neutral-500">
+		<nav aria-label={t("breadcrumbLabel")} className="text-sm text-neutral-500">
 			<ol className="flex flex-wrap items-center gap-1">
 				{items.map((item, index) => (
 					<li key={item.href} className="flex min-h-11 items-center gap-1">

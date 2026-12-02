@@ -28,17 +28,19 @@ export async function toSquareMaster(bytes: Uint8Array): Promise<Uint8Array<Arra
 	return new Uint8Array(out);
 }
 
-/** Encode the four published files from a square master. */
+/** Encode the published files from a square master. */
 export async function encodeCoverSizes(
 	master: Uint8Array,
 ): Promise<Record<CoverSize, Uint8Array<ArrayBuffer>>> {
 	const square = async (size: number) => sharp(master).resize(size, size, { kernel: "lanczos3" });
 	const s512 = await (await square(512)).webp({ quality: 82 }).toBuffer();
+	const s768 = await (await square(768)).webp({ quality: 82 }).toBuffer();
 	const s1200 = await (await square(1200)).webp({ quality: 84 }).toBuffer();
 	const s1400 = await (await square(1400)).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
 	const og = await encodeOgFrame(master);
 	return {
 		"512": new Uint8Array(s512),
+		"768": new Uint8Array(s768),
 		"1200": new Uint8Array(s1200),
 		"1400": new Uint8Array(s1400),
 		og: new Uint8Array(og),

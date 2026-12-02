@@ -6,6 +6,7 @@ import { BedtimeToggle } from "@/components/player/BedtimeToggle";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { LANGUAGE_SUGGEST_SCRIPT } from "@/lib/language-suggest";
 import { DEFAULT_LANG, ENABLED_LANGUAGES, LANGUAGE_NAMES } from "@/lib/languages";
+import { pagePath } from "@/lib/pages";
 import { BEDTIME_BOOTSTRAP_SCRIPT } from "@/lib/player/bedtime";
 import { organizationNode, websiteNode } from "@/lib/seo/jsonld";
 import { socialMetadata } from "@/lib/seo/page-metadata";
@@ -23,7 +24,7 @@ import { getSiteUrl } from "@/lib/seo/site-url-server";
  * fully static (no request-scoped API is touched during the prerender).
  */
 
-const TITLE = "Fabaluna — classic stories for children, told aloud";
+const TITLE = "Fabaluna — classic stories for children in English and German";
 const DESCRIPTION = "Public-domain classics, retold for children and narrated aloud.";
 
 // The chooser's alternates: canonical site root, one hreflang entry per
@@ -69,7 +70,14 @@ export default async function LanguageChooserPage() {
 			{/* biome-ignore lint/security/noDangerouslySetInnerHtml: the bootstrap is a fixed string built in src/lib/player/bedtime.ts — no user input can reach it — and an INLINE script is the point: it must run before first paint. Allowed by the nonce-free CSP of public pages. */}
 			<script dangerouslySetInnerHTML={{ __html: BEDTIME_BOOTSTRAP_SCRIPT }} />
 			<JsonLd node={websiteNode({ url: origin, inLanguage: [...ENABLED_LANGUAGES] })} />
-			<JsonLd node={organizationNode({ url: origin, description: DESCRIPTION })} />
+			<JsonLd
+				node={organizationNode({
+					url: origin,
+					description: DESCRIPTION,
+					logo: `${origin}/icon-512.png`,
+					publishingPrinciples: `${origin}${pagePath(DEFAULT_LANG, "editorial-policy")}`,
+				})}
+			/>
 			<ChooserCopy links={links} />
 			{/* The shared footer: AI-narration disclosure + legal links. No
 			    analytics beacon here — the chooser must not track. */}

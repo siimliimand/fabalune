@@ -96,6 +96,14 @@ export const storyI18n = sqliteTable(
 		coverAlt: text("cover_alt"),
 		coverApprovedBy: text("cover_approved_by"),
 		coverApprovedAt: integer("cover_approved_at"),
+		/**
+		 * When this language version was first published and last (re)published
+		 * (ms epoch) — the per-language `datePublished`/`dateModified` and
+		 * sitemap `lastmod` (fix-site-review-findings task 3.6). Nullable: a
+		 * draft has neither, and pages fall back to the master story's dates.
+		 */
+		publishedAt: integer("published_at"),
+		updatedAt: integer("updated_at"),
 	},
 	(table) => [
 		primaryKey({ columns: [table.storyId, table.lang] }),
@@ -231,7 +239,13 @@ export const storyCollections = sqliteTable(
 		storyId: text("story_id").notNull(),
 		collectionId: text("collection_id").notNull(),
 	},
-	(table) => [primaryKey({ columns: [table.storyId, table.collectionId] })],
+	(table) => [
+		primaryKey({ columns: [table.storyId, table.collectionId] }),
+		// The primary key serves story → collections; hubs, the catalog's
+		// collection filter and member lookups go collection → stories
+		// (fix-site-review-findings task 1.11).
+		index("story_collections_collection_idx").on(table.collectionId),
+	],
 );
 
 /**

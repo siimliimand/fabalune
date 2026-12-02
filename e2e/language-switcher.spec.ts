@@ -21,7 +21,7 @@ for (const path of [
 	"/en/stories/seed-the-three-little-pigs",
 	"/en/about",
 	"/de",
-	"/de/about",
+	"/de/ueber-uns",
 ]) {
 	test(`the language control is in the header of ${path}`, async ({ page }) => {
 		await page.goto(path);

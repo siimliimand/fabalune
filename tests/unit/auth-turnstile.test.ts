@@ -165,10 +165,27 @@ describe("verifyTurnstile hostname binding (harden-review-findings 2.5)", () => 
 		expect(isTurnstileTestSecret(REAL_SECRET)).toBe(false);
 	});
 
-	it("passes when siteverify names no hostname or none is expected", async () => {
+	it("fails closed when siteverify names no (or a non-string) hostname with a real secret", async () => {
+		for (const body of [
+			{ success: true },
+			{ success: true, hostname: 42 },
+			{ success: true, hostname: null },
+		]) {
+			expect(
+				await verifyTurnstile({
+					secret: REAL_SECRET,
+					token: TOKEN,
+					fetchImpl: vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })),
+					expectedHostname: "fabaluna.com",
+				}),
+			).toBe(false);
+		}
+	});
+
+	it("still passes a missing hostname with a test secret, or when none is expected", async () => {
 		expect(
 			await verifyTurnstile({
-				secret: REAL_SECRET,
+				secret: DUMMY_SECRET,
 				token: TOKEN,
 				fetchImpl: vi.fn(async () => siteverifyBody(true)),
 				expectedHostname: "fabaluna.com",
@@ -176,6 +193,13 @@ describe("verifyTurnstile hostname binding (harden-review-findings 2.5)", () => 
 		).toBe(true);
 		expect(
 			await verifyTurnstile({ secret: REAL_SECRET, token: TOKEN, fetchImpl: withHostname("x.y") }),
+		).toBe(true);
+		expect(
+			await verifyTurnstile({
+				secret: REAL_SECRET,
+				token: TOKEN,
+				fetchImpl: vi.fn(async () => siteverifyBody(true)),
+			}),
 		).toBe(true);
 	});
 });

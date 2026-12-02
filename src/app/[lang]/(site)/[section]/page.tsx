@@ -11,6 +11,7 @@ import { resolveSection, sectionPath } from "@/lib/sections";
 import { sectionLanguagePaths, socialMetadata } from "@/lib/seo/page-metadata";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 import { getCatalogPage } from "@/lib/stories";
+import { HubLinks } from "./[slug]/hub";
 
 export async function generateStaticParams() {
 	return [];
@@ -30,12 +31,9 @@ export async function generateMetadata({
 	setRequestLocale(lang);
 	const t = await getTranslations({ locale: lang, namespace: "catalog" });
 	const origin = await getSiteUrl();
-	// The description names only the story types that exist (cached read).
-	const lead = t(
-		catalogLeadKey(
-			presentStoryTypes((await getCatalogPage(lang)).entries.map((entry) => entry.story)),
-		),
-	);
+	// A fixed 120–155 character description naming what a parent looks for:
+	// fairy tales, listening time, ages, AI-voice narration (task 3.8).
+	const lead = t("metaDescription");
 	return {
 		title: `${t("title")} — Fabaluna`,
 		description: lead,
@@ -147,6 +145,7 @@ export default async function SectionPage({
 				strings={strings}
 				storyBasePath={sectionPath(lang, "stories")}
 			/>
+			<HubLinks lang={lang} />
 		</div>
 	);
 }

@@ -26,6 +26,7 @@ import { getDb } from "@/db/client";
 import { processBillingEvent } from "@/lib/billing/process";
 import { createBillingProvider } from "@/lib/billing/registry";
 import type { BillingEvent } from "@/lib/billing/types";
+import { readBodyCapped } from "@/lib/http/read-body";
 
 // Side-effect import: Paddle's factory only exists in the registry once this
 // module has been loaded (see the registry's module comment). Without it,
@@ -33,13 +34,22 @@ import type { BillingEvent } from "@/lib/billing/types";
 // would be answered with 404.
 import "@/lib/billing/paddle";
 
+/** Paddle events are a few KB; 256 KB is generous headroom. */
+const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
+
 export async function POST(
 	request: Request,
 	ctx: { params: Promise<{ provider: string }> },
 ): Promise<Response> {
 	// Raw body first: it is needed for both verification and parsing, and it
 	// must be the untouched bytes (see the file comment above).
-	const rawBody = await request.text();
+	// Bounded before anything else: the signature is verified over the whole
+	// body, so an unbounded read would let an unauthenticated caller make the
+	// Worker buffer arbitrary bytes.
+	const rawBody = await readBodyCapped(request, MAX_WEBHOOK_BODY_BYTES);
+	if (rawBody === null) {
+		return Response.json({ error: "body too large" }, { status: 413 });
+	}
 
 	// Next.js 16 route handlers receive dynamic params as a Promise.
 	const { provider } = await ctx.params;

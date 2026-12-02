@@ -1,4 +1,4 @@
-import { integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 /**
  * Billing tables of migration 0001 (design decision 12), provider-neutral until
@@ -30,7 +30,12 @@ export const subscriptions = sqliteTable(
 		lastEventAt: integer("last_event_at").notNull(),
 		updatedAt: integer("updated_at").notNull(),
 	},
-	(table) => [unique("subscriptions_provider_sub_id_unique").on(table.providerSubId)],
+	(table) => [
+		unique("subscriptions_provider_sub_id_unique").on(table.providerSubId),
+		// Every paid stream request looks a user's subscriptions up by user id
+		// (fix-site-review-findings task 1.11).
+		index("subscriptions_user_id_idx").on(table.userId),
+	],
 );
 
 /**

@@ -59,6 +59,9 @@ export async function GET(
 		privateBucket: env.PRIVATE_BUCKET,
 		publicBucket: env.PUBLIC_BUCKET,
 		publicAudioBaseUrl: publicAudioBaseUrl ?? "",
+		// Per-user limiter (wrangler STREAM_LIMITER); skipped in `next dev`,
+		// which has no bindings, like the other limiters.
+		limiter: env.NEXTJS_ENV === "development" ? null : (env.STREAM_LIMITER ?? null),
 	};
 
 	return handleStream(request, assetId, deps);

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { LegalArticle, type LegalDoc } from "@/components/legal/LegalArticle";
-import { isLang } from "@/lib/languages";
+import { ENABLED_LANGUAGES, isLang } from "@/lib/languages";
+import { pageLanguagePaths, pagePath } from "@/lib/pages";
 import { socialMetadata } from "@/lib/seo/page-metadata";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 
@@ -30,7 +31,8 @@ export async function generateMetadata({
 		description,
 		...socialMetadata({
 			origin,
-			path: `/${lang}/terms`,
+			path: pagePath(lang, "terms"),
+			versions: pageLanguagePaths("terms", ENABLED_LANGUAGES),
 			title: `${t("title")} — Fabaluna`,
 			description,
 			lang,
@@ -57,5 +59,5 @@ export default async function TermsPage({ params }: { params: Promise<{ lang: st
 		paragraphs: t.raw("paragraphs") as string[],
 		sections: t.raw("sections") as LegalDoc["sections"],
 	};
-	return <LegalArticle doc={doc} />;
+	return <LegalArticle doc={doc} lang={lang} />;
 }

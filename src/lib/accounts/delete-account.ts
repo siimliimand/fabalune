@@ -47,9 +47,24 @@ import { jsonError } from "../http/json-error";
  */
 export const BLOCKING_STATUSES = ["active", "trialing", "past_due", "paused"] as const;
 
+/**
+ * Deletion needs a recent sign-in (accounts spec "Account deletion"): a
+ * session older than this — e.g. a stolen or forgotten-open browser — cannot
+ * wipe the account without a fresh sign-in.
+ */
+export const RECENT_SIGN_IN_MS = 15 * 60 * 1000;
+
 export type DeleteAccountDeps = {
 	db: Db;
 	getSession: () => Promise<string | null>;
+	/**
+	 * When the current session was created (ms since epoch; better-auth's
+	 * `session.createdAt`), or null when unknown. Unknown counts as stale
+	 * (fail-closed).
+	 */
+	getSessionCreatedAt: () => Promise<number | null>;
+	/** Clock override for tests; defaults to `Date.now()`. */
+	now?: number;
 };
 
 /**
@@ -100,6 +115,14 @@ export async function handleDeleteAccount(deps: DeleteAccountDeps): Promise<Resp
 	const userId = await deps.getSession();
 	if (userId === null) {
 		return jsonError("sign in required", 401);
+	}
+
+	// Recent sign-in gate, before any other work. 403 `reauth_required` is
+	// machine-readable: the UI offers a fresh magic link instead of an error.
+	const createdAt = await deps.getSessionCreatedAt();
+	const now = deps.now ?? Date.now();
+	if (createdAt === null || now - createdAt > RECENT_SIGN_IN_MS) {
+		return jsonError("reauth_required", 403);
 	}
 
 	const blocking = await deps.db

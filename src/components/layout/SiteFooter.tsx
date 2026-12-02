@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { Lang } from "@/lib/languages";
+import { pagePath, type StaticPage } from "@/lib/pages";
 
 /**
  * The site footer shared by the language tree and the root chooser: the
@@ -12,14 +13,14 @@ import type { Lang } from "@/lib/languages";
  * (the chooser has no `setRequestLocale`) and keeps that page static. It
  * deliberately carries no analytics beacon — the chooser must not track.
  */
-const LINKS = [
-	{ path: "about", key: "about" },
-	{ path: "editorial-policy", key: "editorialPolicy" },
-	{ path: "terms", key: "terms" },
-	{ path: "privacy", key: "privacy" },
-	{ path: "refund", key: "refund" },
-	{ path: "imprint", key: "imprint" },
-] as const;
+const LINKS: ReadonlyArray<{ page: StaticPage; key: string }> = [
+	{ page: "about", key: "about" },
+	{ page: "editorial-policy", key: "editorialPolicy" },
+	{ page: "terms", key: "terms" },
+	{ page: "privacy", key: "privacy" },
+	{ page: "refund", key: "refund" },
+	{ page: "imprint", key: "imprint" },
+];
 
 export async function SiteFooter({ lang }: { lang: Lang }) {
 	const t = await getTranslations({ locale: lang, namespace: "nav" });
@@ -29,8 +30,8 @@ export async function SiteFooter({ lang }: { lang: Lang }) {
 			<p className="mt-1 flex flex-wrap gap-x-4">
 				{LINKS.map((link) => (
 					<Link
-						key={link.path}
-						href={`/${lang}/${link.path}`}
+						key={link.page}
+						href={pagePath(lang, link.page)}
 						className="inline-flex min-h-11 items-center underline hover:no-underline"
 					>
 						{t(link.key)}

@@ -159,11 +159,33 @@ test("an episode resumes from the device-local position after reload", async ({ 
 	await expect.poll(async () => (await audioState(page))?.paused).toBe(true);
 
 	await page.reload();
+	// The saved position is visible before play (fix-site-review-findings
+	// 4.3): the play control says "Resume" and the time reads "0:08 / …".
+	await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+	await expect(page.getByTestId("player-time")).toContainText("0:08 /");
 	await pressPlay(page);
 	// The stored position (8 s) is eligible: ≥5 s in, ≥15 s before the end.
 	await expect
 		.poll(async () => (await audioState(page))?.current ?? 0, { timeout: 10_000 })
 		.toBeGreaterThan(5);
+});
+
+test("the skip controls move by 15 seconds and clamp at the start", async ({ page }) => {
+	await page.goto(TALE_PATH);
+	await pressPlay(page);
+	await page.evaluate(() => {
+		const audio = document.querySelector("audio");
+		if (audio) {
+			audio.currentTime = 5;
+		}
+	});
+	await page.getByTestId("player-skip-forward").focus();
+	await page.keyboard.press("Enter");
+	await expect.poll(async () => (await audioState(page))?.current ?? 0).toBeGreaterThanOrEqual(19);
+	await page.getByTestId("player-skip-back").click();
+	await page.getByTestId("player-skip-back").click();
+	// Two steps back from ~20 s clamp at the start, never negative.
+	await expect.poll(async () => (await audioState(page))?.current ?? 99).toBeLessThan(5);
 });
 
 test("a sleep timer armed with a near-future deadline fades and stops", async ({ page }) => {

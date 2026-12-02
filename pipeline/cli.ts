@@ -22,12 +22,13 @@ import { prepareMusic } from "./io/music-config";
 import { dirStateStore } from "./io/store";
 import { approveBookends, runBookends } from "./steps/bookends";
 import { listCast, listVoices, setCastMember, setVoice } from "./steps/cast";
-import { approveCover, publishCover, runCover } from "./steps/cover";
+import { approveCover, backfillCoverSizes, publishCover, runCover } from "./steps/cover";
 import { uploadDictionary } from "./steps/dictionary";
 import { runLocalize } from "./steps/localize";
 import { runMaster } from "./steps/master";
 import { runPublish } from "./steps/publish";
 import { runQa } from "./steps/qa";
+import { runRenameSlug } from "./steps/rename-slug";
 import { runRetell } from "./steps/retell";
 import { runScript } from "./steps/script";
 import { runSource } from "./steps/source";
@@ -542,6 +543,10 @@ program
 	.option("--approve", "approve the current candidate (bound to its sha256)")
 	.option("--approved-by <name>", "the person approving against the trademark checklist")
 	.option("--alt <text>", "the alt text (otherwise the edited work-folder draft is used)")
+	.option(
+		"--backfill-sizes",
+		"upload any size file missing for an already published cover (no D1 change, no cost)",
+	)
 	.option("--dry-run", "show the prompt and the cost estimate; no provider calls, no writes")
 	.action(
 		async (
@@ -551,6 +556,7 @@ program
 				episode?: string;
 				episodes?: string;
 				redo?: boolean;
+				backfillSizes?: boolean;
 				approve?: boolean;
 				approvedBy?: string;
 				alt?: string;
@@ -570,6 +576,18 @@ program
 				}
 				const io = context();
 				let manifest = await requireManifest(io, slug, options.lang);
+				if (options.backfillSizes) {
+					for (const episode of episodes) {
+						const result = await backfillCoverSizes(io, manifest, {
+							episode,
+							dryRun: options.dryRun ?? false,
+						});
+						console.log(
+							`cover ${slug}${episode ? ` e${episode}` : ""} [${options.lang}]: ${result.uploaded.length} file(s) ${options.dryRun ? "would be " : ""}uploaded, ${result.present.length} already present`,
+						);
+					}
+					return;
+				}
 				for (const episode of episodes) {
 					const label = episode
 						? `${slug} [${options.lang}] episode ${episode}`
@@ -728,6 +746,40 @@ program
 			}
 		},
 	);
+
+// ---------------------------------------------------------------------------
+// rename-slug
+// ---------------------------------------------------------------------------
+
+program
+	.command("rename-slug")
+	.description(
+		"pre-launch only: give a language version its own address slug (copies covers, updates D1, purges caches, then removes the old covers)",
+	)
+	.argument("<old-slug>", "the version's current slug", parseSlugArg)
+	.argument("<new-slug>", "the new slug in that language", parseSlugArg)
+	.requiredOption("--lang <lang>", "the language")
+	.option("--dry-run", "list what would be copied and write nothing")
+	.action(async (oldSlug: string, newSlug: string, options: { lang: string; dryRun?: boolean }) => {
+		try {
+			if (!options.dryRun) {
+				await confirmTarget(`rename-slug ${oldSlug} → ${newSlug} --lang ${options.lang}`);
+			}
+			const result = await runRenameSlug(context(), {
+				lang: options.lang,
+				oldSlug,
+				newSlug,
+				dryRun: options.dryRun ?? false,
+			});
+			console.log(
+				result.alreadyRenamed
+					? `rename-slug: ${newSlug} is already the ${options.lang} slug of ${result.storyId}`
+					: `rename-slug: ${oldSlug} → ${newSlug} (${options.lang}); ${result.copiedCovers.length} cover file(s) ${options.dryRun ? "would be " : ""}copied`,
+			);
+		} catch (error) {
+			fail(error);
+		}
+	});
 
 // ---------------------------------------------------------------------------
 // status

@@ -136,11 +136,12 @@ export async function verifyTurnstile(input: TurnstileVerifyInput): Promise<bool
 	const hostname = (data as { hostname?: unknown }).hostname;
 	if (
 		input.expectedHostname !== undefined &&
-		typeof hostname === "string" &&
 		!isTurnstileTestSecret(input.secret) &&
-		hostname.toLowerCase() !== input.expectedHostname.toLowerCase()
+		(typeof hostname !== "string" ||
+			hostname.toLowerCase() !== input.expectedHostname.toLowerCase())
 	) {
-		// Fail closed: a token minted for another hostname is not ours.
+		// Fail closed: a token minted for another hostname is not ours, and a
+		// response that names no hostname cannot be shown to be ours.
 		return false;
 	}
 	return true;

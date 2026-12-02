@@ -17,10 +17,11 @@
  * tsconfig paths).
  */
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../../db/client";
-import { favorites } from "../../db/schema";
+import { favorites, stories, storyI18n } from "../../db/schema";
+import type { RateLimiterBinding } from "../auth/route-guard";
 import { jsonError } from "../http/json-error";
 
 export const favoriteToggleSchema = z.object({
@@ -32,7 +33,45 @@ export type FavoritesDeps = {
 	db: Db;
 	/** The better-auth session's user id, resolved server-side; null = anonymous. */
 	getSession: () => Promise<string | null>;
+	/**
+	 * The DATA_LIMITER binding (per signed-in user); null/absent skips it
+	 * (local dev and `next dev` have no bindings — fail-open).
+	 */
+	limiter?: RateLimiterBinding | null;
 };
+
+/** Language-version statuses a visitor can open (public pages; beta is noindex). */
+const VISIBLE_VERSION_STATUSES = ["published", "beta"];
+
+/**
+ * True when the story is published and at least one of its language versions
+ * is publicly viewable — the same rules the catalog queries apply. Drafts
+ * (and ids that do not exist) are false.
+ */
+async function isPublishedStory(db: Db, storyId: string): Promise<boolean> {
+	const [row] = await db
+		.select({ id: stories.id })
+		.from(stories)
+		.innerJoin(storyI18n, eq(storyI18n.storyId, stories.id))
+		.where(
+			and(
+				eq(stories.id, storyId),
+				eq(stories.status, "published"),
+				inArray(storyI18n.status, VISIBLE_VERSION_STATUSES),
+			),
+		)
+		.limit(1);
+	return row !== undefined;
+}
+
+/** 429 + Retry-After when the user's DATA_LIMITER budget is spent; null otherwise. */
+async function rateLimited(deps: FavoritesDeps, userId: string): Promise<Response | null> {
+	if (!deps.limiter) {
+		return null;
+	}
+	const { success } = await deps.limiter.limit({ key: userId });
+	return success ? null : jsonError("too many requests", 429, { "retry-after": "60" });
+}
 
 const UNAUTHORIZED = () => jsonError("sign in required", 401);
 
@@ -48,6 +87,10 @@ export async function handleFavoriteToggle(
 	if (userId === null) {
 		return UNAUTHORIZED();
 	}
+	const limited = await rateLimited(deps, userId);
+	if (limited) {
+		return limited;
+	}
 
 	let body: unknown;
 	try {
@@ -62,6 +105,12 @@ export async function handleFavoriteToggle(
 
 	const { storyId, favorite } = parsed.data;
 	if (favorite) {
+		// Only published stories can be favorited (ids are client-supplied).
+		// Un-favoriting skips the check: a story unpublished since must still
+		// be removable from the list.
+		if (!(await isPublishedStory(deps.db, storyId))) {
+			return jsonError("unknown story", 404);
+		}
 		// The (user_id, story_id) pair is the PK: a re-favorite is a no-op.
 		await deps.db
 			.insert(favorites)
@@ -83,6 +132,10 @@ export async function handleFavoritesList(deps: FavoritesDeps): Promise<Response
 	const userId = await deps.getSession();
 	if (userId === null) {
 		return UNAUTHORIZED();
+	}
+	const limited = await rateLimited(deps, userId);
+	if (limited) {
+		return limited;
 	}
 	const rows = await deps.db
 		.select({ storyId: favorites.storyId })

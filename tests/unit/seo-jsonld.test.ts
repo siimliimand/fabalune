@@ -43,7 +43,7 @@ describe("audiobookNode", () => {
 		expect(node.inLanguage).toBe("en");
 		expect(node.url).toContain("https://fabaluna.com");
 		expect(node.author).toEqual({ "@type": "Person", name: "L. Frank Baum" });
-		expect(node.readBy).toEqual({ "@type": "Organization", name: AI_NARRATION_READBY });
+		expect(node.readBy).toEqual({ "@type": "Person", name: AI_NARRATION_READBY });
 		expect(node.duration).toBe("PT12M");
 		expect(node.isAccessibleForFree).toBe(true);
 	});
@@ -64,6 +64,80 @@ describe("audiobookNode", () => {
 	});
 });
 
+describe("audiobookNode attribution (fix-site-review-findings 3.1)", () => {
+	const full = audiobookNode({
+		name: "Snow White",
+		description: "A retelling.",
+		inLanguage: "de",
+		url: "https://fabaluna.com/de/geschichten/schneewittchen",
+		author: "Brüder Grimm",
+		durationSeconds: 480,
+		isAccessibleForFree: true,
+		origin: "https://fabaluna.com",
+		datePublished: "2026-11-30T00:00:00.000Z",
+		dateModified: "2026-12-01T00:00:00.000Z",
+		ageMin: 4,
+		ageMax: 8,
+		genre: "Klassische Kindergeschichte",
+		basedOn: { name: "Kinder- und Hausmärchen", author: "Brüder Grimm" },
+		editor: "Siim",
+		reviewer: "Sandmann",
+		narrationStatement: "Gelesen von KI-Stimmen.",
+	});
+
+	it("names publisher, dates, audience, source, people and states the AI narration in text", () => {
+		expect(full.publisher).toEqual({
+			"@type": "Organization",
+			"@id": "https://fabaluna.com/#organization",
+			name: "Fabaluna",
+			url: "https://fabaluna.com",
+		});
+		expect(full.datePublished).toBe("2026-11-30T00:00:00.000Z");
+		expect(full.dateModified).toBe("2026-12-01T00:00:00.000Z");
+		expect(full.typicalAgeRange).toBe("4-8");
+		expect(full.audience).toEqual({
+			"@type": "PeopleAudience",
+			suggestedMinAge: 4,
+			suggestedMaxAge: 8,
+		});
+		expect(full.genre).toBe("Klassische Kindergeschichte");
+		expect(full.isBasedOn).toEqual({
+			"@type": "CreativeWork",
+			name: "Kinder- und Hausmärchen",
+			author: { "@type": "Person", name: "Brüder Grimm" },
+		});
+		expect(full.editor).toEqual({ "@type": "Person", name: "Siim" });
+		expect(full.contributor).toMatchObject({ "@type": "Person", name: "Sandmann" });
+		expect(full.description).toBe("A retelling. Gelesen von KI-Stimmen.");
+		expect(full.readBy).toEqual({ "@type": "Person", name: AI_NARRATION_READBY });
+	});
+
+	it("omits what is unknown — never invents it", () => {
+		const bare = audiobookNode({
+			name: "Anon",
+			description: "d",
+			inLanguage: "en",
+			url: "https://fabaluna.com/en/stories/anon",
+			author: null,
+			durationSeconds: null,
+			isAccessibleForFree: true,
+		});
+		for (const key of [
+			"publisher",
+			"datePublished",
+			"dateModified",
+			"typicalAgeRange",
+			"audience",
+			"genre",
+			"isBasedOn",
+			"editor",
+			"contributor",
+		]) {
+			expect(key in bare).toBe(false);
+		}
+	});
+});
+
 describe("chapterAudiobookNode", () => {
 	it("names the episode, its book and the disclosure", () => {
 		const node = chapterAudiobookNode({
@@ -80,7 +154,7 @@ describe("chapterAudiobookNode", () => {
 			name: "The Wonderful Wizard of Oz",
 			url: "https://fabaluna.com/en/stories/oz",
 		});
-		expect(node.readBy).toEqual({ "@type": "Organization", name: AI_NARRATION_READBY });
+		expect(node.readBy).toEqual({ "@type": "Person", name: AI_NARRATION_READBY });
 		expect(node.duration).toBe("PT30S");
 	});
 });
@@ -153,6 +227,7 @@ describe("websiteNode and organizationNode", () => {
 		expect(website.inLanguage).toBe("en");
 		const org = organizationNode({ url: "https://fabaluna.com", description: "Classic stories." });
 		expect(org["@type"]).toBe("Organization");
+		expect(org["@id"]).toBe("https://fabaluna.com/#organization");
 		expect(org.url).toBe("https://fabaluna.com");
 	});
 });

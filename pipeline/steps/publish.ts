@@ -541,12 +541,12 @@ export async function runPublish(
 	statements.push(
 		newReviewer
 			? {
-					sql: "UPDATE story_i18n SET status = ?, edited_by = COALESCE(?, edited_by), reviewed_by = ?, reviewed_at = ? WHERE story_id = ? AND lang = ?",
-					params: [versionStatus, editedBy, newReviewer, now, manifest.storyId, lang],
+					sql: "UPDATE story_i18n SET status = ?, edited_by = COALESCE(?, edited_by), reviewed_by = ?, reviewed_at = ?, published_at = COALESCE(published_at, ?), updated_at = ? WHERE story_id = ? AND lang = ?",
+					params: [versionStatus, editedBy, newReviewer, now, now, now, manifest.storyId, lang],
 				}
 			: {
-					sql: "UPDATE story_i18n SET status = ?, edited_by = COALESCE(?, edited_by) WHERE story_id = ? AND lang = ?",
-					params: [versionStatus, editedBy, manifest.storyId, lang],
+					sql: "UPDATE story_i18n SET status = ?, edited_by = COALESCE(?, edited_by), published_at = COALESCE(published_at, ?), updated_at = ? WHERE story_id = ? AND lang = ?",
+					params: [versionStatus, editedBy, now, now, manifest.storyId, lang],
 				},
 		{
 			sql: "UPDATE stories SET status = 'published', updated_at = ? WHERE id = ?",

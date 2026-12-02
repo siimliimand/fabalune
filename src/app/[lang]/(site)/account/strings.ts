@@ -13,6 +13,9 @@ export type AccountStrings = {
 	deleteConfirmLabel: string;
 	deleteButton: string;
 	deleting: string;
+	/** Shown when the API answers 403 reauth_required (sign-in older than 15 minutes). */
+	deleteReauthRequired: string;
+	deleteReauthButton: string;
 	deleteCancelFirst: string;
 	deleteError: string;
 	/** The weekly-email section (add-weekly-email task 3.1). */

@@ -112,6 +112,8 @@ test("responses carry the indexing gate and security headers", async ({ request 
 	// CSP: present with the meaningful default-src baseline (nonces are
 	// forbidden on public pages — they would disable ISR).
 	expect(headers["content-security-policy"]).toContain("default-src 'self'");
+	expect(headers["cross-origin-opener-policy"]).toBe("same-origin");
+	expect(headers["x-powered-by"]).toBeUndefined();
 });
 
 test("robots.txt disallows every crawler in the flag-less build", async ({ request }) => {

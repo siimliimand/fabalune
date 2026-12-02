@@ -62,6 +62,12 @@ export function socialMetadata(
 ): Pick<Metadata, "alternates" | "openGraph" | "twitter"> {
 	const versions = input.versions ?? staticLanguagePaths(input.path, ENABLED_LANGUAGES);
 	const alternates = buildAlternates(input.origin, input.path, versions);
+	// Every page of a language announces that language's podcast feed
+	// (rel="alternate" type="application/rss+xml") so feed readers and
+	// crawlers can find it from wherever they land.
+	alternates.types = {
+		"application/rss+xml": siteUrl(input.origin, `/${input.lang}/podcast.xml`),
+	};
 	const image = input.imageUrl ?? siteUrl(input.origin, DEFAULT_OG_PATH);
 
 	return {

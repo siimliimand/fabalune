@@ -75,6 +75,9 @@ export const revalidateBodySchema = z
 		// Max 256 chars: revalidateTag ignores longer tags (see its docs).
 		tags: z.array(z.string().min(1).max(256)).max(100).default([]),
 		paths: z.array(z.string().min(1).max(2048)).max(100).default([]),
+		// true: expire the tags immediately (no stale-while-revalidate), for
+		// unpublish/takedown, where the next request must not see the cached page.
+		expire: z.boolean().optional(),
 	})
 	.check((payload) => {
 		if (payload.value.tags.length === 0 && payload.value.paths.length === 0) {

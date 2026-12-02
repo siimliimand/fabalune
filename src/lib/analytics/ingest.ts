@@ -38,6 +38,7 @@ import { chapterI18n, listenEvents } from "../../db/schema";
 import { LISTEN_EVENT_TYPES } from "../../db/schema/vocabulary";
 import type { RateLimiterBinding } from "../auth/route-guard";
 import { jsonError } from "../http/json-error";
+import { readBodyCapped } from "../http/read-body";
 import { newUlid } from "../ulid";
 
 /**
@@ -88,43 +89,6 @@ export type ListenDeps = {
 	/** The LISTEN_LIMITER binding when configured; null/absent skips the limiter. */
 	limiter?: RateLimiterBinding | null;
 };
-
-/**
- * Read the body as text, refusing more than `maxBytes` — on the declared
- * Content-Length first, then while streaming (the header may be absent or
- * wrong). Null means "too large".
- */
-async function readBodyCapped(request: Request, maxBytes: number): Promise<string | null> {
-	const declared = Number(request.headers.get("content-length"));
-	if (Number.isFinite(declared) && declared > maxBytes) {
-		return null;
-	}
-	if (request.body === null) {
-		return "";
-	}
-	const reader = request.body.getReader();
-	const chunks: Uint8Array[] = [];
-	let total = 0;
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) {
-			break;
-		}
-		total += value.byteLength;
-		if (total > maxBytes) {
-			await reader.cancel().catch(() => {});
-			return null;
-		}
-		chunks.push(value);
-	}
-	const bytes = new Uint8Array(total);
-	let offset = 0;
-	for (const chunk of chunks) {
-		bytes.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return new TextDecoder().decode(bytes);
-}
 
 /** The ids among `ids` that name a playable chapter language version. */
 async function playableChapterIds(db: Db, ids: string[]): Promise<Set<string>> {

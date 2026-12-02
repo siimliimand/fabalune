@@ -43,6 +43,7 @@ import {
 } from "./src/lib/auth/purge-verification";
 import { runDatabaseBackup } from "./src/lib/backup/run";
 import { createDigestSender, runWeeklyEmail, type WeeklyEmailPorts } from "./src/lib/email/resend";
+import { canonicalHostRedirect } from "./src/lib/host-redirect";
 import { HEARTBEAT_JOBS, runGuarded } from "./src/lib/jobs/heartbeat";
 import { ENABLED_LANGUAGES } from "./src/lib/languages";
 import { siteUrl } from "./src/lib/seo/site-url";
@@ -74,7 +75,11 @@ function weeklyEmailPorts(env: CloudflareEnv): WeeklyEmailPorts {
 }
 
 export default {
-	fetch: handler.fetch,
+	fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext) {
+		// Production's workers.dev duplicate host redirects to the canonical
+		// origin (host-redirect.ts); provider callbacks are exempt.
+		return canonicalHostRedirect(request, env) ?? handler.fetch(request, env, ctx);
+	},
 
 	async scheduled(controller: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
 		// The triggers.crons array delivers ALL THREE expressions into this one

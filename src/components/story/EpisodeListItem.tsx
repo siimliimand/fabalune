@@ -20,9 +20,12 @@ export async function EpisodeListItem({
 }) {
 	const t = await getTranslations("story");
 	return (
-		<li className="flex items-baseline justify-between gap-3 border-b border-neutral-200 py-2 last:border-b-0">
+		<li className="relative flex min-h-11 items-center justify-between gap-3 border-b border-neutral-200 py-2 last:border-b-0">
 			<span>
-				<Link href={href} className="font-medium hover:underline">
+				<Link
+					href={href}
+					className="font-medium hover:underline after:absolute after:inset-0 after:content-['']"
+				>
 					{number}. {title}
 				</Link>
 				{estMinutes !== null && (

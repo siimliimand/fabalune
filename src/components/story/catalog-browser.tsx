@@ -136,7 +136,7 @@ export function CatalogBrowser({
 													: (event.target.value as "tale" | "book"),
 										}))
 									}
-									className="w-full rounded border border-neutral-500 bg-white p-1.5"
+									className="min-h-11 w-full rounded border border-neutral-500 bg-white p-1.5"
 								>
 									<option value="">{strings.typeAll}</option>
 									{types.includes("tale") && <option value="tale">{strings.typeTale}</option>}
@@ -155,7 +155,7 @@ export function CatalogBrowser({
 										collectionSlug: event.target.value === "" ? undefined : event.target.value,
 									}))
 								}
-								className="w-full rounded border border-neutral-500 bg-white p-1.5"
+								className="min-h-11 w-full rounded border border-neutral-500 bg-white p-1.5"
 							>
 								<option value="">{strings.collectionAll}</option>
 								{collections.map((collection) => (
@@ -178,7 +178,7 @@ export function CatalogBrowser({
 											ageMin: event.target.value === "" ? undefined : Number(event.target.value),
 										}))
 									}
-									className="w-full rounded border border-neutral-500 bg-white p-1.5"
+									className="min-h-11 w-full rounded border border-neutral-500 bg-white p-1.5"
 								>
 									<option value="">{strings.ageAny}</option>
 									{AGE_OPTIONS.map((age) => (
@@ -197,7 +197,7 @@ export function CatalogBrowser({
 											ageMax: event.target.value === "" ? undefined : Number(event.target.value),
 										}))
 									}
-									className="w-full rounded border border-neutral-500 bg-white p-1.5"
+									className="min-h-11 w-full rounded border border-neutral-500 bg-white p-1.5"
 								>
 									<option value="">{strings.ageAny}</option>
 									{AGE_OPTIONS.map((age) => (
@@ -222,7 +222,7 @@ export function CatalogBrowser({
 												: (event.target.value as "short" | "medium" | "long"),
 									}))
 								}
-								className="w-full rounded border border-neutral-500 bg-white p-1.5"
+								className="min-h-11 w-full rounded border border-neutral-500 bg-white p-1.5"
 							>
 								<option value="">{strings.lengthAll}</option>
 								<option value="short">{strings.lengthShort}</option>

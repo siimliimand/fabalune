@@ -137,3 +137,12 @@ export function clearPosition(storage: KeyValueStorage | null, chapterId: string
 export function shouldResume(positionSec: number, durationSec: number): boolean {
 	return positionSec >= MIN_RESUME_POSITION_S && durationSec - positionSec >= END_GUARD_S;
 }
+
+/**
+ * The position after skipping `deltaS` seconds: never before the start and,
+ * when the length is known, never past the end (fix-site-review-findings 4.4).
+ */
+export function skipPosition(currentS: number, deltaS: number, durationS: number): number {
+	const limit = Number.isFinite(durationS) && durationS > 0 ? durationS : Number.POSITIVE_INFINITY;
+	return Math.min(Math.max(0, currentS + deltaS), limit);
+}

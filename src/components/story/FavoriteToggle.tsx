@@ -122,11 +122,10 @@ function HeartShape({ filled }: { filled: boolean }) {
 		<svg
 			aria-hidden="true"
 			viewBox="0 0 24 24"
-			className="h-5 w-5"
+			className={filled ? "h-5 w-5 text-red-600" : "h-5 w-5"}
 			fill={filled ? "currentColor" : "none"}
 			stroke="currentColor"
 			strokeWidth="2"
-			style={filled ? { color: "#dc2626" } : undefined}
 		>
 			<path d="M12 21s-7.5-4.6-10-9.2C.4 8.5 2.3 4.5 6.2 4.5c2.3 0 4.1 1.3 5.8 3.4 1.7-2.1 3.5-3.4 5.8-3.4 3.9 0 5.8 4 4.2 7.3C19.5 16.4 12 21 12 21z" />
 		</svg>

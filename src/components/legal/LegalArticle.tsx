@@ -9,7 +9,10 @@
  * future translation adds a locale file without touching this component.
  */
 
+import Link from "next/link";
 import type { ReactNode } from "react";
+import type { Lang } from "@/lib/languages";
+import { pagePath, STATIC_PAGES } from "@/lib/pages";
 
 export type LegalSection = { heading: string; paragraphs: string[] };
 
@@ -24,14 +27,58 @@ export type LegalDoc = {
 /** The imprint's operator block: labelled fields, placeholders bracketed. */
 export type OperatorBlock = { heading: string; fields: Array<{ label: string; value: string }> };
 
-export function LegalArticle({ doc, afterIntro }: { doc: LegalDoc; afterIntro?: ReactNode }) {
+const PAGE_LINK = /\[([^\]]+)\]\(page:([a-z-]+)\)/g;
+
+/**
+ * Renders a paragraph, turning `[text](page:refund)` into a localized link to
+ * that static page (needs `lang`; without it the link text stays plain).
+ */
+function Inline({ text, lang }: { text: string; lang?: Lang }) {
+	const parts: ReactNode[] = [];
+	let last = 0;
+	for (const match of text.matchAll(PAGE_LINK)) {
+		const [whole, label, key] = match;
+		if (match.index > last) {
+			parts.push(text.slice(last, match.index));
+		}
+		const page = (STATIC_PAGES as readonly string[]).includes(key ?? "") ? key : null;
+		parts.push(
+			lang && page ? (
+				<Link
+					key={match.index}
+					href={pagePath(lang, page as (typeof STATIC_PAGES)[number])}
+					className="underline"
+				>
+					{label}
+				</Link>
+			) : (
+				label
+			),
+		);
+		last = match.index + (whole?.length ?? 0);
+	}
+	parts.push(text.slice(last));
+	return <>{parts}</>;
+}
+
+export function LegalArticle({
+	doc,
+	afterIntro,
+	lang,
+}: {
+	doc: LegalDoc;
+	afterIntro?: ReactNode;
+	lang?: Lang;
+}) {
 	return (
 		<article className="py-4">
 			<h1 className="text-3xl font-semibold">{doc.title}</h1>
 			<p className="mt-1 text-xs text-neutral-500">{doc.updated}</p>
 			<div className="mt-4 space-y-4 text-neutral-700">
 				{doc.paragraphs.map((paragraph) => (
-					<p key={paragraph.slice(0, 32)}>{paragraph}</p>
+					<p key={paragraph.slice(0, 32)}>
+						<Inline text={paragraph} lang={lang} />
+					</p>
 				))}
 			</div>
 			{afterIntro}
@@ -41,7 +88,9 @@ export function LegalArticle({ doc, afterIntro }: { doc: LegalDoc; afterIntro?: 
 						<h2 className="text-xl font-semibold text-neutral-900">{section.heading}</h2>
 						<div className="mt-2 space-y-3">
 							{section.paragraphs.map((paragraph) => (
-								<p key={paragraph.slice(0, 32)}>{paragraph}</p>
+								<p key={paragraph.slice(0, 32)}>
+									<Inline text={paragraph} lang={lang} />
+								</p>
 							))}
 						</div>
 					</section>

@@ -17,10 +17,11 @@
  * relative imports only — workers-runtime tests exercise them directly.
  */
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../../db/client";
-import { progress } from "../../db/schema";
+import { chapterI18n, chapters, progress, stories } from "../../db/schema";
+import type { RateLimiterBinding } from "../auth/route-guard";
 import { jsonError } from "../http/json-error";
 
 export const progressSaveSchema = z.object({
@@ -32,7 +33,45 @@ export const progressSaveSchema = z.object({
 export type ProgressDeps = {
 	db: Db;
 	getSession: () => Promise<string | null>;
+	/**
+	 * The DATA_LIMITER binding (per signed-in user); null/absent skips it
+	 * (local dev and `next dev` have no bindings — fail-open).
+	 */
+	limiter?: RateLimiterBinding | null;
 };
+
+/** chapter_i18n statuses a visitor can play: published, and beta (public, noindex). */
+const PLAYABLE_STATUSES = ["published", "beta"];
+
+/**
+ * True when the chapter language version is playable and its story is
+ * published (drafts and unknown ids are false) — the listen endpoint's rule.
+ */
+async function isPlayableChapter(db: Db, chapterI18nId: string): Promise<boolean> {
+	const [row] = await db
+		.select({ id: chapterI18n.id })
+		.from(chapterI18n)
+		.innerJoin(chapters, eq(chapters.id, chapterI18n.chapterId))
+		.innerJoin(stories, eq(stories.id, chapters.storyId))
+		.where(
+			and(
+				eq(chapterI18n.id, chapterI18nId),
+				inArray(chapterI18n.status, PLAYABLE_STATUSES),
+				eq(stories.status, "published"),
+			),
+		)
+		.limit(1);
+	return row !== undefined;
+}
+
+/** 429 + Retry-After when the user's DATA_LIMITER budget is spent; null otherwise. */
+async function rateLimited(deps: ProgressDeps, userId: string): Promise<Response | null> {
+	if (!deps.limiter) {
+		return null;
+	}
+	const { success } = await deps.limiter.limit({ key: userId });
+	return success ? null : jsonError("too many requests", 429, { "retry-after": "60" });
+}
 
 /**
  * POST /api/progress — upsert one position with server receive time.
@@ -41,6 +80,10 @@ export async function handleProgressSave(request: Request, deps: ProgressDeps): 
 	const userId = await deps.getSession();
 	if (userId === null) {
 		return jsonError("sign in required", 401);
+	}
+	const limited = await rateLimited(deps, userId);
+	if (limited) {
+		return limited;
 	}
 
 	let body: unknown;
@@ -55,6 +98,9 @@ export async function handleProgressSave(request: Request, deps: ProgressDeps): 
 	}
 
 	const { chapterI18nId, positionSec } = parsed.data;
+	if (!(await isPlayableChapter(deps.db, chapterI18nId))) {
+		return jsonError("unknown chapter", 404);
+	}
 	await deps.db
 		.insert(progress)
 		.values({ userId, chapterI18nId, positionS: positionSec, updatedAt: Date.now() })
@@ -74,6 +120,10 @@ export async function handleProgressLoad(url: URL, deps: ProgressDeps): Promise<
 	const userId = await deps.getSession();
 	if (userId === null) {
 		return jsonError("sign in required", 401);
+	}
+	const limited = await rateLimited(deps, userId);
+	if (limited) {
+		return limited;
 	}
 	const chapterI18nId = url.searchParams.get("chapter") ?? "";
 	if (chapterI18nId.length === 0 || chapterI18nId.length > 64) {

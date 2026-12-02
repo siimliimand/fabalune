@@ -14,7 +14,7 @@ test.describe("page language", () => {
 		["/en", "en"],
 		["/de", "de"],
 		["/de/geschichten", "de"],
-		["/de/about", "de"],
+		["/de/ueber-uns", "de"],
 	] as const) {
 		test(`${path} declares ${lang} in the server-rendered HTML`, async ({ request }) => {
 			const response = await request.get(path);

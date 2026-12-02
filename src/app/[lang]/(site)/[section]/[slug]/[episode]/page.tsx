@@ -12,6 +12,7 @@ import { LockedPanel } from "@/components/story/LockedPanel";
 import { OtherLanguages } from "@/components/story/OtherLanguages";
 import { Paragraphs } from "@/components/story/Paragraphs";
 import { isLang } from "@/lib/languages";
+import { pagePath } from "@/lib/pages";
 import { coverUrlsFor, resolvePublishedCover } from "@/lib/player/artwork";
 import { getPublicAudioBaseUrl, resolveCoverOgUrl } from "@/lib/player/artwork-server";
 import { getPlayerStrings } from "@/lib/player/page-strings";
@@ -171,7 +172,9 @@ export default async function EpisodePage({
 				{page.i18n.status === "beta" && <BetaLabel />}
 			</p>
 			<h1 className="mt-1 text-3xl font-semibold">{i18n.title}</h1>
-			{coverUrls && <CoverImage src={coverUrls.large} alt={coverUrls.alt} />}
+			{coverUrls && (
+				<CoverImage src={coverUrls.large} srcSet={coverUrls.srcSet} alt={coverUrls.alt} />
+			)}
 			<OtherLanguages
 				lang={lang}
 				versions={storyVersionPaths(page.siblings, (siblingLang) =>
@@ -247,8 +250,9 @@ export default async function EpisodePage({
 				aboutMd={page.i18n.aboutMd}
 				editedBy={page.i18n.editedBy}
 				reviewedBy={page.i18n.reviewedBy}
-				policyHref={`/${lang}/editorial-policy`}
+				policyHref={pagePath(lang, "editorial-policy")}
 				hasCover={coverUrls !== null}
+				isBook
 			/>
 		</article>
 	);

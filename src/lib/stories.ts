@@ -27,7 +27,6 @@
  * query Drizzle directly.
  */
 
-import { and, asc, eq } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { type Db, getDbAsync } from "@/db/client";
@@ -37,6 +36,7 @@ import {
 	getCollectionBySlug,
 	getCollectionStories,
 	getStoryBySlug,
+	getStoryCollections,
 	getStoryEpisodes,
 	type ListedCollection,
 	listCatalog,
@@ -44,6 +44,7 @@ import {
 	listCollectionMemberIds,
 	listCollections,
 	listCollectionVersionLangs,
+	listSimilarStories,
 	listStoryChapterLangs,
 	listStoryVersionLangs,
 	type StoryVersionLang,
@@ -57,8 +58,8 @@ import type {
 	Story,
 	StoryI18n,
 } from "@/db/schema";
-import { collectionI18n, storyCollections } from "@/db/schema";
 import { catalogTags, collectionTags, storyTags } from "./cache-tags";
+import type { HubDef } from "./hubs";
 import {
 	daysSinceEpochUtc,
 	pickTonightsStory,
@@ -130,9 +131,14 @@ const RELATED_STORIES_CAP = 3;
 /**
  * Cached page data for (lang, slug). Beta language versions are served (with
  * the beta label + noindex on the page); a draft, restricted or unknown
- * version turns into null and the page 404s.
+ * version turns into null and the page 404s. Wrapped in React `cache()` so
+ * generateMetadata and the page share one lookup (and one unstable_cache
+ * creation) per render; the unstable_cache closure is still created inside
+ * the wrapped function, after the uncached id lookup, as the header says.
  */
-export async function getStoryPage(lang: string, slug: string): Promise<StoryPage | null> {
+export const getStoryPage = cache(loadStoryPage);
+
+async function loadStoryPage(lang: string, slug: string): Promise<StoryPage | null> {
 	const found = await getStoryBySlug(await getDbAsync(), lang, slug, { includeBeta: true });
 	if (!found) {
 		return null;
@@ -153,7 +159,7 @@ export async function getStoryPage(lang: string, slug: string): Promise<StoryPag
 			// revalidation (the C05 publish step purges both tags anyway).
 			const [siblings, memberships, chapterLangs] = await Promise.all([
 				listStoryVersionLangs(db, fresh.story.id),
-				dbStoryCollections(db, fresh.story.id, lang),
+				getStoryCollections(db, fresh.story.id, lang),
 				fresh.story.type === "book"
 					? listStoryChapterLangs(db, fresh.story.id)
 					: Promise.resolve([]),
@@ -167,7 +173,7 @@ export async function getStoryPage(lang: string, slug: string): Promise<StoryPag
 					siblingChapters[chapterLang] = [number];
 				}
 			}
-			const related = await relatedStories(db, lang, fresh.story.id, memberships);
+			const related = await relatedStories(db, lang, fresh.story);
 			return {
 				story: fresh.story,
 				i18n: fresh.i18n,
@@ -190,62 +196,25 @@ export async function getStoryPage(lang: string, slug: string): Promise<StoryPag
 }
 
 /**
- * A story's collection memberships in a language: per-language slug and
- * display name, plus the collection id the related-stories query needs.
+ * Related stories for a story page: the ranked similar published stories of
+ * the language (a shared collection first, then the same author or source,
+ * age and length), the current story excluded, capped at
+ * {@link RELATED_STORIES_CAP}. One query in the query layer — see
+ * `listSimilarStories`.
  */
-async function dbStoryCollections(
-	db: Db,
-	storyId: string,
-	lang: string,
-): Promise<Array<{ id: string; slug: string; name: string }>> {
-	return db
-		.select({
-			id: storyCollections.collectionId,
-			slug: collectionI18n.slug,
-			name: collectionI18n.name,
-		})
-		.from(storyCollections)
-		.innerJoin(collectionI18n, eq(collectionI18n.collectionId, storyCollections.collectionId))
-		.where(and(eq(storyCollections.storyId, storyId), eq(collectionI18n.lang, lang)))
-		.orderBy(asc(collectionI18n.name));
-}
-
-/**
- * Related stories for a story page: published stories of the same
- * collections in the language, the current story excluded, deduplicated by
- * id, capped at {@link RELATED_STORIES_CAP}. Uses the query layer's
- * collection listing (published-only, restrictions included) — no new SQL.
- */
-async function relatedStories(
-	db: Db,
-	lang: string,
-	storyId: string,
-	memberships: Array<{ id: string }>,
-): Promise<StoryPage["related"]> {
-	const byId = new Map<string, StoryPage["related"][number]>();
-	for (const membership of memberships) {
-		const entries = await getCollectionStories(db, membership.id, lang);
-		for (const entry of entries) {
-			if (entry.story.id === storyId || byId.has(entry.story.id)) {
-				continue;
-			}
-			byId.set(entry.story.id, {
-				slug: entry.i18n.slug,
-				title: entry.i18n.title,
-				summary: entry.i18n.summary,
-				type: entry.story.type,
-				ageMin: entry.story.ageMin,
-				ageMax: entry.story.ageMax,
-				totalMinutes: entry.totalMinutes,
-				coverVersion: entry.i18n.coverVersion,
-				coverAlt: entry.i18n.coverAlt,
-			});
-			if (byId.size >= RELATED_STORIES_CAP) {
-				return [...byId.values()];
-			}
-		}
-	}
-	return [...byId.values()];
+async function relatedStories(db: Db, lang: string, story: Story): Promise<StoryPage["related"]> {
+	const entries = await listSimilarStories(db, story, lang, RELATED_STORIES_CAP);
+	return entries.map((entry) => ({
+		slug: entry.i18n.slug,
+		title: entry.i18n.title,
+		summary: entry.i18n.summary,
+		type: entry.story.type,
+		ageMin: entry.story.ageMin,
+		ageMax: entry.story.ageMax,
+		totalMinutes: entry.totalMinutes,
+		coverVersion: entry.i18n.coverVersion,
+		coverAlt: entry.i18n.coverAlt,
+	}));
 }
 
 // ---------------------------------------------------------------------------
@@ -364,4 +333,22 @@ async function loadCollectionPage(lang: string, slug: string): Promise<Collectio
 		{ tags: collectionTags(lang, memberIds) },
 	);
 	return getCachedCollectionPage();
+}
+
+// ---------------------------------------------------------------------------
+// Length and age hubs (content-catalog "Length and age hubs")
+// ---------------------------------------------------------------------------
+
+/**
+ * The published stories of one computed hub in a language, cached under the
+ * language's catalog tags — publishing any story purges every hub of its
+ * language, which is exactly when a hub's content can change.
+ */
+export function getHubStories(lang: string, hub: HubDef): Promise<CatalogEntry[]> {
+	const getCachedHub = unstable_cache(
+		async (): Promise<CatalogEntry[]> => listCatalog(await getDbAsync(), lang, hub.filter),
+		["hub-page", lang, hub.key],
+		{ tags: catalogTags(lang) },
+	);
+	return getCachedHub();
 }

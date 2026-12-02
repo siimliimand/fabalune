@@ -13,16 +13,40 @@ import type { NextConfig } from "next";
 // ---------------------------------------------------------------------------
 const allowIndexing = process.env.ALLOW_INDEXING === "true";
 
+// Media sources of the CSP (img-src / media-src), read at BUILD TIME like the
+// indexing flag. Production sets CSP_MEDIA_ORIGINS="https://media.fabaluna.com"
+// once the public bucket is served from the custom media domain (fix-site-
+// review-findings design decision 3), which pins the exact host. Unset, it
+// falls back to R2's public-access wildcard so a build without the variable
+// still plays audio and shows covers (fails open for media, never for scripts).
+// upgrade-insecure-requests only on the launch build: local and CI e2e runs
+// serve plain http://localhost, where upgrading subresources would break them.
+const upgradeInsecure = allowIndexing ? "; upgrade-insecure-requests" : "";
+const mediaSources = process.env.CSP_MEDIA_ORIGINS?.trim() || "https://*.r2.dev";
+
 // i18n request config lives beside the other lib modules (task 1.1); the
 // explicit path keeps `src/i18n/` from sprouting at the default location.
 import createNextIntlPlugin from "next-intl/plugin";
+import { pageRouting } from "./src/lib/pages";
 
 const withNextIntl = createNextIntlPlugin("./src/lib/i18n/request.ts");
 
 const nextConfig: NextConfig = {
+	// No `X-Powered-By: Next.js` fingerprint.
+	poweredByHeader: false,
 	// A complete 404 document for addresses outside every language
 	// (src/app/global-not-found.tsx; fix-design-review-findings decision 2).
 	experimental: { globalNotFound: true },
+	// Localized static page addresses (src/lib/pages.ts): `/de/impressum` is
+	// served by the `imprint` page folder; the folder-named German address
+	// redirects permanently to the localized one. Redirects run before
+	// rewrites, and a rewrite is internal, so there is no loop.
+	redirects() {
+		return pageRouting().redirects;
+	},
+	rewrites() {
+		return { beforeFiles: pageRouting().rewrites };
+	},
 	headers() {
 		const headers: Array<{ key: string; value: string }> = [
 			// HSTS: HTTPS-only for 1 year (>= the required 1 year minimum).
@@ -52,6 +76,9 @@ const nextConfig: NextConfig = {
 				key: "Permissions-Policy",
 				value: "camera=(), microphone=(), geolocation=()",
 			},
+			// Isolate the browsing context group: a window opened by a
+			// cross-origin page cannot keep a reference to ours.
+			{ key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 			// Nonce-free CSP (decision 13): the App Router emits inline
 			// <script> tags, so script-src needs 'unsafe-inline' — nonces are
 			// forbidden on public pages because they disable ISR (AGENTS.md).
@@ -86,8 +113,7 @@ const nextConfig: NextConfig = {
 			// (plan §7.8), cookieless by Cloudflare's design (plan §9).
 			{
 				key: "Content-Security-Policy",
-				value:
-					"default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.r2.dev; media-src 'self' https://*.r2.dev; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+				value: `default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: ${mediaSources}; media-src 'self' ${mediaSources}; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'${upgradeInsecure}`,
 			},
 		];
 
@@ -113,8 +139,7 @@ const nextConfig: NextConfig = {
 			headers: [
 				{
 					key: "Content-Security-Policy",
-					value:
-						"default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.r2.dev; media-src 'self' https://*.r2.dev; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+					value: `default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: ${mediaSources}; media-src 'self' ${mediaSources}; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'${upgradeInsecure}`,
 				},
 			],
 		});
