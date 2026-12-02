@@ -156,8 +156,11 @@ export function shouldStartMusic(opts: {
  * Wall clock rather than `currentTime` because the track loops.
  */
 export function createMusicBudget(minutes: number) {
-	let remainingMs = minutes * 60_000;
+	let totalMs = minutes * 60_000;
+	let playedMs = 0; // played time before the current run
 	let playingSince: number | null = null;
+	const played = (nowMs: number) =>
+		playedMs + (playingSince === null ? 0 : Math.max(0, nowMs - playingSince));
 	return {
 		onPlay(nowMs: number): void {
 			if (playingSince === null) {
@@ -166,13 +169,21 @@ export function createMusicBudget(minutes: number) {
 		},
 		onPause(nowMs: number): void {
 			if (playingSince !== null) {
-				remainingMs = Math.max(0, remainingMs - (nowMs - playingSince));
+				playedMs = played(nowMs);
 				playingSince = null;
 			}
 		},
 		remainingMs(nowMs: number): number {
-			const running = playingSince === null ? 0 : nowMs - playingSince;
-			return Math.max(0, remainingMs - running);
+			return Math.max(0, totalMs - played(nowMs));
+		},
+		/**
+		 * The parent changed the length while the music runs: the new choice
+		 * counts from the music's start (time already played is kept). A
+		 * choice shorter than what has played — or Off (0) — does not cut
+		 * the sound: it leaves `minRemainingMs` (the fade window) to run.
+		 */
+		setMinutes(next: number, nowMs: number, minRemainingMs: number): void {
+			totalMs = Math.max(next * 60_000, played(nowMs) + minRemainingMs);
 		},
 	};
 }

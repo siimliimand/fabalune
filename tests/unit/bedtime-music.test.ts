@@ -85,6 +85,31 @@ describe("shouldStartMusic", () => {
 });
 
 describe("createMusicBudget — played wall-clock time", () => {
+	it("a longer choice while playing extends the running music", () => {
+		const budget = createMusicBudget(30);
+		budget.onPlay(0);
+		budget.setMinutes(120, 25 * 60_000, 10_000);
+		expect(budget.remainingMs(25 * 60_000)).toBe(95 * 60_000);
+		expect(budget.remainingMs(30 * 60_000)).toBe(90 * 60_000); // past the old 30 min
+	});
+
+	it("a shorter choice (or Off) than already played leaves only the fade", () => {
+		const budget = createMusicBudget(30);
+		budget.onPlay(0);
+		budget.setMinutes(10, 20 * 60_000, 10_000);
+		expect(budget.remainingMs(20 * 60_000)).toBe(10_000);
+		budget.setMinutes(0, 20 * 60_000, 10_000);
+		expect(budget.remainingMs(20 * 60_000)).toBe(10_000);
+	});
+
+	it("a change while paused keeps the played time", () => {
+		const budget = createMusicBudget(10);
+		budget.onPlay(0);
+		budget.onPause(60_000);
+		budget.setMinutes(20, 500_000, 10_000);
+		expect(budget.remainingMs(900_000)).toBe(19 * 60_000);
+	});
+
 	it("runs down only while playing; a pause suspends it", () => {
 		const budget = createMusicBudget(5);
 		expect(budget.remainingMs(0)).toBe(300_000);

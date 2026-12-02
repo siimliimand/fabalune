@@ -1016,15 +1016,26 @@ export function Player({
 		[finishMusic],
 	);
 
-	const onMusicChoice = useCallback((value: string) => {
-		const minutes = value === "off" ? 0 : Number(value);
-		musicMinutesRef.current = minutes;
-		setMusicMinutes(minutes);
-		saveMusicChoice(
-			safeStorage(() => window.localStorage),
-			minutes,
-		);
-	}, []);
+	const onMusicChoice = useCallback(
+		(value: string) => {
+			const minutes = value === "off" ? 0 : Number(value);
+			musicMinutesRef.current = minutes;
+			setMusicMinutes(minutes);
+			saveMusicChoice(
+				safeStorage(() => window.localStorage),
+				minutes,
+			);
+			// Music already playing: the new length applies to it now, not only
+			// to the next story's end (counted from the music's start; shorter
+			// than what has played, or Off, fades out over the usual window).
+			const budget = musicBudgetRef.current;
+			if (modeRef.current === "music" && budget !== null && !musicDoneRef.current) {
+				budget.setMinutes(minutes, Date.now(), MUSIC_FADE_MS);
+				musicTick();
+			}
+		},
+		[musicTick],
+	);
 
 	const onSeek = useCallback((value: number) => {
 		const audio = audioRef.current;
