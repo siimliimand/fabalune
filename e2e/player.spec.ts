@@ -163,7 +163,7 @@ test("an episode resumes from the device-local position after reload", async ({ 
 	// 4.3): the play control says "Resume" and the time reads "0:08 / …".
 	await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
 	await expect(page.getByTestId("player-time")).toContainText("0:08 /");
-	await pressPlay(page);
+	await page.getByRole("button", { name: "Resume", exact: true }).click();
 	// The stored position (8 s) is eligible: ≥5 s in, ≥15 s before the end.
 	await expect
 		.poll(async () => (await audioState(page))?.current ?? 0, { timeout: 10_000 })

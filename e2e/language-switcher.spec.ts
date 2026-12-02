@@ -37,7 +37,10 @@ test("the control lists the other language and the chooser, and its links resolv
 	await control.locator("summary").click();
 	const german = control.getByRole("link", { name: "Deutsch" });
 	await expect(german).toBeVisible();
-	await expect(german).toHaveAttribute("href", "/de");
+	// The switcher keeps the current page (fix-site-review-findings 4.9):
+	// /en/about → its German translation, not the German home.
+	await expect(german).toHaveAttribute("href", "/de/ueber-uns");
+	await expect(german).toHaveAttribute("data-home-href", "/de");
 	await expect(german).toHaveAttribute("lang", "de");
 	// The current language is not offered; the chooser is.
 	await expect(control.getByRole("link", { name: "English" })).toHaveCount(0);
@@ -45,12 +48,12 @@ test("the control lists the other language and the chooser, and its links resolv
 	await expect(all).toHaveAttribute("href", "/");
 
 	await german.click();
-	await expect(page).toHaveURL(/\/de$/);
+	await expect(page).toHaveURL(/\/de\/ueber-uns$/);
 
 	// And back from German: English + "Alle Sprachen".
 	const back = page.getByTestId("language-switcher");
 	await back.locator("summary").click();
-	await expect(back.getByRole("link", { name: "English" })).toHaveAttribute("href", "/en");
+	await expect(back.getByRole("link", { name: "English" })).toHaveAttribute("href", "/en/about");
 	await expect(back.getByRole("link", { name: "Alle Sprachen" })).toHaveAttribute("href", "/");
 });
 
