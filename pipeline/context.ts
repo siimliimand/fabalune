@@ -132,7 +132,7 @@ export function getLlm(io: PipelineIo): LlmConfig {
 }
 
 /** The steps that call the LLM, each with its own optional model override. */
-export type LlmStep = "retell" | "localize" | "script" | "cover" | "cover-ocr";
+export type LlmStep = "retell" | "localize" | "script" | "cover" | "cover-ocr" | "bookends";
 
 /**
  * The LLM config for one step: the per-step model override
@@ -150,6 +150,8 @@ export function getLlmFor(io: PipelineIo, step: LlmStep): LlmConfig {
 		// add-story-covers: the brief/alt model and the vision title reader.
 		cover: io.config.LLM_MODEL_COVER_BRIEF,
 		"cover-ocr": io.config.LLM_MODEL_COVER_OCR,
+		// add-audio-bookends: intro/outro drafting; empty = the retell model.
+		bookends: io.config.LLM_MODEL_BOOKENDS || io.config.LLM_MODEL_RETELL,
 	};
 	const override = overrides[step];
 	return override ? { ...base, model: override } : base;

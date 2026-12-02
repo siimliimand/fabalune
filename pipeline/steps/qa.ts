@@ -2,10 +2,13 @@
 // "Speech-to-text verification" + "Bedtime-safe loudness").
 //
 // 1. Scribe transcribes the MASTERED episode (not the segments — the gate
-//    is on what a listener hears).
-// 2. The transcript is normalized against the script: episode WER ≤ 2%
-//    AND zero missing sentences; failures list the offending lines so the
-//    owner knows exactly what to regenerate (the spec's scenario).
+//    is on what a listener hears). The file is speech only: the bedtime
+//    music is played by the player, never mixed in.
+// 2. The transcript is normalized against the expected text — the approved
+//    intro + the script + the approved outro: episode WER ≤ 2% AND zero
+//    missing sentences; failures list the offending lines (and the
+//    `bookend:intro` / `bookend:outro` items) so the owner knows exactly
+//    what to regenerate (the spec's scenarios).
 // 3. Loudness is re-measured on the mastered file — the gate is the
 //    measurement, never the mastering intent (design decision 6).
 // 4. Duration is re-checked against the master step's measurement.
@@ -31,7 +34,9 @@ import type { PipelineIo } from "../context";
 import { getElevenlabs } from "../context";
 import { getItem, type Manifest, setStepState, upsertItem, writeManifest } from "../io/manifest";
 import type { SpeechProvider } from "../providers/elevenlabs";
-import { sha256Hex } from "./master";
+import { readApprovedBookends } from "./bookends";
+import { MASTER_CHAIN_VERSION, sha256Hex } from "./master";
+import { type BookendKind, bookendTextDigest } from "./voice";
 
 const masterItemSchema = z.object({
 	lufs: z.number(),
@@ -40,6 +45,13 @@ const masterItemSchema = z.object({
 	masterKey: z.string(),
 	/** The master content digest (absent on masters from before the binding). */
 	masterDigest: z.string().nullish(),
+	/** Chain v6: the bookend text digests the master's audio speaks. */
+	bookends: z
+		.object({
+			intro: z.object({ textSha256: z.string() }),
+			outro: z.object({ textSha256: z.string() }),
+		})
+		.nullish(),
 });
 
 export type QaOptions = {
@@ -53,6 +65,8 @@ export type QaFailure = {
 	detail: string;
 	/** The script lines to regenerate (the spec's "offending lines"). */
 	lines?: number[];
+	/** The bookends to regenerate (`pnpm pipeline voice … --redo-bookend`). */
+	bookends?: BookendKind[];
 };
 
 export type QaResult = {
@@ -157,9 +171,38 @@ export async function runQa(
 		);
 	}
 
+	// Chain v6: the bookends the master speaks.
+	const masterBookends = masterParsed.data.bookends;
+	if (!masterBookends) {
+		throw new Error(
+			`chapter ${options.chapterNumber}'s master predates the bookends (no intro/outro recorded) — re-run \`pnpm pipeline master\` (chain v${MASTER_CHAIN_VERSION}), then qa`,
+		);
+	}
+	const bookendsLookup = await readApprovedBookends(io, manifest, options.chapterNumber);
+	if (!bookendsLookup.ok) {
+		throw new Error(bookendsLookup.reason);
+	}
+	const approved = bookendsLookup.bookends;
+	if (
+		masterBookends.intro.textSha256 !== bookendTextDigest(approved.intro) ||
+		masterBookends.outro.textSha256 !== bookendTextDigest(approved.outro)
+	) {
+		throw new Error(
+			`chapter ${options.chapterNumber}'s intro/outro approval changed since the master — re-run \`pnpm pipeline voice\` (only the bookends render) and \`pnpm pipeline master\`, then qa`,
+		);
+	}
+
 	const provider: SpeechProvider = io.elevenlabs ?? getElevenlabs(io);
 	const failures: QaFailure[] = [];
-	const scriptLines = script.lines.map((line, index) => ({ line: index + 1, text: line.text }));
+	// The expected text: intro + script + outro. The bookends take the
+	// line numbers 0 and N+1 for the alignment, then map back to their items.
+	const introLine = 0;
+	const outroLine = script.lines.length + 1;
+	const scriptLines = [
+		{ line: introLine, text: approved.intro },
+		...script.lines.map((line, index) => ({ line: index + 1, text: line.text })),
+		{ line: outroLine, text: approved.outro },
+	];
 	const scriptText = scriptLines.map((line) => line.text).join(" ");
 
 	// 1. Scribe on the mastered file.
@@ -207,11 +250,29 @@ export async function runQa(
 		//     count in the WER gate above; only SKIPPED words flag a line.
 		const { missing, edits } = alignSentences(scriptLines, transcript);
 		if (missing.length > 0) {
-			const lines = [...new Set(missing.map((entry) => entry.line))];
+			const lines = [
+				...new Set(
+					missing
+						.map((entry) => entry.line)
+						.filter((line) => line !== introLine && line !== outroLine),
+				),
+			];
+			const bookends: BookendKind[] = [];
+			if (missing.some((entry) => entry.line === introLine)) {
+				bookends.push("intro");
+			}
+			if (missing.some((entry) => entry.line === outroLine)) {
+				bookends.push("outro");
+			}
+			const items = [
+				...bookends.map((kind) => `bookend:${kind}`),
+				...lines.map((line) => `line ${line}`),
+			];
 			failures.push({
 				kind: "missing-sentences",
-				detail: `${missing.length} script sentence(s) largely skipped in the audio, first: "${missing[0].sentence.slice(0, 80)}…"`,
+				detail: `${missing.length} sentence(s) largely skipped in the audio (${items.join(", ")}), first: "${missing[0].sentence.slice(0, 80)}…"`,
 				lines,
+				...(bookends.length > 0 ? { bookends } : {}),
 			});
 		}
 

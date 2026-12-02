@@ -1,0 +1,12 @@
+{
+	"toneGuidance": "Warm, slow and quiet, like a parent at the bedside with the lamp turned low. Short sentences, plain words, a little smile in the voice. Welcome the child to tonight's story in a way that belongs to this story (its place, its creatures, its mood) without telling the plot. Never excited, never loud, nothing frightening.",
+	"goodnightWords": ["goodnight", "good night", "sleep well", "sweet dreams", "sleep tight"],
+	"nextTimeWords": [
+		"next time",
+		"tomorrow",
+		"next evening",
+		"next night",
+		"another night",
+		"when we meet again"
+	]
+}

@@ -86,4 +86,12 @@ describe("fadeVolume (task 1.1, spec 'the audio SHALL fade out before stopping')
 		expect(fadeVolume(FADE_MS - 1)).toBeGreaterThan(0.99);
 		expect(fadeVolume(1)).toBeLessThan(0.01);
 	});
+
+	it("takes a shorter window for the close's 'Stop music' (add-audio-bookends)", () => {
+		expect(fadeVolume(1500, 1500)).toBe(1);
+		expect(fadeVolume(750, 1500)).toBeCloseTo(0.5, 5);
+		expect(fadeVolume(0, 1500)).toBe(0);
+		// The default window is unchanged.
+		expect(fadeVolume(1500)).toBeLessThan(1);
+	});
 });

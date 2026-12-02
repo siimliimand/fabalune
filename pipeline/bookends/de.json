@@ -1,0 +1,20 @@
+{
+	"toneGuidance": "Warm, langsam und leise, wie Eltern am Bett bei gedimmtem Licht. Kurze Sätze, einfache Wörter, ein leises Lächeln in der Stimme. Begrüße das Kind zur heutigen Geschichte so, dass es zu genau dieser Geschichte passt (ihr Ort, ihre Tiere, ihre Stimmung), ohne die Handlung zu verraten. Natürliches, gesprochenes Deutsch, kein Amtsdeutsch, nicht übersetzt klingend. Nie aufgeregt, nie laut, nichts Beängstigendes.",
+	"goodnightWords": [
+		"gute nacht",
+		"schlaf gut",
+		"schlaft gut",
+		"süße träume",
+		"süsse träume",
+		"schlaf schön",
+		"schlaft schön"
+	],
+	"nextTimeWords": [
+		"nächstes mal",
+		"morgen",
+		"nächsten abend",
+		"nächste nacht",
+		"bis zum nächsten",
+		"wenn wir uns wiedersehen"
+	]
+}

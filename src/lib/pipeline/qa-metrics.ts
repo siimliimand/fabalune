@@ -12,6 +12,12 @@ export const MAX_WORD_ERROR_RATE = 0.02;
 export const TARGET_LUFS = -16;
 export const LUFS_TOLERANCE_LU = 1;
 export const MAX_TRUE_PEAK_DBTP = -1.5;
+/**
+ * The bedtime music's loudness ceiling (add-audio-bookends, audio-narration
+ * "Bedtime music"): the prepared loop's integrated loudness is no louder
+ * than this, so it plays quieter than the −16 LUFS narration.
+ */
+export const MUSIC_MAX_LUFS = -22;
 
 /**
  * Fold hyphenated compounds to their solid form BEFORE tokenizing

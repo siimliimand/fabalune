@@ -34,6 +34,10 @@ export async function getPlayerStrings(): Promise<PlayerStrings> {
 		positionOf: t.raw("positionOf") as string,
 		goodNight: t("goodNight"),
 		listenAgain: t("listenAgain"),
+		stopMusic: t("stopMusic"),
+		musicAfterStory: t("musicAfterStory"),
+		musicOff: t("musicOff"),
+		bedtimeMusic: t("bedtimeMusic"),
 	};
 }
 

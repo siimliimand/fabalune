@@ -18,7 +18,9 @@ import {
 } from "./context";
 import { confirmMutation, fail, parseSlugArg, resolveEnv } from "./env";
 import { readManifest } from "./io/manifest";
+import { prepareMusic } from "./io/music-config";
 import { dirStateStore } from "./io/store";
+import { approveBookends, runBookends } from "./steps/bookends";
 import { listCast, listVoices, setCastMember, setVoice } from "./steps/cast";
 import { approveCover, publishCover, runCover } from "./steps/cover";
 import { uploadDictionary } from "./steps/dictionary";
@@ -293,10 +295,20 @@ program
 		"--redo <line|all>",
 		"regenerate all segments, or one line number (line mode only). Audio never regenerates silently: a line-mode run with stale finished lines stops and asks for --redo",
 	)
+	.option(
+		"--redo-bookend <intro|outro>",
+		"re-roll one bookend's audio (a QA miss named `bookend:intro` / `bookend:outro`); story segments are untouched",
+	)
 	.action(
 		async (
 			slug: string,
-			options: { lang: string; chapter: string; mode: string; redo?: string },
+			options: {
+				lang: string;
+				chapter: string;
+				mode: string;
+				redo?: string;
+				redoBookend?: string;
+			},
 		) => {
 			try {
 				await confirmTarget(`voice ${slug} --lang ${options.lang} (paid generation)`);
@@ -318,14 +330,22 @@ program
 						`--redo <line-number> only applies to --mode line — in dialogue mode re-roll the episode with \`pnpm pipeline voice ${slug} --lang ${options.lang} --redo all\`, or pass --mode line for a per-line redo`,
 					);
 				}
+				const redoBookend = options.redoBookend;
+				if (redoBookend !== undefined && redoBookend !== "intro" && redoBookend !== "outro") {
+					throw new Error(`--redo-bookend must be intro or outro, got "${redoBookend}"`);
+				}
 				const manifest = await requireManifest(io, slug, options.lang);
 				const result = await runVoice(io, manifest, {
 					chapterNumber: Number(options.chapter),
 					mode,
 					redo,
+					redoBookends: redoBookend ? [redoBookend] : undefined,
 				});
 				console.log(
 					`voice: ${result.generated} generated, ${result.recovered} recovered (rescued uploads), ${result.skipped} skipped (unchanged), ${result.failed} failed — cost $${(result.costMicrosUsd / 1_000_000).toFixed(6)}`,
+				);
+				console.log(
+					`voice: bookends — intro ${result.bookends.intro}, outro ${result.bookends.outro}`,
 				);
 				if (result.failed > 0) {
 					process.exitCode = 1;
@@ -342,7 +362,9 @@ program
 
 program
 	.command("master")
-	.description("merge, loudness, encode: pauses + gain → two-pass loudnorm → fade → MP3 96k mono")
+	.description(
+		"merge, loudness, encode: intro + story + outro with pauses + gain → fade → two-pass loudnorm → MP3 96k mono",
+	)
 	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
 	.requiredOption("--lang <lang>", "the language")
 	.option("--chapter <n>", "the chapter number", "1")
@@ -383,7 +405,7 @@ program
 			);
 			for (const failure of result.failures) {
 				console.log(
-					`  ✗ ${failure.kind}: ${failure.detail}${failure.lines ? ` (lines ${failure.lines.join(", ")})` : ""}`,
+					`  ✗ ${failure.kind}: ${failure.detail}${failure.lines?.length ? ` (lines ${failure.lines.join(", ")})` : ""}${failure.bookends?.length ? ` (re-roll: --redo-bookend ${failure.bookends.join(" / --redo-bookend ")})` : ""}`,
 				);
 			}
 			if (!result.passed) {
@@ -618,6 +640,96 @@ program
 	);
 
 // ---------------------------------------------------------------------------
+// bookends (add-audio-bookends — spoken intro and outro, per episode)
+// ---------------------------------------------------------------------------
+
+program
+	.command("bookends")
+	.description(
+		"draft the spoken intro and outro of each episode from the approved text (pipeline/work/<slug>/bookends.<lang>.json); --approve records the approval",
+	)
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
+	.requiredOption("--lang <lang>", "the language of the intro and outro")
+	.option("--episode <n>", "one book episode (default: every chapter)")
+	.option("--episodes <range>", "several book episodes, e.g. 1-5")
+	.option("--redo", "draft again even though a draft exists (overwrites your edits)")
+	.option("--approve", "approve the drafts (bound to the exact text)")
+	.option("--approved-by <name>", "the person approving (the native reviewer for non-English)")
+	.option("--dry-run", "show the prompt and the cost estimate; no provider calls, no writes")
+	.action(
+		async (
+			slug: string,
+			options: {
+				lang: string;
+				episode?: string;
+				episodes?: string;
+				redo?: boolean;
+				approve?: boolean;
+				approvedBy?: string;
+				dryRun?: boolean;
+			},
+		) => {
+			try {
+				const parsed = parseEpisodes(options);
+				const episodes = parsed.every((n) => n === null) ? null : (parsed as number[]);
+				if (options.approve && (options.redo || options.dryRun)) {
+					throw new Error("--approve cannot be combined with --redo or --dry-run");
+				}
+				if (!options.dryRun) {
+					await confirmTarget(`bookends ${slug} --lang ${options.lang}`);
+				}
+				const io = context();
+				const manifest = await requireManifest(io, slug, options.lang);
+				if (options.approve) {
+					const { approved } = await approveBookends(io, manifest, {
+						episodes,
+						approvedBy: options.approvedBy ?? "",
+					});
+					for (const item of approved) {
+						console.log(
+							`bookends ch${item.chapter}: approved (sha256 ${item.digest.slice(0, 12)}…) by ${options.approvedBy}`,
+						);
+						for (const warning of item.warnings) {
+							console.log(`  warning: ${warning}`);
+						}
+					}
+					return;
+				}
+				const { result } = await runBookends(io, manifest, {
+					episodes,
+					redo: options.redo ?? false,
+					dryRun: options.dryRun ?? false,
+				});
+				for (const chapter of result.chapters) {
+					console.log(`bookends ch${chapter.chapter} (${chapter.position}): ${chapter.status}`);
+					if (chapter.intro !== null) {
+						console.log(`  intro: ${chapter.intro}\n  outro: ${chapter.outro}`);
+					}
+					for (const problem of chapter.problems) {
+						console.log(`  PROBLEM (blocks --approve): ${problem}`);
+					}
+					for (const warning of chapter.warnings) {
+						console.log(`  warning: ${warning}`);
+					}
+				}
+				for (const note of result.notes) {
+					console.log(note);
+				}
+				if (options.dryRun && result.prompt) {
+					console.log(`\n--- prompt (first episode) ---\n${result.prompt}\n--------------`);
+				}
+				if (!options.dryRun) {
+					console.log(
+						`cost: $${(result.costMicros / 1_000_000).toFixed(4)}\nedit ${result.workFile}, then run with --approve --approved-by <name>`,
+					);
+				}
+			} catch (error) {
+				fail(error);
+			}
+		},
+	);
+
+// ---------------------------------------------------------------------------
 // status
 // ---------------------------------------------------------------------------
 
@@ -775,6 +887,56 @@ program
 			fail(error);
 		}
 	});
+
+// ---------------------------------------------------------------------------
+// music --file <path> --source … --licence … (the bedtime loop, once)
+// ---------------------------------------------------------------------------
+
+program
+	.command("music")
+	.description(
+		"prepare the shared bedtime music: seamless loop (equal-power crossfade), −24 LUFS / ≤ −1.5 dBTP, MP3 128k stereo → public music/bedtime-v<n>.mp3; source + provenance kept private; writes pipeline/music/bedtime.json and src/lib/player/bedtime-music.json",
+	)
+	.requiredOption("--file <path>", "the source audio file (mp3, wav, flac, m4a, ogg, opus)")
+	.requiredOption("--source <text>", "where the track came from (URL, shop, artist)")
+	.requiredOption(
+		"--licence <text>",
+		"the licence — it must permit commercial use and podcast distribution",
+	)
+	.option("--licence-url <url>", "the licence text's URL")
+	.option("--attribution <text>", "the credit line the licence requires")
+	.option("--dry-run", "build and measure the loop; upload and write nothing")
+	.action(
+		async (options: {
+			file: string;
+			source: string;
+			licence: string;
+			licenceUrl?: string;
+			attribution?: string;
+			dryRun?: boolean;
+		}) => {
+			try {
+				if (!options.dryRun) {
+					await confirmTarget("music (public upload)");
+				}
+				const io = context();
+				const result = await prepareMusic(io, {
+					file: options.file,
+					source: options.source,
+					licence: options.licence,
+					licenceUrl: options.licenceUrl ?? null,
+					attribution: options.attribution ?? null,
+					dryRun: Boolean(options.dryRun),
+				});
+				const { config } = result;
+				console.log(
+					`music: v${config.version} ${config.publicKey} — loop ${config.durationS.toFixed(1)} s, ${config.lufs.toFixed(1)} LUFS / ${config.truePeakDbtp.toFixed(2)} dBTP${result.unchanged && result.uploaded ? " (already recorded — uploaded the same version to this environment)" : result.unchanged ? " (unchanged: same source and settings, nothing uploaded)" : options.dryRun ? " (dry run: nothing uploaded or written)" : " — uploaded; commit pipeline/music/bedtime.json and src/lib/player/bedtime-music.json, then deploy the site"}`,
+				);
+			} catch (error) {
+				fail(error);
+			}
+		},
+	);
 
 program.parseAsync(process.argv).catch((error: unknown) => {
 	console.error(`error: ${error instanceof Error ? error.message : String(error)}`);

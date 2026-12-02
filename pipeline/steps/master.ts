@@ -1,18 +1,24 @@
-// The `master` step (task 3.3, §7.7's chain, design decision 6):
-//   segments → concat with pause_after_ms silences (capped at 5 s) and
-//   per-speaker gain → two-pass loudnorm (−16 LUFS, TP ≤ −1.5 dBTP) →
-//   3-second tail fade-out → makeup+limiter FIXED-POINT centering
-//   (chain v5: measured POST-limit) → MP3 CBR 96 kbps mono 44.1 kHz,
-//   MEASURED AS ENCODED (chain v3) → compensated-ceiling re-converge when
-//   the codec's true-peak overshoot crosses the bar.
+// The `master` step (task 3.3, §7.7's chain, design decision 6; chain v6 =
+// add-audio-bookends: the spoken intro and outro):
 //
-// The MEASUREMENT is the gate: the second loudnorm pass's measured values
-// and the ffprobe duration are parsed into the state manifest; `qa` (3.4)
-// re-measures the mastered file and compares against the same tolerances.
+//   [intro, story segments…, outro] → concat with pause_after_ms silences
+//   (capped at 5 s), short natural pauses around the bookends and
+//   per-speaker gain → 3-second tail fade-out → two-pass loudnorm (−16 LUFS,
+//   TP ≤ −1.5 dBTP) → makeup+limiter FIXED-POINT centering (chain v5:
+//   measured POST-limit) → MP3 CBR 96 kbps mono 44.1 kHz, MEASURED AS
+//   ENCODED (chain v3) → compensated-ceiling re-converge when the codec's
+//   true-peak overshoot crosses the bar.
 //
-// Line offsets (audio-narration "Timings") fall out of the concat prep:
-// every segment is probed, so the manifest records each line's start/end
-// in the mastered file for read-along highlighting later.
+// The episode file is speech only: the bedtime music is played by the
+// player after the episode (owner decision 2026-12-02), never mixed in.
+//
+// The MEASUREMENT is the gate: `qa` re-measures the mastered file and
+// compares against the same tolerances.
+//
+// Timings (audio-narration "Timings") fall out of the concat prep: every
+// segment is probed, so the manifest records each line's start/end in the
+// mastered file — plus the intro and outro entries (`kind`), so story-line
+// offsets already include the intro's length.
 
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -34,6 +40,14 @@ import {
 	upsertItem,
 	writeManifest,
 } from "../io/manifest";
+import { readApprovedBookends } from "./bookends";
+import {
+	BOOKEND_KINDS,
+	type BookendKind,
+	bookendTextDigest,
+	bookendVoiceItemKey,
+	NARRATOR_CHARACTER,
+} from "./voice";
 
 /**
  * The mastering chain version: bump on ANY change to the DSP chain below.
@@ -47,9 +61,19 @@ import {
  * the limited result — because the limiting removes loudness the
  * pre-limit measurement never sees (negligible at the shallow default
  * ceiling, ~1.2 LU at a deep compensated one: Little Red Riding Hood
- * measured −17.2 LUFS under v4).
+ * measured −17.2 LUFS under v4). v6 (add-audio-bookends) assembles
+ * [intro, story, outro]: the approved bookends around the story.
  */
-export const MASTER_CHAIN_VERSION = 5;
+export const MASTER_CHAIN_VERSION = 6;
+
+/** The breath after the intro before the story starts (chain v6). */
+export const INTRO_PAUSE_AFTER_MS = 800;
+
+/**
+ * The minimum pause between the story's last segment and the outro (chain
+ * v6): a line-mode script's own last pause wins when it is longer.
+ */
+export const OUTRO_PAUSE_BEFORE_MS = 1000;
 
 /** The published format: MP3 CBR 96 kbps mono 44.1 kHz (§7.7). */
 export const MASTER_ARGS = [
@@ -129,7 +153,10 @@ export function sha256Hex(bytes: Uint8Array): string {
 }
 
 /** ffmpeg/ffprobe wrapper: args in, stderr+stdout out. */
-function run(bin: string, args: readonly string[]): Promise<{ stdout: string; stderr: string }> {
+export function run(
+	bin: string,
+	args: readonly string[],
+): Promise<{ stdout: string; stderr: string }> {
 	return new Promise((resolve, reject) => {
 		execFile(bin, [...args], { maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
 			if (error) {
@@ -141,7 +168,7 @@ function run(bin: string, args: readonly string[]): Promise<{ stdout: string; st
 	});
 }
 
-async function probeDurationSeconds(file: string, ffprobeBin: string): Promise<number> {
+export async function probeDurationSeconds(file: string, ffprobeBin: string): Promise<number> {
 	const { stdout } = await run(ffprobeBin, [
 		"-v",
 		"error",
@@ -164,7 +191,10 @@ async function probeDurationSeconds(file: string, ffprobeBin: string): Promise<n
  * throws — a silent input is a generation bug, and the qa gate would refuse
  * it anyway; mastering never silently passes it through.
  */
-function parseLoudnormMeasurements(log: string): {
+export function parseLoudnormMeasurements(
+	log: string,
+	silentHint = "check the voice segments (fix with `pnpm pipeline voice --redo all`)",
+): {
 	inputI: number;
 	inputTp: number;
 	inputLra: number;
@@ -185,7 +215,7 @@ function parseLoudnormMeasurements(log: string): {
 	};
 	if (!Number.isFinite(measured.inputI) || !Number.isFinite(measured.inputTp)) {
 		throw new Error(
-			`the intermediate audio measures ${parsed.input_i} LUFS — it is silent. A silent master is a generation bug: check the voice segments (fix with \`pnpm pipeline voice --redo all\`).`,
+			`the intermediate audio measures ${parsed.input_i} LUFS — it is silent. A silent master is a generation bug: ${silentHint}.`,
 		);
 	}
 	return measured;
@@ -303,16 +333,146 @@ export function masterVoiceItems(
 	return { mode: "dialogue", keys: consecutive("chunk") };
 }
 
+/**
+ * The shared loudness converge + encode (chain v5 + v3 semantics), reused by
+ * the master and by `music` (the bedtime loop): makeup + limiter fixed point
+ * measured POST-limit on the PCM, one encode, then the ENCODED file is
+ * measured; a true peak over the bar (or a loudness miss) re-converges at a
+ * compensated ceiling, at most twice. Returns the encoded measurement.
+ */
+export async function convergeEncode(params: {
+	ffmpegBin: string;
+	/** A PCM WAV already near the target (loudnorm pass 2 or a linear gain). */
+	input: string;
+	/** The encoded output path. */
+	output: string;
+	targetLufs: number;
+	encodeArgs: readonly string[];
+	workDir: string;
+}): Promise<{ lufs: number; truePeakDbtp: number; ceilingDbfs: number }> {
+	const { ffmpegBin, input, output, targetLufs, encodeArgs, workDir } = params;
+	const limited = join(workDir, "converge-limited.wav");
+	const limitRun = (makeupDb: number, out: string, ceilingLinear: number, encode: boolean) =>
+		run(ffmpegBin, [
+			"-y",
+			"-i",
+			input,
+			"-af",
+			`${makeupDb === 0 ? "" : `volume=${makeupDb.toFixed(2)}dB,`}alimiter=limit=${ceilingLinear.toFixed(4)}:attack=5:release=80:level=disabled`,
+			...(encode ? encodeArgs : ["-c:a", "pcm_s16le"]),
+			out,
+		]);
+	const measure = (file: string) =>
+		run(ffmpegBin, [
+			"-y",
+			"-i",
+			file,
+			"-af",
+			`loudnorm=I=${targetLufs}:TP=-1.5:LRA=11:print_format=json`,
+			"-f",
+			"null",
+			"-",
+		]).then((probe) => parseLoudnormMeasurements(probe.stderr));
+	const convergeAt = async (ceilingLinear: number) => {
+		let makeupDb = 0;
+		for (let pass = 1; pass <= 4; pass += 1) {
+			await limitRun(makeupDb, limited, ceilingLinear, false);
+			const shortfall = targetLufs - (await measure(limited)).inputI;
+			if (Math.abs(shortfall) <= 0.3) {
+				break;
+			}
+			makeupDb += shortfall;
+		}
+		await limitRun(makeupDb, output, ceilingLinear, true);
+	};
+	let ceilingDbfs = LIMITER_CEILING_DBFS;
+	await convergeAt(LIMITER_CEILING_LINEAR);
+	let encoded = await measure(output);
+	for (
+		let round = 0;
+		round < 2 &&
+		(encoded.inputTp > MAX_TRUE_PEAK_DBTP ||
+			Math.abs(encoded.inputI - targetLufs) > LUFS_TOLERANCE_LU);
+		round += 1
+	) {
+		if (encoded.inputTp > MAX_TRUE_PEAK_DBTP) {
+			ceilingDbfs = compensatedCeilingDbfs(ceilingDbfs, encoded.inputTp);
+		}
+		await convergeAt(10 ** (ceilingDbfs / 20));
+		encoded = await measure(output);
+	}
+	return { lufs: encoded.inputI, truePeakDbtp: encoded.inputTp, ceilingDbfs };
+}
+
+/** One timing entry: a bookend or a story line, offsets in the mastered file. */
+export type MasterTiming = {
+	kind: "intro" | "line" | "outro";
+	/** The 1-based script line (kind "line"); null for the bookends. */
+	line: number | null;
+	speaker: string;
+	startS: number;
+	endS: number;
+};
+
 export type MasterResult = {
+	/** The ENCODED file's integrated loudness. */
 	lufs: number;
+	/** The ENCODED file's true peak. */
 	truePeakDbtp: number;
 	durationS: number;
 	bytes: number;
 	masterKey: string;
 	/** sha256 (hex) of the mastered MP3 bytes — QA and publish bind to it. */
 	masterDigest: string;
-	timings: ReadonlyArray<{ line: number; speaker: string; startS: number; endS: number }>;
+	timings: ReadonlyArray<MasterTiming>;
+	/** The chain that produced these bytes. */
+	chainVersion: number;
+	/** The bookend audio this master used, bound to the approval it speaks. */
+	bookends: {
+		approvalDigest: string;
+		intro: { segmentKey: string; textSha256: string };
+		outro: { segmentKey: string; textSha256: string };
+	};
 };
+
+type SpeechEntry = SegmentPlanEntry & { kind: "intro" | "line" | "outro" };
+
+/**
+ * The approved bookends AND their rendered audio for one chapter, or a
+ * refusal naming the command that fixes it. Chain v6 masters every episode
+ * with its bookends — a legacy manifest without them cannot be mastered.
+ */
+async function requireBookendAudio(
+	io: PipelineIo,
+	manifest: Manifest,
+	chapterNumber: number,
+): Promise<{
+	approvalDigest: string;
+	segments: Record<BookendKind, { segmentKey: string; textSha256: string }>;
+}> {
+	const lookup = await readApprovedBookends(io, manifest, chapterNumber);
+	if (!lookup.ok) {
+		throw new Error(
+			`${lookup.reason}, then \`pnpm pipeline voice\` (chain v${MASTER_CHAIN_VERSION} masters every episode with its intro and outro)`,
+		);
+	}
+	const segments = {} as Record<BookendKind, { segmentKey: string; textSha256: string }>;
+	for (const kind of BOOKEND_KINDS) {
+		const item = getItem(manifest, bookendVoiceItemKey(chapterNumber, kind));
+		const expected = bookendTextDigest(lookup.bookends[kind]);
+		if (
+			item?.status !== "done" ||
+			typeof item.output?.segmentKey !== "string" ||
+			item.output.textSha256 !== expected
+		) {
+			throw new Error(
+				`chapter ${chapterNumber}'s ${kind} audio is ${item?.status === "done" ? "from an older approval" : "missing"} — run \`pnpm pipeline voice ${manifest.storySlug} --lang ${manifest.lang} --chapter ${chapterNumber}\` (only the bookends render)`,
+			);
+		}
+		segments[kind] = { segmentKey: item.output.segmentKey, textSha256: expected };
+	}
+	return { approvalDigest: lookup.bookends.digest, segments };
+}
 
 export async function runMaster(
 	io: PipelineIo,
@@ -339,6 +499,33 @@ export async function runMaster(
 			`no voice segments for chapter ${chapterNumber} — run \`pnpm pipeline voice\` first`,
 		);
 	}
+	// Chain v6 input: the bookend audio, bound to the current approval —
+	// refuses loudly, naming the fix.
+	const bookendAudio = await requireBookendAudio(io, manifest, chapterNumber);
+
+	// The speech plan: intro, the story plan, outro — with natural pauses
+	// around the bookends.
+	const story = plan.map((entry, index) => ({
+		...entry,
+		kind: "line" as const,
+		pauseAfterMs:
+			index === plan.length - 1
+				? Math.max(entry.pauseAfterMs, OUTRO_PAUSE_BEFORE_MS)
+				: entry.pauseAfterMs,
+	}));
+	const bookendEntry = (kind: BookendKind, pauseAfterMs: number): SpeechEntry => ({
+		kind,
+		lineIndex: null,
+		speaker: NARRATOR_CHARACTER,
+		segmentKey: bookendAudio.segments[kind].segmentKey,
+		pauseAfterMs,
+		gainDb: 0,
+	});
+	const speechPlan: SpeechEntry[] = [
+		bookendEntry("intro", INTRO_PAUSE_AFTER_MS),
+		...story,
+		bookendEntry("outro", 0),
+	];
 
 	// Resume is content-aware: the plan hash includes each segment's CONTENT
 	// digest, not just its key. `--redo` re-renders into the SAME key, so a
@@ -351,7 +538,7 @@ export async function runMaster(
 		const localPaths: string[] = [];
 		const durations: number[] = [];
 		const contentDigests: string[] = [];
-		for (const [index, entry] of plan.entries()) {
+		for (const [index, entry] of speechPlan.entries()) {
 			const bytes = await io.privateStore.get(entry.segmentKey);
 			contentDigests.push(createHash("sha256").update(bytes).digest("hex"));
 			const local = join(workDir, `seg-${String(index).padStart(4, "0")}.mp3`);
@@ -361,15 +548,17 @@ export async function runMaster(
 		}
 
 		const planHash = inputHash(
-			plan.map((entry) => entry.segmentKey).join("|"),
+			speechPlan.map((entry) => `${entry.kind}:${entry.segmentKey}`).join("|"),
 			JSON.stringify(options.gainDb ?? null),
+			// Every segment's content — the bookends' included.
 			contentDigests.join("|"),
 			// The DSP inputs are render inputs too: changing the chain (its
-			// version), the ceiling or the target must re-encode, not serve a
-			// master from the old chain.
+			// version), the ceiling, the target or the bookend pauses must
+			// re-encode, not serve a master from the old inputs.
 			String(MASTER_CHAIN_VERSION),
 			String(LIMITER_CEILING_DBFS),
 			String(TARGET_LUFS),
+			`${INTRO_PAUSE_AFTER_MS}|${OUTRO_PAUSE_BEFORE_MS}`,
 		);
 		const previous = getItem(manifest, `master:ch${chapterNumber}`);
 		if (previous?.status === "done" && previous.inputHash === planHash && previous.output) {
@@ -397,16 +586,19 @@ export async function runMaster(
 		const filterParts: string[] = [];
 		const concatInputs: string[] = [];
 		let offsetS = 0;
-		const timings: Array<{ line: number; speaker: string; startS: number; endS: number }> = [];
-		for (const [index, entry] of plan.entries()) {
+		const timings: MasterTiming[] = [];
+		for (const [index, entry] of speechPlan.entries()) {
 			const gain = entry.gainDb + (options.gainDb ?? 0);
 			filterParts.push(
 				`[${index}:a]aresample=44100,aformat=channel_layouts=mono${gain !== 0 ? `,volume=${gain}dB` : ""}[a${index}]`,
 			);
 			concatInputs.push(`[a${index}]`);
-			if (entry.lineIndex !== null) {
+			// Dialogue-mode story chunks carry no per-line timing (as in v5);
+			// the bookends always do.
+			if (entry.kind !== "line" || entry.lineIndex !== null) {
 				timings.push({
-					line: entry.lineIndex,
+					kind: entry.kind,
+					line: entry.kind === "line" ? entry.lineIndex : null,
 					speaker: entry.speaker,
 					startS: Math.round(offsetS * 1000) / 1000,
 					endS: Math.round((offsetS + durations[index]) * 1000) / 1000,
@@ -434,7 +626,7 @@ export async function runMaster(
 		);
 
 		const intermediate = join(workDir, "intermediate.wav");
-		const concatArgs = [
+		await run(ffmpegBin, [
 			"-y",
 			...localPaths.flatMap((path) => ["-i", path]),
 			"-filter_complex",
@@ -448,11 +640,9 @@ export async function runMaster(
 			"-ac",
 			"1",
 			intermediate,
-		];
-		await run(ffmpegBin, concatArgs);
-		const durationS = await probeDurationSeconds(intermediate, ffprobeBin);
+		]);
 
-		// 2. Loudnorm pass 1: measure.
+		// 2. Loudnorm pass 1 on the SPEECH: measure.
 		const pass1 = await run(ffmpegBin, [
 			"-y",
 			"-i",
@@ -466,8 +656,7 @@ export async function runMaster(
 		const measured = parseLoudnormMeasurements(pass1.stderr);
 
 		// 3. Loudnorm pass 2 (linear where the signal's LRA allows), as a WAV
-		//    intermediate — the peaky-dialogue chain below needs one more DSP
-		//    stage before the published encode.
+		//    intermediate — the converge below needs one more DSP stage.
 		const normalized = join(workDir, "normalized.wav");
 		await run(ffmpegBin, [
 			"-y",
@@ -480,87 +669,28 @@ export async function runMaster(
 			normalized,
 		]);
 
-		// 4. Loudness centering UNDER the limiter (chain v5, 2026-12-01):
-		//    the pre-v5 converge measured PRE-limit and could not see how
-		//    much loudness the limiting itself removes — negligible at the
-		//    shallow default ceiling (−2.5, Hansel and Gretel), ~1.2 LU at
-		//    a deep compensated one (v4 measured −17.2 LUFS on Little Red
-		//    Riding Hood). Fixed point: apply makeup to the source, limit,
-		//    MEASURE THE LIMITED result, fold the shortfall into the
-		//    makeup, repeat. The final encode re-runs the converged
+		// 4. Loudness centering UNDER the limiter (chain v5): apply makeup to
+		//    the source, limit, MEASURE THE LIMITED result, fold the shortfall
+		//    into the makeup, repeat. The final encode re-runs the converged
 		//    (makeup, ceiling) pair — deterministic, so the MP3 inherits
 		//    exactly the measured PCM.
 		// 5. Encoded-artifact gate (chain v3, kept): measure the ENCODED
 		//    master — the artifact QA judges. The encode regenerates true
-		//    peaks ABOVE the PCM ceiling (measured +0.9 dB on Hansel and
-		//    Gretel, +1.4 dB on Little Red Riding Hood — which landed
-		//    −1.08 dBTP and failed QA). When a gate misses, compensate the
-		//    ceiling (compensatedCeilingDbfs) and re-converge at it — from
-		//    the source WAV, never from the MP3 (no double-encode
-		//    generations). Bounded: two compensation rounds; a miss past
-		//    them fails qa loudly and honestly.
-		const limited = join(workDir, "limited.wav");
+		//    peaks ABOVE the PCM ceiling (+0.9 dB on Hansel and Gretel, +1.4 dB
+		//    on Little Red Riding Hood). When a gate misses, compensate the
+		//    ceiling (compensatedCeilingDbfs) and re-converge at it — from the
+		//    source WAV, never from the MP3 (no double-encode generations).
+		//    Bounded: two compensation rounds; a miss past them fails qa.
 		const masteredPath = join(workDir, "master.mp3");
-		const limitRun = (
-			input: string,
-			makeupDb: number,
-			output: string,
-			mp3: boolean,
-			ceilingLinear: number = LIMITER_CEILING_LINEAR,
-		) =>
-			run(ffmpegBin, [
-				"-y",
-				"-i",
-				input,
-				"-af",
-				`${makeupDb === 0 ? "" : `volume=${makeupDb.toFixed(2)}dB,`}alimiter=limit=${ceilingLinear.toFixed(4)}:attack=5:release=80:level=disabled`,
-				...(mp3 ? MASTER_ARGS : ["-c:a", "pcm_s16le"]),
-				output,
-			]);
-		const measureFile = (input: string) =>
-			run(ffmpegBin, [
-				"-y",
-				"-i",
-				input,
-				"-af",
-				"loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
-				"-f",
-				"null",
-				"-",
-			]).then((probe) => parseLoudnormMeasurements(probe.stderr));
-		const measureRun = (input: string) => measureFile(input).then((m) => m.inputI);
-
-		/** Converge makeup+ceiling on the LIMITED loudness, then encode. */
-		const convergeAndEncode = async (ceilingLinear: number) => {
-			let makeupDb = 0;
-			for (let pass = 1; pass <= 4; pass += 1) {
-				await limitRun(normalized, makeupDb, limited, false, ceilingLinear);
-				const measuredI = await measureRun(limited);
-				const shortfall = TARGET_LUFS - measuredI;
-				if (Math.abs(shortfall) <= 0.3) {
-					break;
-				}
-				makeupDb += shortfall;
-			}
-			await limitRun(normalized, makeupDb, masteredPath, true, ceilingLinear);
-		};
-
-		await convergeAndEncode(LIMITER_CEILING_LINEAR);
-		let encoded = await measureFile(masteredPath);
-		let ceilingDbfs = LIMITER_CEILING_DBFS;
-		for (
-			let round = 0;
-			round < 2 &&
-			(encoded.inputTp > MAX_TRUE_PEAK_DBTP ||
-				Math.abs(encoded.inputI - TARGET_LUFS) > LUFS_TOLERANCE_LU);
-			round += 1
-		) {
-			if (encoded.inputTp > MAX_TRUE_PEAK_DBTP) {
-				ceilingDbfs = compensatedCeilingDbfs(ceilingDbfs, encoded.inputTp);
-			}
-			await convergeAndEncode(10 ** (ceilingDbfs / 20));
-			encoded = await measureFile(masteredPath);
-		}
+		const encoded = await convergeEncode({
+			ffmpegBin,
+			input: normalized,
+			output: masteredPath,
+			targetLufs: TARGET_LUFS,
+			encodeArgs: MASTER_ARGS,
+			workDir,
+		});
+		const durationS = await probeDurationSeconds(intermediate, ffprobeBin);
 
 		const masteredBytes = new Uint8Array(await readFile(masteredPath));
 		const bytes = masteredBytes.length;
@@ -571,16 +701,21 @@ export async function runMaster(
 		await io.privateStore.put(masterKey, masteredBytes, "audio/mpeg");
 
 		const result: MasterResult = {
-			// The MEASUREMENT is what qa re-checks — the two-pass target lands
-			// on -16 LUFS / -1.5 dBTP; we record the pass-1 measurement (the
-			// input's true values) and let qa re-measure the output file.
-			lufs: measured.inputI,
-			truePeakDbtp: measured.inputTp,
+			// The ENCODED measurements (what a listener hears) — qa re-measures
+			// the stored bytes independently against the same bars.
+			lufs: encoded.lufs,
+			truePeakDbtp: encoded.truePeakDbtp,
 			durationS: Math.round(durationS * 1000) / 1000,
 			bytes,
 			masterKey,
 			masterDigest,
 			timings,
+			chainVersion: MASTER_CHAIN_VERSION,
+			bookends: {
+				approvalDigest: bookendAudio.approvalDigest,
+				intro: bookendAudio.segments.intro,
+				outro: bookendAudio.segments.outro,
+			},
 		};
 		// A re-encode invalidates the chapter's QA: the verdict was on the
 		// previous bytes (audio-narration quality bar — the gate is on what a

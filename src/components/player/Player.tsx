@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	type MouseEvent as ReactMouseEvent,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { beaconSender, createListenTracker, type ListenTracker } from "@/lib/player/analytics";
 import {
 	consumeAutoplayFlag,
@@ -11,6 +17,19 @@ import {
 	requestAutoplay,
 	setStopAfter,
 } from "@/lib/player/autoplay";
+import {
+	BEDTIME_MUSIC_ENDPOINT,
+	type BedtimeMusicTrack,
+	createMusicBudget,
+	loadMusicChoice,
+	MUSIC_FADE_MS,
+	MUSIC_MINUTES,
+	type MusicBudget,
+	parseBedtimeMusicResponse,
+	STOP_MUSIC_FADE_MS,
+	saveMusicChoice,
+	shouldStartMusic,
+} from "@/lib/player/bedtime-music";
 import {
 	loadServerProgress,
 	PROGRESS_SAVE_THROTTLE_MS,
@@ -60,7 +79,18 @@ import {
  * - the autoplay handoff: on natural end the pure decision runs, navigation
  *   sets `fab:autoplayNext`, the next page's player consumes it on mount and
  *   starts from zero (decision 1). A locked or absent next episode stops
- *   quietly; "end of this episode" stops after this one.
+ *   quietly; "end of this episode" stops after this one;
+ * - bedtime music after the story (add-audio-bookends, owner decision
+ *   2026-12-02; rules in src/lib/player/bedtime-music.ts): when a file ends
+ *   and nothing else starts (a tale, stop-after, a locked or last episode),
+ *   the SAME element swaps its src to the shared looping track — iOS keeps a
+ *   playing element alive on a locked screen but often refuses to start a
+ *   second one from `ended` — and plays it for the parent's chosen minutes
+ *   (device-local, default 10, Off available), fading out over the last
+ *   10 s. While in music mode (`modeRef`) every story handler — analytics,
+ *   resume saving, progress sync, autoplay, the ended→close logic — ignores
+ *   the element's events; the story's completion was sent before the swap.
+ *   The music never plays when autoplay starts the next episode.
  *
  * All strings arrive as props from the `player` message namespace — there is
  * no client-side next-intl provider (the catalog-browser pattern).
@@ -87,6 +117,14 @@ export type PlayerStrings = {
 	goodNight: string;
 	/** The replay control's label in the good-night close. */
 	listenAgain: string;
+	/** The control that fades out the bedtime music. */
+	stopMusic: string;
+	/** The "music after the story" choice's label. */
+	musicAfterStory: string;
+	/** Its "Off" option. */
+	musicOff: string;
+	/** The Media Session title (and status line) while the music plays. */
+	bedtimeMusic: string;
 };
 
 /**
@@ -105,6 +143,17 @@ const MEDIA_SESSION_ACTIONS: readonly MediaSessionAction[] = [
 	"seekforward",
 	"seekto",
 ];
+
+/** Tell the lock screen playback is done (best effort). */
+function markMediaSessionDone(): void {
+	try {
+		if ("mediaSession" in navigator) {
+			navigator.mediaSession.playbackState = "none";
+		}
+	} catch {
+		// best effort
+	}
+}
 
 /** "m:ss", or "h:mm:ss" past an hour; "–:––" until the duration is known. */
 function formatTime(totalSeconds: number): string {
@@ -192,6 +241,17 @@ export function Player({
 	// to the device-local store's cadence.
 	const signedInRef = useRef(false);
 	const lastServerSaveAtRef = useRef(0);
+	// Bedtime music (see the docblock): which src the element plays, the
+	// track, the parent's minutes, the played-time budget, the tick interval,
+	// the "Stop music" fade deadline and whether the music has finished.
+	const modeRef = useRef<"story" | "music">("story");
+	const musicTrackRef = useRef<BedtimeMusicTrack | null>(null);
+	const musicMinutesRef = useRef(0);
+	const musicBudgetRef = useRef<MusicBudget | null>(null);
+	const musicIntervalRef = useRef<number | null>(null);
+	const stopFadeDeadlineRef = useRef<number | null>(null);
+	const musicDoneRef = useRef(false);
+	const playButtonRef = useRef<HTMLButtonElement | null>(null);
 
 	const [playing, setPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
@@ -199,6 +259,14 @@ export function Player({
 	const [lockedHintShown, setLockedHintShown] = useState(false);
 	/** The good-night close is showing (a tale reached its natural end). */
 	const [closed, setClosed] = useState(false);
+	/** The configured music track, or null (the feature is hidden). */
+	const [musicTrack, setMusicTrack] = useState<BedtimeMusicTrack | null>(null);
+	/** The parent's "music after the story" minutes; 0 = Off. */
+	const [musicMinutes, setMusicMinutes] = useState(0);
+	/** Music mode: null (story), "on" (playing or paused), "done" (stopped). */
+	const [musicPhase, setMusicPhase] = useState<"on" | "done" | null>(null);
+	/** "Stop music" was pressed and its fade is running. */
+	const [stoppingMusic, setStoppingMusic] = useState(false);
 	/** Audio is buffering (waiting) after a play request — the clock shows "…". */
 	const [audioBusy, setAudioBusy] = useState(false);
 	/** The audio element reported a load error — the line below the controls. */
@@ -287,6 +355,66 @@ export function Player({
 		}
 	}, []);
 
+	/**
+	 * The volume right now: the lowest of every running fade — the sleep
+	 * timer's, the music's end-of-time fade and the "Stop music" fade — so
+	 * two fades never fight over the gain.
+	 */
+	const volumeNow = useCallback((): number => {
+		const now = Date.now();
+		let volume = 1;
+		const sleepDeadline = sleepDeadlineRef.current;
+		if (sleepDeadline !== null) {
+			volume = Math.min(volume, fadeVolume(sleepRemainingMs(sleepDeadline, now)));
+		}
+		const budget = musicBudgetRef.current;
+		if (modeRef.current === "music" && budget !== null) {
+			volume = Math.min(volume, fadeVolume(budget.remainingMs(now), MUSIC_FADE_MS));
+		}
+		const stopDeadline = stopFadeDeadlineRef.current;
+		if (stopDeadline !== null) {
+			volume = Math.min(volume, fadeVolume(stopDeadline - now, STOP_MUSIC_FADE_MS));
+		}
+		return volume;
+	}, []);
+
+	/**
+	 * The music is over (its time ran out, "Stop music", the sleep timer, a
+	 * load error): pause, restore the volume for the next play, keep the
+	 * element in music mode ("done") so no story handler sees its events.
+	 * The good-night close, if showing, stays.
+	 */
+	const finishMusic = useCallback(() => {
+		if (musicIntervalRef.current !== null) {
+			window.clearInterval(musicIntervalRef.current);
+			musicIntervalRef.current = null;
+		}
+		stopFadeDeadlineRef.current = null;
+		musicDoneRef.current = true;
+		const audio = audioRef.current;
+		if (audio && !audio.paused) {
+			audio.pause();
+		}
+		restoreVolume();
+		setMusicPhase("done");
+		setStoppingMusic(false);
+		markMediaSessionDone();
+	}, [restoreVolume]);
+
+	/** One music tick (interval + timeupdate): fade, and stop at the end. */
+	const musicTick = useCallback(() => {
+		const budget = musicBudgetRef.current;
+		if (modeRef.current !== "music" || budget === null || musicDoneRef.current) {
+			return;
+		}
+		const now = Date.now();
+		applyVolume(volumeNow());
+		const stopDeadline = stopFadeDeadlineRef.current;
+		if (budget.remainingMs(now) <= 0 || (stopDeadline !== null && stopDeadline <= now)) {
+			finishMusic();
+		}
+	}, [applyVolume, finishMusic, volumeNow]);
+
 	const onTimerTick = useCallback(() => {
 		const deadline = sleepDeadlineRef.current;
 		const audio = audioRef.current;
@@ -296,7 +424,7 @@ export function Player({
 		}
 		const remaining = sleepRemainingMs(deadline, Date.now());
 		setSleepRemainingS(Math.max(0, Math.ceil(remaining / 1000)));
-		applyVolume(fadeVolume(remaining));
+		applyVolume(volumeNow());
 		if (remaining <= 0) {
 			// Expiry: stop, forget the timer, restore volume so the next play
 			// is not silent.
@@ -307,8 +435,12 @@ export function Player({
 			setSleepChoice("off");
 			setSleepRemainingS(null);
 			restoreVolume();
+			// A fixed timer expiring during the music stops the music too.
+			if (modeRef.current === "music") {
+				finishMusic();
+			}
 		}
-	}, [applyVolume, clearStoredDeadline, restoreVolume, stopTimerInterval]);
+	}, [applyVolume, clearStoredDeadline, finishMusic, restoreVolume, stopTimerInterval, volumeNow]);
 
 	const armTimer = useCallback(
 		(deadlineMs: number) => {
@@ -413,6 +545,21 @@ export function Player({
 		if (nextHref !== null) {
 			router.prefetch(nextHref);
 		}
+		// Bedtime music: the parent's device-local choice and the shared
+		// track. A failed or malformed answer simply hides the feature.
+		const minutes = loadMusicChoice(safeStorage(() => window.localStorage));
+		musicMinutesRef.current = minutes;
+		setMusicMinutes(minutes);
+		void fetch(BEDTIME_MUSIC_ENDPOINT)
+			.then((response) => (response.ok ? response.json() : null))
+			.then((body: unknown) => {
+				const track = parseBedtimeMusicResponse(body);
+				musicTrackRef.current = track;
+				setMusicTrack(track);
+			})
+			.catch(() => {
+				// no music: the feature stays hidden
+			});
 	}, [armTimer, ensureGainGraph, nextHref, router]);
 
 	// -----------------------------------------------------------------
@@ -423,6 +570,9 @@ export function Player({
 			if (timerIntervalRef.current !== null) {
 				window.clearInterval(timerIntervalRef.current);
 			}
+			if (musicIntervalRef.current !== null) {
+				window.clearInterval(musicIntervalRef.current);
+			}
 			const ctx = audioCtxRef.current;
 			if (ctx) {
 				void ctx.close().catch(() => {});
@@ -432,13 +582,13 @@ export function Player({
 
 	/** Media Session metadata and play/pause/seek handlers (decision 5). Best effort. */
 	const updateMediaSession = useCallback(
-		(audio: HTMLAudioElement) => {
+		(audio: HTMLAudioElement, titleOverride?: string) => {
 			if (!("mediaSession" in navigator)) {
 				return;
 			}
 			try {
 				navigator.mediaSession.metadata = new MediaMetadata({
-					title,
+					title: titleOverride ?? title,
 					artist: storyTitle,
 					album: "Fabaluna",
 					artwork: artworkUrl ? [{ src: artworkUrl, sizes: "512x512", type: "image/webp" }] : [],
@@ -531,7 +681,34 @@ export function Player({
 			void saveServerProgress(chapterI18nId, positionSec).catch(() => {});
 		};
 
+		/**
+		 * Swap the element to the bedtime music (the story's `ended` already
+		 * sent its completion and cleared its position).
+		 */
+		const startMusic = (track: BedtimeMusicTrack) => {
+			modeRef.current = "music";
+			musicDoneRef.current = false;
+			stopFadeDeadlineRef.current = null;
+			musicBudgetRef.current = createMusicBudget(musicMinutesRef.current);
+			setMusicPhase("on");
+			setStoppingMusic(false);
+			audio.loop = true;
+			audio.src = track.url;
+			updateMediaSession(audio, strings.bedtimeMusic);
+			if (musicIntervalRef.current !== null) {
+				window.clearInterval(musicIntervalRef.current);
+			}
+			musicIntervalRef.current = window.setInterval(musicTick, 250);
+			void audio.play().catch(() => {
+				finishMusic();
+			});
+		};
+		const inMusic = () => modeRef.current === "music";
+
 		const onLoadedMetadata = () => {
+			if (inMusic()) {
+				return;
+			}
 			setDuration(audio.duration);
 			// Apply a pending resume now that the duration is known (with
 			// preload="none" the metadata only arrives once play starts).
@@ -543,12 +720,27 @@ export function Player({
 		};
 		const onPlay = () => {
 			setPlaying(true);
+			if (inMusic()) {
+				if (musicDoneRef.current) {
+					// The music is over; a lock-screen play does not revive it.
+					audio.pause();
+					return;
+				}
+				musicBudgetRef.current?.onPlay(Date.now());
+				updateMediaSession(audio, strings.bedtimeMusic);
+				return;
+			}
 			setClosed(false);
 			listenTracker.onPlay();
 			updateMediaSession(audio);
 		};
 		const onPause = () => {
 			setPlaying(false);
+			if (inMusic()) {
+				// A lock-screen pause suspends the music's time budget.
+				musicBudgetRef.current?.onPause(Date.now());
+				return;
+			}
 			listenTracker.onPause();
 			savePosition(deviceStorage(), chapterId, audio.currentTime, Date.now(), {
 				force: true,
@@ -556,6 +748,10 @@ export function Player({
 			maybeSaveServer(audio.currentTime, true);
 		};
 		const onTimeUpdate = () => {
+			if (inMusic()) {
+				musicTick(); // throttled intervals in background tabs
+				return;
+			}
 			setCurrentTime(audio.currentTime);
 			listenTracker.onTimeUpdate(audio.currentTime, audio.duration);
 			savePosition(deviceStorage(), chapterId, audio.currentTime, Date.now());
@@ -580,6 +776,9 @@ export function Player({
 			}
 		};
 		const onEnded = () => {
+			if (inMusic()) {
+				return; // the music loops; nothing of the story's applies
+			}
 			setPlaying(false);
 			listenTracker.onPause();
 			// Natural completion forgets the position (task 1.2).
@@ -595,6 +794,7 @@ export function Player({
 				});
 				setStopAfter(storage, false); // the choice is one-shot
 				if (decision.action === "navigate") {
+					// Autoplay: the next episode starts — never the music.
 					requestAutoplay(storage);
 					router.push(decision.href);
 					return;
@@ -602,17 +802,20 @@ export function Player({
 			} catch {
 				// storage unavailable: treat as a plain stop
 			}
+			// Nothing else starts: the bedtime music, unless the parent chose
+			// Off or no track is configured.
+			const track = musicTrackRef.current;
+			const music =
+				track !== null &&
+				shouldStartMusic({ track, minutes: musicMinutesRef.current, endAction: "stop" });
 			// The good-night close (decision 6): the tale is over — no scroll, no
 			// focus move (the play button stays mounted as "Listen again"),
-			// nothing starts. The lock screen is told playback is done.
+			// nothing else starts. The lock screen is told playback is done
+			// unless the music now plays.
 			if (endPresentation === "goodnight") {
 				setClosed(true);
-				try {
-					if ("mediaSession" in navigator) {
-						navigator.mediaSession.playbackState = "none";
-					}
-				} catch {
-					// best effort
+				if (!music) {
+					markMediaSessionDone();
 				}
 			}
 			// A quiet stop is only honest when there is nowhere to go. When the
@@ -621,9 +824,15 @@ export function Player({
 			if (lockedNextHref) {
 				setLockedHintShown(true);
 			}
+			if (music && track !== null) {
+				startMusic(track);
+			}
 		};
 		const onPageHide = () => {
 			listenTracker.onHidden();
+			if (inMusic()) {
+				return; // the story's position was settled at its end
+			}
 			savePosition(deviceStorage(), chapterId, audio.currentTime, Date.now(), {
 				force: true,
 			});
@@ -656,6 +865,11 @@ export function Player({
 		};
 		const onError = () => {
 			setAudioBusy(false);
+			if (inMusic()) {
+				// The music failed to load: end it quietly — the story is over.
+				finishMusic();
+				return;
+			}
 			setAudioFailed(true);
 		};
 		audio.addEventListener("waiting", onWaiting);
@@ -670,7 +884,7 @@ export function Player({
 			// server, exactly as pagehide would. A natural end already cleared
 			// the position and flushed, so an ended element is left alone.
 			listenTracker.onHidden();
-			if (!audio.ended && audio.currentTime > 0) {
+			if (!inMusic() && !audio.ended && audio.currentTime > 0) {
 				savePosition(deviceStorage(), chapterId, audio.currentTime, Date.now(), {
 					force: true,
 				});
@@ -703,9 +917,32 @@ export function Player({
 		nextHref,
 		lockedNextHref,
 		endPresentation,
+		finishMusic,
+		musicTick,
 		router,
+		strings.bedtimeMusic,
 		updateMediaSession,
 	]);
+
+	/** Leave music mode: the element takes the story's src back. */
+	const exitMusic = useCallback(() => {
+		const audio = audioRef.current;
+		if (musicIntervalRef.current !== null) {
+			window.clearInterval(musicIntervalRef.current);
+			musicIntervalRef.current = null;
+		}
+		stopFadeDeadlineRef.current = null;
+		musicBudgetRef.current = null;
+		musicDoneRef.current = false;
+		modeRef.current = "story";
+		setMusicPhase(null);
+		setStoppingMusic(false);
+		restoreVolume();
+		if (audio) {
+			audio.loop = false;
+			audio.src = `/api/stream/${assetId}`;
+		}
+	}, [assetId, restoreVolume]);
 
 	const onTogglePlay = useCallback(() => {
 		const audio = audioRef.current;
@@ -718,13 +955,22 @@ export function Player({
 		if (audio.error) {
 			audio.load();
 		}
-		if (audio.paused) {
-			if (closed) {
-				// "Listen again" from the good-night close: from the top.
-				setClosed(false);
-				audio.currentTime = 0;
-				setCurrentTime(0);
+		if (closed || (modeRef.current === "music" && musicDoneRef.current)) {
+			// "Listen again" from the good-night close (or Play after a book
+			// episode's music): the story from the top — back to its src when
+			// the music took the element.
+			if (modeRef.current === "music") {
+				exitMusic();
 			}
+			setClosed(false);
+			resumeAttemptedRef.current = true;
+			pendingResumeRef.current = null;
+			audio.currentTime = 0;
+			setCurrentTime(0);
+			void audio.play().catch(() => {});
+			return;
+		}
+		if (audio.paused) {
 			if (!resumeAttemptedRef.current) {
 				resumeAttemptedRef.current = true;
 				// The progress sync may already have decided the winner (local
@@ -740,7 +986,42 @@ export function Player({
 		} else {
 			audio.pause();
 		}
-	}, [chapterId, closed, ensureGainGraph]);
+	}, [chapterId, closed, ensureGainGraph, exitMusic]);
+
+	/**
+	 * "Stop music": the sleep-timer fade curve over a short window, then the
+	 * music ends (the close, if any, stays). Paused music just ends.
+	 */
+	const onStopMusic = useCallback(
+		(event: ReactMouseEvent<HTMLButtonElement>) => {
+			const audio = audioRef.current;
+			if (!audio || modeRef.current !== "music" || musicDoneRef.current) {
+				return;
+			}
+			// The control disappears once pressed: keep the keyboard user's
+			// place on the play/replay control instead of dropping to <body>.
+			if (document.activeElement === event.currentTarget) {
+				playButtonRef.current?.focus({ preventScroll: true });
+			}
+			if (audio.paused) {
+				finishMusic();
+				return;
+			}
+			setStoppingMusic(true);
+			stopFadeDeadlineRef.current = Date.now() + STOP_MUSIC_FADE_MS;
+		},
+		[finishMusic],
+	);
+
+	const onMusicChoice = useCallback((value: string) => {
+		const minutes = value === "off" ? 0 : Number(value);
+		musicMinutesRef.current = minutes;
+		setMusicMinutes(minutes);
+		saveMusicChoice(
+			safeStorage(() => window.localStorage),
+			minutes,
+		);
+	}, []);
 
 	const onSeek = useCallback((value: number) => {
 		const audio = audioRef.current;
@@ -758,6 +1039,9 @@ export function Player({
 	const seekMax = knownDuration > 0 ? knownDuration : 1;
 	const sliderValue = knownDuration > 0 ? Math.min(currentTime, knownDuration) : 0;
 	const playLabel = closed ? strings.listenAgain : playing ? strings.pause : strings.play;
+	// Music mode without a close (a book episode): the slider would describe
+	// the loop, not the story — a status line replaces it.
+	const showMusicLine = !closed && musicPhase !== null;
 
 	return (
 		<section aria-label={label} className="my-3" aria-busy={audioBusy || undefined}>
@@ -779,6 +1063,7 @@ export function Player({
 				<button
 					type="button"
 					onClick={onTogglePlay}
+					ref={playButtonRef}
 					aria-label={playLabel}
 					data-testid="player-play"
 					className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-neutral-900 bg-neutral-900 text-white transition-colors hover:bg-neutral-700"
@@ -807,9 +1092,19 @@ export function Player({
 						className="text-base text-neutral-700"
 						data-testid="player-goodnight"
 					>
-						{closed ? strings.goodNight : ""}
+						{closed ? strings.goodNight : showMusicLine ? strings.bedtimeMusic : ""}
 					</p>
-					{!closed && (
+					{musicPhase === "on" && !stoppingMusic && (
+						<button
+							type="button"
+							onClick={onStopMusic}
+							data-testid="player-stop-music"
+							className="mt-1 inline-flex min-h-11 items-center rounded border border-neutral-300 px-3 text-sm text-neutral-700 transition-colors hover:border-neutral-500"
+						>
+							{strings.stopMusic}
+						</button>
+					)}
+					{!closed && !showMusicLine && (
 						<div className="flex items-center gap-3">
 							<input
 								type="range"
@@ -866,6 +1161,28 @@ export function Player({
 					))}
 					<option value="end">{strings.sleepEndOfEpisode}</option>
 				</select>
+				{/* Music after the story (device-local): hidden entirely when no
+				    track is configured. */}
+				{musicTrack !== null && (
+					<>
+						<label htmlFor="music-select" className="text-sm text-neutral-500">
+							{strings.musicAfterStory}
+						</label>
+						<select
+							id="music-select"
+							value={musicMinutes > 0 ? String(musicMinutes) : "off"}
+							onChange={(event) => onMusicChoice(event.currentTarget.value)}
+							className="min-h-11 rounded border border-neutral-300 bg-transparent px-2 text-sm text-neutral-600"
+						>
+							<option value="off">{strings.musicOff}</option>
+							{MUSIC_MINUTES.map((minutes) => (
+								<option key={minutes} value={String(minutes)}>
+									{strings.sleepMinutes.replace("{minutes}", String(minutes))}
+								</option>
+							))}
+						</select>
+					</>
+				)}
 			</div>
 			{lockedHintShown && lockedNextHref && (
 				<p role="status" className="mt-2 text-sm text-neutral-600">

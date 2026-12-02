@@ -119,7 +119,11 @@
 		"bedtimeShort": "Bedtime",
 		"positionOf": "{current} of {total}",
 		"goodNight": "The end. Good night.",
-		"listenAgain": "Listen again"
+		"listenAgain": "Listen again",
+		"stopMusic": "Stop music",
+		"musicAfterStory": "Music after the story",
+		"musicOff": "Off",
+		"bedtimeMusic": "Bedtime music"
 	},
 	"locked": {
 		"title": "This chapter is part of the subscription",

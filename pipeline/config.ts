@@ -150,6 +150,8 @@ export const pipelineFileSchema = z.object({
 	LLM_MODEL_COVER_OCR: z.string().default("openai/gpt-6-luna"),
 	/** Regenerations after a misspelled title before the in-code fallback. */
 	COVER_TITLE_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+	/** The intro/outro drafting model (add-audio-bookends). Empty = the retell model. */
+	LLM_MODEL_BOOKENDS: z.string().default(""),
 	PIPELINE_COST_LIMIT_USD: z.coerce.number().positive().default(25),
 	/**
 	 * The weekly-digest keys (add-weekly-email task 2.7) — OPTIONAL at load

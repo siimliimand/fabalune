@@ -371,6 +371,37 @@ pnpm pipeline cover $BOOK --lang en --episodes 1-5 --approve --approved-by "Your
 - **Title spelling:** the generated title is read back and compared letter for letter, diacritics included. After two misspellings (`COVER_TITLE_RETRIES`) the pipeline generates a text-free picture and draws the title itself, and the output says "(title drawn in code)".
 - **Rollback:** set `cover_version` to NULL on the row and revalidate the page; the site falls back to the default card.
 
+### Intro, outro and bedtime music (add-audio-bookends, 2026-12-02)
+
+Every tale and episode opens with a short spoken intro and closes with an outro that ends in a goodnight (book episodes before the last add a calm "next time" line). They are approved before any speech is generated; `voice` refuses without the approval.
+
+```bash
+# 1. Draft (≈ $0.005) into pipeline/work/$SLUG/bookends.$LANG.json — edit freely.
+pnpm pipeline bookends $SLUG --lang en               # books: --episodes 1-5
+# 2. Approve (German: Sandmann). Editing the draft later voids the approval.
+pnpm pipeline bookends $SLUG --lang en --approve --approved-by "Your Name"
+# 3. Then the usual voice → master → qa → sign-off → publish. On a story that already
+#    has audio, voice renders ONLY the two bookends; the story segments are reused.
+pnpm pipeline voice $SLUG --lang en --redo-bookend intro   # re-render one bookend after a QA miss
+```
+
+- No spoken AI disclosure (owner decision 2026-12-02): the label stays on pages and in the podcast show/episode descriptions. Bookends must never claim a human storyteller.
+- Hard checks on approve: intro ≤ 60 words, outro ≤ 50, no "!!", no all-caps words. Warnings only: missing goodnight / "next time" wording.
+
+**Bedtime music** is not in the episode files. The player loops one shared track after a story ends (and after an episode when the next one does not start), for the length the parent picks in the player menu — Off · 5 · 10 · 20 · 30 min, default 10, remembered on the device. "Stop music" sits on the good-night close.
+
+```bash
+# Once per track: builds a seamless loop, −24 LUFS, uploads to the public bucket,
+# keeps the original privately, writes pipeline/music/bedtime.json + src/lib/player/bedtime-music.json.
+pnpm pipeline music --file ~/music/track.mp3 --source "Where it came from" \
+  --licence "Licence name / terms" --licence-url https://… --attribution "Artist" --dry-run
+# Then commit both JSON files and deploy — the music appears in the player after the deploy.
+```
+
+- The licence must allow commercial use; it is recorded with the track. Listen to the loop point once before deploying.
+- Replacing the track = run `music` again with the new file (it becomes the next version) and deploy. No episode is re-mastered or re-approved.
+- Off switch: set `"track": null` in `src/lib/player/bedtime-music.json` and deploy.
+
 ## Public-bucket CORS policy (`audio-cors`, 2026-11-27)
 
 **Why it exists:** the free-chapter stream redirects to the cross-origin public bucket (`/api/stream/…` → `pub-….r2.dev`), and the player routes the `<audio>` element through a Web Audio gain node (the iOS sleep-timer fade). Per the Web Audio spec, cross-origin media fetched **without a CORS approval outputs silence** through a media source node — the element plays, time advances, nothing is audible. Found on the first real title (2026-11-27): the master was healthy (−16.7 LUFS), the HTTP chain was green, playback was silent. The fix is two halves that belong together:

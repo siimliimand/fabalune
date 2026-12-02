@@ -1,18 +1,56 @@
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type PipelineConfig, pipelineFileSchema, type ResolvedEnv } from "../../pipeline/config";
 import type { D1Database, ObjectStore, PipelineIo } from "../../pipeline/context";
 import type { Manifest } from "../../pipeline/io/manifest";
 import { createManifest, readManifest, writeManifest } from "../../pipeline/io/manifest";
 import type { StateStore } from "../../pipeline/io/store";
 import type { ScribeResponse, SpeechProvider } from "../../pipeline/providers/elevenlabs";
-import { runMaster } from "../../pipeline/steps/master";
+import type { BookendsLookup } from "../../pipeline/steps/bookends";
+import { type MasterOptions, runMaster } from "../../pipeline/steps/master";
 import { runQa } from "../../pipeline/steps/qa";
 import { DEFAULT_VOICE_MODE, isSafeToRetry, runVoice } from "../../pipeline/steps/voice";
+
+// ---------------------------------------------------------------------------
+// The bookends contract (steps/bookends.ts) is mocked: the rig controls the
+// approved intro/outro per test (add-audio-bookends).
+// ---------------------------------------------------------------------------
+
+const bookendsMock = vi.hoisted(() => {
+	const approved = {
+		intro: "Hello, little one. Tonight we hear about three pigs.",
+		outro: "And that is the end of the story. Goodnight.",
+		digest: "approval-digest-1",
+		approvedBy: "Sim",
+		approvedAt: "2026-12-02T00:00:00.000Z",
+	};
+	return {
+		approved,
+		lookup: null as null | (() => BookendsLookup),
+	};
+});
+vi.mock("../../pipeline/steps/bookends", () => ({
+	bookendsApprovalKey: (n: number) => `bookends:approval:ch${n}`,
+	readApprovedBookends: async (): Promise<BookendsLookup> =>
+		bookendsMock.lookup?.() ?? { ok: true, bookends: { ...bookendsMock.approved } },
+}));
+
+/** Is this TTS request a bookend (counted apart from the story calls)? */
+function isBookendText(text: string): boolean {
+	return text === bookendsMock.approved.intro || text === bookendsMock.approved.outro;
+}
+
+const DEFAULT_INTRO = bookendsMock.approved.intro;
+const DEFAULT_OUTRO = bookendsMock.approved.outro;
+const STORY_TRANSCRIPT =
+	"The first pig built a house of straw. The wolf huffed and puffed, and the pig stayed safe.";
+/** What Scribe hears from a clean master: intro + story + outro. */
+const FULL_TRANSCRIPT = `${DEFAULT_INTRO} ${STORY_TRANSCRIPT} ${DEFAULT_OUTRO}`;
 
 // ---------------------------------------------------------------------------
 // The offline rig: fake TTS/STT providers, an in-memory object store, an
@@ -42,6 +80,27 @@ const AUDIBLE_TONE = join(
 async function audibleTone(): Promise<Uint8Array> {
 	const bytes = await readFile(AUDIBLE_TONE);
 	return new Uint8Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+}
+
+/** Run ffmpeg (synthetic fixtures for the v6 loudness test). */
+function ffmpeg(args: string[]): Promise<void> {
+	return new Promise((resolve, reject) => {
+		execFile("ffmpeg", ["-hide_banner", "-loglevel", "error", ...args], (error, _out, stderr) => {
+			if (error) {
+				reject(new Error(`ffmpeg failed: ${stderr || error.message}`));
+			} else {
+				resolve();
+			}
+		});
+	});
+}
+
+function sha256(bytes: Uint8Array): string {
+	return createHash("sha256").update(bytes).digest("hex");
+}
+
+function masterOpts(extra: Partial<MasterOptions> = {}): MasterOptions {
+	return { chapterNumber: 1, ...extra };
 }
 
 function memoryStore(): StateStore & { files: Map<string, string> } {
@@ -150,15 +209,24 @@ function config(overrides: Partial<PipelineConfig> = {}): PipelineConfig {
 }
 
 /** The fake speech provider: returns the audible tone as every segment. */
-function fakeSpeech(
-	options: { transcript?: string; failFirst?: number } = {},
-): SpeechProvider & { ttsCalls: number; transcribeCalls: number } {
+function fakeSpeech(options: { transcript?: string; failFirst?: number } = {}): SpeechProvider & {
+	ttsCalls: number;
+	bookendCalls: number;
+	transcribeCalls: number;
+	transcribedBytes: number[];
+} {
 	const tonePromise = audibleTone();
 	let failures = options.failFirst ?? 0;
 	const provider = {
 		ttsCalls: 0,
+		bookendCalls: 0,
 		transcribeCalls: 0,
-		ttsLine: async () => {
+		transcribedBytes: [] as number[],
+		ttsLine: async (params: { text: string }) => {
+			if (isBookendText(params.text)) {
+				provider.bookendCalls += 1;
+				return new Uint8Array(await tonePromise);
+			}
 			provider.ttsCalls += 1;
 			if (failures > 0) {
 				failures -= 1;
@@ -174,8 +242,9 @@ function fakeSpeech(
 				requestId: `req-${provider.ttsCalls}-${params.inputs.length}`,
 			};
 		},
-		transcribe: async (): Promise<ScribeResponse> => {
+		transcribe: async (params: { file: Uint8Array }): Promise<ScribeResponse> => {
 			provider.transcribeCalls += 1;
+			provider.transcribedBytes.push(params.file.length);
 			return {
 				languageCode: "eng",
 				languageProbability: 0.99,
@@ -318,6 +387,9 @@ let io: PipelineIo;
 let speech: ReturnType<typeof fakeSpeech>;
 
 beforeEach(async () => {
+	bookendsMock.lookup = null;
+	bookendsMock.approved.intro = DEFAULT_INTRO;
+	bookendsMock.approved.outro = DEFAULT_OUTRO;
 	io = buildIo();
 	speech = fakeSpeech();
 	io.elevenlabs = speech;
@@ -341,8 +413,11 @@ describe("voice (offline rig)", () => {
 			redo: null,
 			retry: { attempts: 3, delayMs: 1 },
 		});
-		expect(result.generated).toBe(2);
+		// Two story lines + the two bookends (add-audio-bookends).
+		expect(result.generated).toBe(4);
 		expect(speech.ttsCalls).toBe(2);
+		expect(speech.bookendCalls).toBe(2);
+		expect(result.bookends).toEqual({ intro: "generated", outro: "generated" });
 		expect(result.costMicrosUsd).toBeGreaterThan(0);
 
 		const updated = await state();
@@ -372,8 +447,9 @@ describe("voice (offline rig)", () => {
 			retry: { attempts: 3, delayMs: 1 },
 		});
 		expect(result.generated).toBe(0);
-		expect(result.skipped).toBe(2);
+		expect(result.skipped).toBe(4); // 2 lines + 2 bookends
 		expect(speech.ttsCalls).toBe(2); // unchanged: no new provider calls
+		expect(speech.bookendCalls).toBe(2);
 		const afterSecond = await state();
 		expect(afterSecond.costs.totalMicrosUsd).toBe(costAfterFirst);
 	});
@@ -477,7 +553,7 @@ describe("voice (offline rig)", () => {
 			redo: null,
 			retry: { attempts: 3, delayMs: 1 },
 		});
-		expect(result.generated).toBe(1); // two short lines fit one chunk
+		expect(result.generated).toBe(3); // two short lines fit one chunk (+ 2 bookends)
 		expect(result.requestIds).toHaveLength(1);
 		const updated = await state();
 		expect(updated.items["voice:ch1:chunk:1"]?.output?.lineIndexes).toEqual([1, 2]);
@@ -495,7 +571,7 @@ describe("voice (offline rig)", () => {
 			redo: null,
 			retry: { attempts: 3, delayMs: 1 },
 		});
-		expect(result.generated).toBe(1);
+		expect(result.generated).toBe(3); // one chunk + 2 bookends
 		expect(result.costMicrosUsd).toBeGreaterThan(0);
 		const updated = await state();
 		expect(updated.items["voice:ch1:chunk:1"]?.output?.lineIndexes).toEqual([1, 2]);
@@ -526,7 +602,7 @@ describe("voice (offline rig)", () => {
 			retry: { attempts: 3, delayMs: 1 },
 		});
 		expect(failed.failed).toBe(1);
-		expect(failed.generated).toBe(1);
+		expect(failed.generated).toBe(3); // chunk 1 + 2 bookends
 		const afterFailure = await state();
 		expect(afterFailure.items["voice:ch1:chunk:1"]?.status).toBe("done");
 		expect(afterFailure.items["voice:ch1:chunk:1"]?.output?.lineIndexes).toEqual([1]);
@@ -556,7 +632,7 @@ describe("voice (offline rig)", () => {
 			retry: { attempts: 3, delayMs: 1 },
 		});
 		expect(resume.generated).toBe(0);
-		expect(resume.skipped).toBe(2);
+		expect(resume.skipped).toBe(4); // 2 chunks + 2 bookends
 		expect(speech.ttsCalls).toBe(1);
 	});
 
@@ -581,7 +657,7 @@ describe("voice (offline rig)", () => {
 			redo: null,
 			retry: { attempts: 3, delayMs: 1 },
 		});
-		expect(result.generated).toBe(2);
+		expect(result.generated).toBe(4); // 2 chunks + the fresh state's 2 bookends
 		expect(speech.ttsCalls).toBe(3);
 	});
 
@@ -609,7 +685,7 @@ describe("voice (offline rig)", () => {
 			redo: null,
 			retry: { attempts: 3, delayMs: 1 },
 		});
-		expect(result.generated).toBe(1);
+		expect(result.generated).toBe(3); // the chunk + the bookends (narrator voice changed)
 		expect(speech.ttsCalls).toBe(2);
 	});
 
@@ -641,8 +717,9 @@ describe("voice (offline rig)", () => {
 			redo: "all",
 			retry: { attempts: 3, delayMs: 1 },
 		});
-		expect(result.generated).toBe(1);
+		expect(result.generated).toBe(3); // "all" re-rolls the bookends too
 		expect(speech.ttsCalls).toBe(2);
+		expect(speech.bookendCalls).toBe(4);
 	});
 
 	it("refuses a dialogue batch BEFORE any request when the estimate exceeds the cost limit", async () => {
@@ -659,6 +736,104 @@ describe("voice (offline rig)", () => {
 			}),
 		).rejects.toThrow(/exceeds the configured limit/);
 		expect(speech.ttsCalls).toBe(0);
+	});
+});
+
+describe("voice bookends (add-audio-bookends)", () => {
+	it("refuses with the lookup's reason BEFORE any request when the bookends are not approved", async () => {
+		bookendsMock.lookup = () => ({
+			ok: false,
+			reason:
+				"chapter 1: intro/outro not approved — run `pnpm pipeline bookends rig-story --lang en`",
+		});
+		await expect(
+			runVoice(io, await state(), {
+				chapterNumber: 1,
+				mode: "dialogue",
+				redo: null,
+				retry: { attempts: 3, delayMs: 1 },
+			}),
+		).rejects.toThrow(/intro\/outro not approved — run `pnpm pipeline bookends/);
+		expect(speech.ttsCalls).toBe(0);
+		expect(speech.bookendCalls).toBe(0);
+	});
+
+	it("voices the bookends with the narrator's cast voice, keyed by content digest", async () => {
+		const calls: Array<{ voiceId: string; text: string; modelId?: string }> = [];
+		const tone = await audibleTone();
+		io.elevenlabs = {
+			...(speech as unknown as SpeechProvider),
+			ttsLine: async (params) => {
+				calls.push(params);
+				return new Uint8Array(tone);
+			},
+		} as SpeechProvider;
+		await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(calls.map((call) => call.text)).toEqual([DEFAULT_INTRO, DEFAULT_OUTRO]);
+		expect(calls.every((call) => call.voiceId === "prov-narr")).toBe(true);
+		const updated = await state();
+		const intro = updated.items["voice:ch1:bookend:intro"];
+		expect(intro?.status).toBe("done");
+		expect(intro?.costMicrosUsd).toBeGreaterThan(0);
+		expect(String(intro?.output?.segmentKey)).toMatch(
+			/^pipeline\/rig-story\/en\/segments\/ch1\/intro\.[0-9a-f]{16}\.mp3$/,
+		);
+		expect(intro?.output?.textSha256).toBe(sha256(new TextEncoder().encode(DEFAULT_INTRO)));
+		expect(updated.steps.voice?.doneAt).not.toBeNull();
+	});
+
+	it("an edited, re-approved intro re-renders ONLY the intro — story segments are reused", async () => {
+		await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		const before = await state();
+		const oldIntroKey = String(before.items["voice:ch1:bookend:intro"]?.output?.segmentKey);
+		const chunkHash = before.items["voice:ch1:chunk:1"]?.inputHash;
+
+		bookendsMock.approved.intro = "Welcome back, sleepy one. Here are three little pigs.";
+		const run = await runVoice(io, before, {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(run.generated).toBe(1);
+		expect(run.bookends).toEqual({ intro: "generated", outro: "skipped" });
+		expect(speech.ttsCalls).toBe(1); // the story chunk rendered once, never again
+		const after = await state();
+		expect(after.items["voice:ch1:chunk:1"]?.inputHash).toBe(chunkHash);
+		const newIntroKey = String(after.items["voice:ch1:bookend:intro"]?.output?.segmentKey);
+		expect(newIntroKey).not.toBe(oldIntroKey);
+		// The previous take stays retained under its own digest key.
+		expect(await io.privateStore.head(oldIntroKey)).not.toBeNull();
+	});
+
+	it("--redo-bookend outro re-rolls just the outro", async () => {
+		await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "line",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		const run = await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "line",
+			redo: null,
+			redoBookends: ["outro"],
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		expect(run.generated).toBe(1);
+		expect(run.bookends).toEqual({ intro: "skipped", outro: "generated" });
+		expect(speech.ttsCalls).toBe(2);
+		expect(speech.bookendCalls).toBe(3);
 	});
 });
 
@@ -704,8 +879,8 @@ describe("voice hardening (offline rig)", () => {
 			retry: { attempts: 3, delayMs: 1 },
 			rescueDir,
 		});
-		expect(result.failed).toBe(2);
-		expect(speech.ttsCalls).toBe(2); // one attempt per line
+		expect(result.failed).toBe(4); // 2 lines + 2 bookends
+		expect(speech.ttsCalls).toBe(4); // one attempt per line / bookend
 		expect((await state()).items["voice:ch1:line:1"]?.error).toMatch(/not retried/);
 	});
 
@@ -747,7 +922,7 @@ describe("voice hardening (offline rig)", () => {
 			retry: { attempts: 2, delayMs: 1 },
 			rescueDir,
 		});
-		expect(first.failed).toBe(1);
+		expect(first.failed).toBe(3); // the chunk + both bookends (all segment puts fail)
 		expect(speech.ttsCalls).toBe(1);
 		const afterFailure = await state();
 		const item = afterFailure.items["voice:ch1:chunk:1"];
@@ -764,9 +939,10 @@ describe("voice hardening (offline rig)", () => {
 			retry: { attempts: 2, delayMs: 1 },
 			rescueDir,
 		});
-		expect(second.recovered).toBe(1);
+		expect(second.recovered).toBe(3);
 		expect(second.generated).toBe(0);
 		expect(speech.ttsCalls).toBe(1); // no new paid request
+		expect(speech.bookendCalls).toBe(2);
 		const recovered = await state();
 		expect(recovered.items["voice:ch1:chunk:1"]?.status).toBe("done");
 		expect(recovered.costs.totalMicrosUsd).toBe(afterFailure.costs.totalMicrosUsd);
@@ -806,12 +982,12 @@ describe("voice hardening (offline rig)", () => {
 			retry: { attempts: 3, delayMs: 1 },
 			rescueDir,
 		});
-		expect(redone.generated).toBe(2);
+		expect(redone.generated).toBe(4); // the model also rides the bookend hash
 		expect((await state()).items["voice:ch1:line:1"]?.output?.model).toBe("another-model");
 	});
 });
 
-describe("master (offline rig, real ffmpeg)", () => {
+describe("master (offline rig, real ffmpeg)", { timeout: 60_000 }, () => {
 	it("concatenates with pauses, encodes 96k mono MP3 and records the measurement + timings", async () => {
 		const manifest = await state();
 		await runVoice(io, manifest, {
@@ -822,15 +998,23 @@ describe("master (offline rig, real ffmpeg)", () => {
 		});
 		const voiced = await state();
 
-		const result = await runMaster(io, voiced, { chapterNumber: 1 });
+		const result = await runMaster(io, voiced, masterOpts());
 		expect(result.durationS).toBeGreaterThan(0);
 		expect(Number.isFinite(result.lufs)).toBe(true);
 		expect(result.bytes).toBeGreaterThan(0);
-		// Two line timings, monotonic, within the mastered duration.
-		expect(result.timings).toHaveLength(2);
-		expect(result.timings[0].line).toBe(1);
-		expect(result.timings[1].line).toBe(2);
-		expect(result.timings[1].startS).toBeGreaterThanOrEqual(result.timings[0].startS);
+		// Chain v6 timings: intro, two lines, outro — monotonic, the story
+		// lines shifted by the intro and its pause.
+		expect(result.timings.map((timing) => timing.kind)).toEqual(["intro", "line", "line", "outro"]);
+		expect(result.timings.map((timing) => timing.line)).toEqual([null, 1, 2, null]);
+		expect(result.timings[1].startS).toBeCloseTo(result.timings[0].endS + 0.8, 2);
+		expect(result.timings[2].startS).toBeGreaterThanOrEqual(result.timings[1].startS);
+		// The outro follows the last line after at least the 1 s outro pause
+		// (the line's own 1.2 s pause wins here).
+		expect(result.timings[3].startS).toBeCloseTo(result.timings[2].endS + 1.2, 2);
+		// The timings sum ffprobe's per-segment MP3 durations (~45 ms of encoder
+		// padding each, a pre-existing drift), so the outro's end runs long.
+		expect(Math.abs(result.timings[3].endS - result.durationS)).toBeLessThan(0.3);
+		expect(result.chainVersion).toBe(6);
 		expect(result.masterKey).toContain("master/ch1.mp3");
 		const mastered = await io.privateStore.get(result.masterKey);
 		expect(mastered.length).toBe(result.bytes);
@@ -841,9 +1025,7 @@ describe("master (offline rig, real ffmpeg)", () => {
 		expect(isMp3).toBe(true);
 
 		// Re-running with the same segments skips the re-encode (idempotent).
-		const secondRun = await runMaster(io, await state(), {
-			chapterNumber: 1,
-		});
+		const secondRun = await runMaster(io, await state(), masterOpts());
 		expect(secondRun.masterKey).toBe(result.masterKey);
 	});
 
@@ -856,7 +1038,7 @@ describe("master (offline rig, real ffmpeg)", () => {
 			retry: { attempts: 3, delayMs: 1 },
 		});
 		const voiced = await state();
-		const first = await runMaster(io, voiced, { chapterNumber: 1 });
+		const first = await runMaster(io, voiced, masterOpts());
 		const firstHash = (await state()).items["master:ch1"]?.inputHash;
 		const firstMaster = await io.privateStore.get(first.masterKey);
 
@@ -868,7 +1050,7 @@ describe("master (offline rig, real ffmpeg)", () => {
 		tweaked[Math.floor(tweaked.length * 0.75)] ^= 0x7f;
 		await io.privateStore.put(segmentKey, tweaked, "audio/mpeg");
 
-		const second = await runMaster(io, await state(), { chapterNumber: 1 });
+		const second = await runMaster(io, await state(), masterOpts());
 		const updated = await state();
 		expect(updated.items["master:ch1"]?.inputHash).not.toBe(firstHash);
 		// The mastered object reflects the new take, not the cached one.
@@ -877,7 +1059,139 @@ describe("master (offline rig, real ffmpeg)", () => {
 	});
 });
 
-describe("qa (offline rig)", () => {
+describe("master chain v6: intro + story + outro (synthetic tones)", { timeout: 60_000 }, () => {
+	/** A synthetic "speech" segment: a modulated sine, mp3-encoded. */
+	async function sineSegment(seconds: number, frequency: number): Promise<Uint8Array> {
+		const dir = await mkdtemp(join(tmpdir(), "fabaluna-sine-"));
+		try {
+			const file = join(dir, "seg.mp3");
+			await ffmpeg([
+				"-y",
+				"-f",
+				"lavfi",
+				"-i",
+				`sine=frequency=${frequency}:duration=${seconds}`,
+				"-af",
+				"volume=-12dB,tremolo=f=3:d=0.6",
+				"-ac",
+				"1",
+				"-ar",
+				"44100",
+				"-c:a",
+				"libmp3lame",
+				"-b:a",
+				"128k",
+				file,
+			]);
+			return new Uint8Array(await readFile(file));
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	}
+
+	/** Integrated loudness / true peak of an MP3 (independent of master). */
+	async function measure(bytes: Uint8Array): Promise<{ lufs: number; truePeak: number }> {
+		const dir = await mkdtemp(join(tmpdir(), "fabaluna-measure-"));
+		try {
+			const file = join(dir, "m.mp3");
+			await writeFile(file, bytes);
+			const stderr = await new Promise<string>((resolve, reject) => {
+				execFile(
+					"ffmpeg",
+					[
+						"-hide_banner",
+						"-i",
+						file,
+						"-af",
+						"loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
+						"-f",
+						"null",
+						"-",
+					],
+					(error, _out, err) => (error ? reject(error) : resolve(err)),
+				);
+			});
+			const json = JSON.parse(stderr.slice(stderr.lastIndexOf("{"))) as Record<string, string>;
+			return { lufs: Number(json.input_i), truePeak: Number(json.input_tp) };
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	}
+
+	it("the whole episode at −16 ±1 LUFS, TP ≤ −1.5, ending in the 3 s fade", async () => {
+		const intro = await sineSegment(4, 330);
+		const line = await sineSegment(6, 440);
+		const outro = await sineSegment(4, 392);
+		io.elevenlabs = {
+			...(speech as unknown as SpeechProvider),
+			ttsLine: async (params) => {
+				if (params.text === DEFAULT_INTRO) {
+					return new Uint8Array(intro);
+				}
+				if (params.text === DEFAULT_OUTRO) {
+					return new Uint8Array(outro);
+				}
+				return new Uint8Array(line);
+			},
+		} as SpeechProvider;
+		await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "line",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		const result = await runMaster(io, await state(), masterOpts());
+
+		// 4 + 0.8 + 6 + 0.4 + 6 + 1.2 + 4 ≈ 22.4 s of speech; the file is
+		// speech only (no music) and ends on the outro's tail fade.
+		expect(result.durationS).toBeGreaterThan(22);
+		expect(result.durationS).toBeLessThan(23);
+		expect(result.timings.map((timing) => timing.kind)).toEqual(["intro", "line", "line", "outro"]);
+		// The timings sum ffprobe's per-segment MP3 durations (~45 ms of
+		// encoder padding each), so the outro's recorded end runs slightly long.
+		expect(Math.abs(result.timings[3].endS - result.durationS)).toBeLessThan(0.3);
+
+		// The master's own encoded measurements…
+		expect(Math.abs(result.lufs - -16)).toBeLessThanOrEqual(1);
+		expect(result.truePeakDbtp).toBeLessThanOrEqual(-1.5);
+		// …and re-measured independently from the stored bytes.
+		const mastered = await measure(await io.privateStore.get(result.masterKey));
+		expect(Math.abs(mastered.lufs - -16)).toBeLessThanOrEqual(1);
+		expect(mastered.truePeak).toBeLessThanOrEqual(-1.5);
+	});
+
+	it("refuses without approved bookends, naming the bookends command", async () => {
+		await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		bookendsMock.lookup = () => ({
+			ok: false,
+			reason:
+				"chapter 1: intro/outro not approved — run `pnpm pipeline bookends rig-story --lang en`",
+		});
+		await expect(runMaster(io, await state(), masterOpts())).rejects.toThrow(
+			/pnpm pipeline bookends rig-story/,
+		);
+	});
+
+	it("refuses bookend audio voiced from an older approval", async () => {
+		await runVoice(io, await state(), {
+			chapterNumber: 1,
+			mode: "dialogue",
+			redo: null,
+			retry: { attempts: 3, delayMs: 1 },
+		});
+		bookendsMock.approved.outro = "Sleep tight, little one. Goodnight.";
+		await expect(runMaster(io, await state(), masterOpts())).rejects.toThrow(
+			/outro audio is from an older approval — run `pnpm pipeline voice/,
+		);
+	});
+});
+
+describe("qa (offline rig)", { timeout: 60_000 }, () => {
 	async function voicedManifest(): Promise<Manifest> {
 		const manifest = await state();
 		await runVoice(io, manifest, {
@@ -887,17 +1201,17 @@ describe("qa (offline rig)", () => {
 			retry: { attempts: 3, delayMs: 1 },
 		});
 		const voiced = await state();
-		await runMaster(io, voiced, { chapterNumber: 1 });
+		await runMaster(io, voiced, masterOpts());
 		return await state();
 	}
 
 	it("a transcript matching the script passes and records the final measurement", async () => {
 		io.elevenlabs = fakeSpeech({
-			transcript:
-				"The first pig built a house of straw. The wolf huffed and puffed, and the pig stayed safe.",
+			transcript: FULL_TRANSCRIPT,
 		});
 		const manifest = await voicedManifest();
 		const result = await runQa(io, manifest, { chapterNumber: 1 });
+		expect(result.failures).toEqual([]);
 		expect(result.passed).toBe(true);
 		expect(result.werRate).toBe(0);
 		expect(result.measuredLufs).not.toBeNull();
@@ -915,8 +1229,7 @@ describe("qa (offline rig)", () => {
 
 	it("a re-master clears the chapter's QA verdict", async () => {
 		io.elevenlabs = fakeSpeech({
-			transcript:
-				"The first pig built a house of straw. The wolf huffed and puffed, and the pig stayed safe.",
+			transcript: FULL_TRANSCRIPT,
 		});
 		const manifest = await voicedManifest();
 		await runQa(io, manifest, { chapterNumber: 1 });
@@ -926,7 +1239,7 @@ describe("qa (offline rig)", () => {
 		const tweaked = Uint8Array.from(await io.privateStore.get(segmentKey));
 		tweaked[Math.floor(tweaked.length * 0.75)] ^= 0x7f;
 		await io.privateStore.put(segmentKey, tweaked, "audio/mpeg");
-		await runMaster(io, await state(), { chapterNumber: 1 });
+		await runMaster(io, await state(), masterOpts());
 		const remastered = await state();
 		expect(remastered.items["qa:ch1"]).toBeUndefined();
 		expect(remastered.steps.qa?.doneAt ?? null).toBeNull();
@@ -955,12 +1268,43 @@ describe("qa (offline rig)", () => {
 	it("a skipped sentence fails and names the offending line for regeneration", async () => {
 		// Sentence 1 missing from the transcript (it comes from line 1).
 		io.elevenlabs = fakeSpeech({
-			transcript: "The wolf huffed and puffed, and the pig stayed safe.",
+			transcript: `${DEFAULT_INTRO} The wolf huffed and puffed, and the pig stayed safe. ${DEFAULT_OUTRO}`,
 		});
 		const manifest = await voicedManifest();
 		const result = await runQa(io, manifest, { chapterNumber: 1 });
 		const missing = result.failures.find((failure) => failure.kind === "missing-sentences");
 		expect(missing).toBeDefined();
 		expect(missing?.lines).toEqual([1]);
+		expect(missing?.bookends).toBeUndefined();
+	});
+
+	it("a misread intro fails and names `bookend:intro` for regeneration", async () => {
+		io.elevenlabs = fakeSpeech({
+			transcript: `${STORY_TRANSCRIPT} ${DEFAULT_OUTRO}`,
+		});
+		const manifest = await voicedManifest();
+		const result = await runQa(io, manifest, { chapterNumber: 1 });
+		expect(result.passed).toBe(false);
+		const missing = result.failures.find((failure) => failure.kind === "missing-sentences");
+		expect(missing?.bookends).toEqual(["intro"]);
+		expect(missing?.lines).toEqual([]);
+		expect(missing?.detail).toContain("bookend:intro");
+	});
+
+	it("refuses when the bookend approval changed since the master", async () => {
+		const manifest = await voicedManifest();
+		bookendsMock.approved.intro = "A brand new welcome for tonight.";
+		await expect(runQa(io, manifest, { chapterNumber: 1 })).rejects.toThrow(
+			/approval changed since the master/,
+		);
+	});
+
+	it("refuses a legacy master without recorded bookends", async () => {
+		const manifest = await voicedManifest();
+		const legacy = structuredClone(manifest);
+		const output = { ...legacy.items["master:ch1"]?.output };
+		delete output.bookends;
+		legacy.items["master:ch1"] = { ...legacy.items["master:ch1"], output } as never;
+		await expect(runQa(io, legacy, { chapterNumber: 1 })).rejects.toThrow(/predates the bookends/);
 	});
 });

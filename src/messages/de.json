@@ -114,7 +114,11 @@
 		"bedtimeShort": "Gutenacht",
 		"positionOf": "{current} von {total}",
 		"goodNight": "Schluss für heute. Gute Nacht.",
-		"listenAgain": "Erneut anhören"
+		"listenAgain": "Erneut anhören",
+		"stopMusic": "Musik stoppen",
+		"musicAfterStory": "Musik nach der Geschichte",
+		"musicOff": "Aus",
+		"bedtimeMusic": "Gute-Nacht-Musik"
 	},
 	"locked": {
 		"title": "Dieses Kapitel gehört zum Abo",

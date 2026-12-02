@@ -16,11 +16,18 @@
 // Workflows move will preview a publish.
 //
 // Sitemap freshness rides the dynamic route: no publish-side work.
+//
+// Bookends (add-audio-bookends): an audio chapter publishes only with a
+// current bookend approval that the master's audio speaks (chain v6) — the
+// `bookends` gate refuses otherwise. Timings carry `kind` (intro / line /
+// outro, offsets already include the intro) and the cost includes the
+// bookend TTS.
 
 import { z } from "zod";
 import { r2KeySchema } from "../../src/lib/audio/r2-key";
 import { catalogTags, collectionTags, storyTags } from "../../src/lib/cache-tags";
 import { isLang, type Lang } from "../../src/lib/languages";
+import { isMusicKey } from "../../src/lib/pipeline/music";
 import { placement } from "../../src/lib/pipeline/placement";
 import { evaluatePublishGates, type GateRefusal } from "../../src/lib/pipeline/publish-gates";
 import { isCoverKey } from "../../src/lib/player/artwork";
@@ -36,8 +43,10 @@ import {
 } from "../io/manifest";
 import { readRecaps, recapForGate } from "../io/recaps";
 import { revalidate } from "../io/revalidate";
+import { readApprovedBookends } from "./bookends";
 import { markCoverPublished, placeCover } from "./cover";
 import { masterVoiceItems, sha256Hex } from "./master";
+import { BOOKEND_KINDS, bookendTextDigest, bookendVoiceItemKey } from "./voice";
 
 const storyRowSchema = z.object({
 	id: z.string(),
@@ -105,8 +114,9 @@ export type PublishResult = {
 /**
  * The upload guard (content-pipeline "Cover approval"): a cover key must be
  * a documented cover key AND carry a recorded approval (add-story-covers
- * decision 7 passes the approval matching the image's sha256); every other
- * key must be a narration key.
+ * decision 7 passes the approval matching the image's sha256); a music key
+ * must be the documented bedtime-loop key; every other key must be a
+ * narration key.
  */
 export async function uploadPublished(
 	io: PipelineIo,
@@ -118,6 +128,11 @@ export async function uploadPublished(
 	if (key.startsWith("covers/")) {
 		if (!isCoverKey(key)) {
 			throw new Error(`upload refused: "${key}" is not a documented cover key`);
+		}
+	} else if (key.startsWith("music/")) {
+		// The bedtime loop (`pnpm pipeline music`): only the documented key.
+		if (!isMusicKey(key)) {
+			throw new Error(`upload refused: "${key}" is not a documented music key`);
 		}
 	} else {
 		r2KeySchema.parse(key);
@@ -245,6 +260,43 @@ export async function runPublish(
 		}
 	}
 
+	// The bookend gate (add-audio-bookends): every chapter whose audio would
+	// publish needs a CURRENT approval, and the master must speak exactly it
+	// (chain v6 records the bookend text digests). A refusal
+	// names the command that fixes it.
+	const bookendRefusals: GateRefusal[] = [];
+	for (const fact of audioFacts) {
+		if (!fact.qaPassed || fact.qaStale) {
+			continue;
+		}
+		const n = fact.chapterNumber;
+		const lookup = await readApprovedBookends(io, manifest, n);
+		if (!lookup.ok) {
+			bookendRefusals.push({ gate: "bookends", detail: lookup.reason });
+			continue;
+		}
+		const masterOutput = getItem(manifest, `master:ch${n}`)?.output;
+		const recorded = masterOutput?.bookends as
+			| { intro?: { textSha256?: unknown }; outro?: { textSha256?: unknown } }
+			| undefined;
+		if (!recorded) {
+			bookendRefusals.push({
+				gate: "bookends",
+				detail: `episode ${n}'s master has no intro/outro (mastered before bookends) — run voice, master and qa again`,
+			});
+			continue;
+		}
+		const stale = BOOKEND_KINDS.filter(
+			(kind) => recorded[kind]?.textSha256 !== bookendTextDigest(lookup.bookends[kind]),
+		);
+		if (stale.length > 0) {
+			bookendRefusals.push({
+				gate: "bookends",
+				detail: `episode ${n}'s ${stale.join(" and ")} changed since the master — run voice (only the bookends render), master and qa again`,
+			});
+		}
+	}
+
 	const refusals = evaluatePublishGates({
 		storySlug: manifest.storySlug,
 		lang,
@@ -264,6 +316,7 @@ export async function runPublish(
 		lengthOverride: options.allowOutOfRange || manifest.overrides.length,
 		audio: audioFacts.length > 0 ? audioFacts : null,
 	});
+	refusals.push(...bookendRefusals);
 
 	// The reviewer rule (localization "Review before indexing" / "Beta
 	// versions"): a version is `published` (indexable) only with a recorded
@@ -382,8 +435,8 @@ export async function runPublish(
 		const scriptItem = getItem(working, `script:ch${chapter.number}`);
 		// The summed production cost of THIS asset: script + the voice items
 		// the master was actually built from (line OR dialogue mode — the
-		// same selection master applies) + master + qa. The recorded model is
-		// the one that rendered those items.
+		// same selection master applies) + the bookend TTS + master + qa. The
+		// recorded model is the one that rendered the story items.
 		const voice = masterVoiceItems(working, chapter.number);
 		let totalCost =
 			(qa.costMicrosUsd ?? 0) + (master?.costMicrosUsd ?? 0) + (scriptItem?.costMicrosUsd ?? 0);
@@ -394,6 +447,9 @@ export async function runPublish(
 			if (recordedModel === null && typeof item?.output?.model === "string") {
 				recordedModel = item.output.model;
 			}
+		}
+		for (const kind of BOOKEND_KINDS) {
+			totalCost += getItem(working, bookendVoiceItemKey(chapter.number, kind))?.costMicrosUsd ?? 0;
 		}
 		const model =
 			recordedModel ??

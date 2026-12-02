@@ -15,6 +15,16 @@
 // Both modes share the retry/resume/cost machinery and record their
 // completed mode in the manifest's voice step state (master reads it).
 //
+// Bookends (add-audio-bookends design decision 1): every episode also gets
+// two single-voice items, `voice:chN:bookend:intro` and `…:outro` — the
+// APPROVED intro/outro text (steps/bookends.ts) voiced with the narrator's
+// cast voice and settings in the line-mode request shape, retained under a
+// content-digest key (`segments/chN/intro.<digest>.mp3`). They sit OUTSIDE
+// the story script, so adding or editing them never touches a story
+// line/chunk item: only the changed bookend re-renders (its hash covers the
+// approved text, voice, settings, model and dictionary). Voice refuses
+// before any request when the chapter's bookends are not approved.
+//
 // Rules the tests pin:
 // - resumable: items whose input hash is unchanged are skipped;
 // - no silent regeneration: audio is NEVER regenerated for a done item —
@@ -22,6 +32,7 @@
 // - cost: the batch estimate is checked against PIPELINE_COST_LIMIT_USD
 //   BEFORE any request; each request's cost lands in the manifest.
 
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
@@ -46,6 +57,7 @@ import {
 	RETRY_DELAY_MS,
 	TTS_ATTEMPTS,
 } from "../providers/elevenlabs";
+import { readApprovedBookends } from "./bookends";
 import { loadCast, requireEnglishEditor, type ScriptCastMember } from "./script";
 
 const scriptRowSchema = z.object({ script_json: z.string().nullish() });
@@ -56,11 +68,33 @@ export type VoiceMode = "line" | "dialogue";
  * continuous dialogue performance; `--mode line` opts into per-line repair. */
 export const DEFAULT_VOICE_MODE: VoiceMode = "dialogue";
 
+/** The two spoken bookends of an episode. */
+export type BookendKind = "intro" | "outro";
+export const BOOKEND_KINDS: readonly BookendKind[] = ["intro", "outro"];
+
+/** The cast character whose voice speaks the bookends. */
+export const NARRATOR_CHARACTER = "Narrator";
+
+/** The manifest item of a chapter's bookend audio. */
+export function bookendVoiceItemKey(chapterNumber: number, kind: BookendKind): string {
+	return `voice:ch${chapterNumber}:bookend:${kind}`;
+}
+
+/**
+ * sha256 (hex) of one bookend's text exactly as voiced — recorded on the
+ * voice item so master can prove the audio speaks the CURRENT approval.
+ */
+export function bookendTextDigest(text: string): string {
+	return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
 export type VoiceOptions = {
 	chapterNumber: number;
 	mode: VoiceMode;
-	/** null → resume (skip done items); a line number → redo just that line; "all" → redo everything. */
+	/** null → resume (skip done items); a line number → redo just that line; "all" → redo everything (bookends included). */
 	redo: number | "all" | null;
+	/** Re-roll one or both bookends only (a QA miss attributed to `bookend:intro|outro`). */
+	redoBookends?: ReadonlyArray<BookendKind>;
 	retry?: { attempts: number; delayMs: number };
 	/** Where paid audio is kept when its upload fails (tests override). */
 	rescueDir?: string;
@@ -329,6 +363,8 @@ export type VoiceRun = {
 	failed: number;
 	costMicrosUsd: number;
 	requestIds: string[];
+	/** What happened to each bookend this run (counted in the totals above too). */
+	bookends: Record<BookendKind, "generated" | "recovered" | "skipped" | "failed">;
 };
 
 export async function runVoice(
@@ -353,6 +389,40 @@ export async function runVoice(
 	const cast = await loadCast(io, manifest, manifest.lang);
 	const castBySpeaker = new Map(cast.map((member) => [member.character, member]));
 	const dictionaries = await loadDictionaryLocator(io, manifest);
+
+	// The bookends: approved text only (the lookup's reason names the
+	// command that fixes it), voiced by the narrator's cast voice. Refused
+	// BEFORE any request.
+	const bookendsLookup = await readApprovedBookends(io, manifest, chapterNumber);
+	if (!bookendsLookup.ok) {
+		throw new Error(bookendsLookup.reason);
+	}
+	const approvedBookends = bookendsLookup.bookends;
+	const narrator = castBySpeaker.get(NARRATOR_CHARACTER);
+	if (!narrator) {
+		throw new Error(
+			`the ${manifest.lang} cast has no "${NARRATOR_CHARACTER}" — the bookends are spoken by the narrator's voice; add it with \`pnpm pipeline cast\``,
+		);
+	}
+	const bookendModel = io.config.ELEVENLABS_MODEL || undefined;
+	const bookendHashFor = (kind: BookendKind): string =>
+		inputHash(
+			approvedBookends[kind],
+			narrator.providerVoiceId,
+			JSON.stringify(narrator.settings),
+			io.config.ELEVENLABS_MODEL,
+			"bookend",
+			JSON.stringify(dictionaries),
+		);
+	const pendingBookends = BOOKEND_KINDS.filter((kind) => {
+		const item = getItem(manifest, bookendVoiceItemKey(chapterNumber, kind));
+		return (
+			options.redo === "all" ||
+			(options.redoBookends ?? []).includes(kind) ||
+			item?.status !== "done" ||
+			item.inputHash !== bookendHashFor(kind)
+		);
+	});
 
 	// The dialogue plan (chunking is budget-dependent): null outside
 	// dialogue mode.
@@ -447,6 +517,13 @@ export async function runVoice(
 				totalChars,
 			).costMicros;
 		}
+	}
+	for (const kind of pendingBookends) {
+		estimate += priceRequest(
+			"elevenlabs:tts",
+			`bookend ${kind}`,
+			approvedBookends[kind].length,
+		).costMicros;
 	}
 	const limitCheck = checkBatchLimit(estimate, costLimitMicros(io.config));
 	if (!limitCheck.ok) {
@@ -674,13 +751,109 @@ export async function runVoice(
 		}
 	}
 
-	// The step is done when every line/chunk has a segment; a failure keeps
-	// the step open (resumable later). The completed mode is RECORDED
-	// (decision 3) — master's segment-plan selection reads it.
-	const allKeys =
-		options.mode === "line"
+	// The bookends: single-voice TTS of the approved text (line-mode request
+	// shape), same retry / rescue / per-item persistence as a story line.
+	const bookendOutcome: VoiceRun["bookends"] = { intro: "skipped", outro: "skipped" };
+	for (const kind of pendingBookends) {
+		const text = approvedBookends[kind];
+		const hash = bookendHashFor(kind);
+		const itemKey = bookendVoiceItemKey(chapterNumber, kind);
+		const label = `bookend ${kind}`;
+		// Keyed by content digest: a new approval renders to a new key, so the
+		// previous take stays retained (rollback) and nothing overwrites it.
+		const name = `${kind}.${hash.slice(0, 16)}.mp3`;
+		const key = segmentKey(updated, chapterNumber, name);
+		const output = {
+			segmentKey: key,
+			speaker: NARRATOR_CHARACTER,
+			model: bookendModel,
+			textSha256: bookendTextDigest(text),
+			approvalDigest: approvedBookends.digest,
+		};
+		const rescued =
+			options.redo === "all" || (options.redoBookends ?? []).includes(kind)
+				? null
+				: await recoverRescued(io, getItem(updated, itemKey), hash, key, retry);
+		if (rescued) {
+			updated = upsertItem(updated, itemKey, {
+				status: "done",
+				inputHash: hash,
+				output: { ...output, bytes: rescued.length },
+			});
+			recovered += 1;
+			bookendOutcome[kind] = "recovered";
+			await persist();
+			continue;
+		}
+		let audio: Uint8Array<ArrayBuffer>;
+		try {
+			audio = await withRetry(
+				() =>
+					provider.ttsLine({
+						voiceId: narrator.providerVoiceId,
+						text,
+						modelId: bookendModel,
+						pronunciationDictionaryLocators: dictionaries,
+						voiceSettings: narrator.settings ?? undefined,
+					}),
+				retry,
+				label,
+			);
+		} catch (error) {
+			failed += 1;
+			bookendOutcome[kind] = "failed";
+			updated = upsertItem(updated, itemKey, {
+				status: "failed",
+				inputHash: hash,
+				attempts: retry.attempts,
+				error: String(error),
+			});
+			await persist();
+			continue;
+		}
+		const cost = priceRequest("elevenlabs:tts", label, text.length).costMicros;
+		costMicrosUsd += cost;
+		try {
+			await storeSegment(io, key, audio, join(rescueDir, `ch${chapterNumber}-${name}`), retry);
+		} catch (error) {
+			failed += 1;
+			bookendOutcome[kind] = "failed";
+			updated = upsertItem(updated, itemKey, {
+				status: "failed",
+				inputHash: hash,
+				attempts: retry.attempts,
+				costMicrosUsd: cost,
+				output: {
+					...output,
+					rescuePath: error instanceof SegmentStoreError ? error.rescuePath : null,
+				},
+				error: String(error),
+			});
+			await persist();
+			continue;
+		}
+		updated = upsertItem(updated, itemKey, {
+			status: "done",
+			inputHash: hash,
+			attempts: retry.attempts,
+			costMicrosUsd: cost,
+			output: { ...output, bytes: audio.length },
+		});
+		generated += 1;
+		bookendOutcome[kind] = "generated";
+		await persist();
+	}
+
+	// The step is done when every line/chunk AND both bookends have a
+	// segment; a failure keeps the step open (resumable later). The
+	// completed mode is RECORDED (decision 3) — master's segment-plan
+	// selection reads it.
+	const allKeys = [
+		...(options.mode === "line"
 			? script.lines.map((_, i) => `voice:ch${chapterNumber}:line:${i + 1}`)
-			: chunks.map((_, i) => `voice:ch${chapterNumber}:chunk:${i + 1}`);
+			: chunks.map((_, i) => `voice:ch${chapterNumber}:chunk:${i + 1}`)),
+		...BOOKEND_KINDS.map((kind) => bookendVoiceItemKey(chapterNumber, kind)),
+	];
 	const complete = allKeys.every((key) => getItem(updated, key)?.status === "done");
 	updated = setStepState(updated, "voice", {
 		done: complete,
@@ -698,5 +871,6 @@ export async function runVoice(
 		failed,
 		costMicrosUsd,
 		requestIds,
+		bookends: bookendOutcome,
 	};
 }

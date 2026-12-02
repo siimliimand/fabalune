@@ -80,15 +80,17 @@ export function rearmSleepDeadline(storedMs: number | null, nowMs: number): numb
  * The volume during the fade window, from the time REMAINING until the
  * deadline: 1 outside the window, easing down to 0 as remaining hits 0
  * (smoothstep on the elapsed fraction — monotonic, ends at rest, so the
- * stop never clicks).
+ * stop never clicks). `windowMs` defaults to the sleep timer's
+ * {@link FADE_MS}; the good-night close's "Stop music" reuses the curve
+ * with its shorter window (add-audio-bookends decision 8).
  */
-export function fadeVolume(remainingMs: number): number {
+export function fadeVolume(remainingMs: number, windowMs: number = FADE_MS): number {
 	if (remainingMs <= 0) {
 		return 0;
 	}
-	if (remainingMs >= FADE_MS) {
+	if (remainingMs >= windowMs) {
 		return 1;
 	}
-	const progress = 1 - remainingMs / FADE_MS; // 0 → 1 through the window
+	const progress = 1 - remainingMs / windowMs; // 0 → 1 through the window
 	return 1 - progress * progress * (3 - 2 * progress);
 }

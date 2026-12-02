@@ -6,7 +6,26 @@ import type { D1Statement } from "../../pipeline/io/d1-rest";
 import { createManifest, type Manifest, readManifest } from "../../pipeline/io/manifest";
 import { composeChapterText, recapsKey } from "../../pipeline/io/recaps";
 import type { StateStore } from "../../pipeline/io/store";
+import type { BookendsLookup } from "../../pipeline/steps/bookends";
 import { type PublishOptions, runPublish } from "../../pipeline/steps/publish";
+
+// The bookends contract (steps/bookends.ts) is mocked: each test controls
+// the current approval (add-audio-bookends).
+const bookendsMock = vi.hoisted(() => ({
+	approved: {
+		intro: "Hello, little one.",
+		outro: "Goodnight.",
+		digest: "approval-1",
+		approvedBy: "Sim",
+		approvedAt: "2026-12-02T00:00:00.000Z",
+	},
+	lookup: null as null | ((n: number) => BookendsLookup),
+}));
+vi.mock("../../pipeline/steps/bookends", () => ({
+	bookendsApprovalKey: (n: number) => `bookends:approval:ch${n}`,
+	readApprovedBookends: async (_io: unknown, _manifest: unknown, n: number) =>
+		bookendsMock.lookup?.(n) ?? { ok: true, bookends: { ...bookendsMock.approved } },
+}));
 
 // runPublish end to end over in-memory fakes: the reviewer rule (beta vs
 // published), recaps reaching the gate, QA bound to the master digest, the
@@ -17,6 +36,10 @@ type Event = string;
 
 function sha(bytes: Uint8Array): string {
 	return createHash("sha256").update(bytes).digest("hex");
+}
+
+function utf8(text: string): Uint8Array {
+	return new TextEncoder().encode(text);
 }
 
 function memoryState(): StateStore & { files: Map<string, string> } {
@@ -156,6 +179,7 @@ let events: Event[];
 
 beforeEach(() => {
 	events = [];
+	bookendsMock.lookup = null;
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init: { body: string }) => {
@@ -193,6 +217,8 @@ async function seedAudio(
 		masterBytes?: (n: number) => Uint8Array<ArrayBuffer>;
 		qaDigest?: (n: number, masterDigest: string) => string | undefined;
 		voiceMode?: "line" | "dialogue";
+		/** A pre-bookends (chain v5) master: no recorded bookends. */
+		legacyMaster?: boolean;
 	} = {},
 ): Promise<Manifest> {
 	const next = structuredClone(manifest);
@@ -217,7 +243,41 @@ async function seedAudio(
 			inputHash: `plan-${n}`,
 			attempts: 0,
 			costMicrosUsd: 10,
-			output: { masterKey, masterDigest, bytes: bytes.length, timings: [] },
+			output: {
+				masterKey,
+				masterDigest,
+				bytes: bytes.length,
+				timings: [
+					{ kind: "intro", line: null, speaker: "Narrator", startS: 0, endS: 2 },
+					{ kind: "line", line: 1, speaker: "Narrator", startS: 2.8, endS: 50 },
+					{ kind: "outro", line: null, speaker: "Narrator", startS: 51, endS: 53.25 },
+				],
+				...(options.legacyMaster
+					? {}
+					: {
+							bookends: {
+								approvalDigest: "approval-1",
+								intro: { segmentKey: "i", textSha256: sha(utf8(bookendsMock.approved.intro)) },
+								outro: { segmentKey: "o", textSha256: sha(utf8(bookendsMock.approved.outro)) },
+							},
+						}),
+			},
+			error: null,
+		};
+		next.items[`voice:ch${n}:bookend:intro`] = {
+			status: "done",
+			inputHash: "bi",
+			attempts: 1,
+			costMicrosUsd: 3,
+			output: { segmentKey: "i" },
+			error: null,
+		};
+		next.items[`voice:ch${n}:bookend:outro`] = {
+			status: "done",
+			inputHash: "bo",
+			attempts: 1,
+			costMicrosUsd: 4,
+			output: { segmentKey: "o" },
 			error: null,
 		};
 		next.items[`qa:ch${n}`] = {
@@ -545,8 +605,9 @@ describe("publish: placement and accounting", () => {
 		const insert = d1.executed.find((s) => s.sql.startsWith("INSERT INTO audio_assets"));
 		// params: [id, ci, version, key, bytes, duration, lufs, model, timings, cost, …]
 		expect(insert?.params?.[7]).toBe("dialogue-model-recorded");
-		// qa 100 + master 10 + chunk 1000 (the stray line item is NOT counted).
-		expect(insert?.params?.[9]).toBe(1110);
+		// qa 100 + master 10 + chunk 1000 + bookends 3 + 4 (the stray line
+		// item is NOT counted).
+		expect(insert?.params?.[9]).toBe(1117);
 	});
 
 	it("line mode sums the line costs and falls back to the line model", async () => {
@@ -559,6 +620,81 @@ describe("publish: placement and accounting", () => {
 		await runPublish(io, manifest, options());
 		const insert = d1.executed.find((s) => s.sql.startsWith("INSERT INTO audio_assets"));
 		expect(insert?.params?.[7]).toBe("line-model");
-		expect(insert?.params?.[9]).toBe(115);
+		expect(insert?.params?.[9]).toBe(122);
+	});
+});
+
+describe("publish: bookends (add-audio-bookends)", () => {
+	const tale: Fixture = {
+		storyType: "tale",
+		freeChapters: 1,
+		chapters: [{ number: 1, text: "Once." }],
+	};
+
+	it("writes the timings with their kind (no narration-end column: the file is speech only)", async () => {
+		const { io, d1 } = buildIo(tale);
+		const manifest = await seedAudio(io, taleManifest(), [1]);
+		const result = await runPublish(io, manifest, options());
+		expect(result.refused).toBe(false);
+		const insert = d1.executed.find((s) => s.sql.startsWith("INSERT INTO audio_assets"));
+		expect(insert?.sql).not.toContain("narration_end_s");
+		const timings = JSON.parse(String(insert?.params?.[8])) as {
+			lines: Array<{ kind: string }>;
+		};
+		expect(timings.lines.map((entry) => entry.kind)).toEqual(["intro", "line", "outro"]);
+	});
+
+	it("refuses without a bookend approval, naming the bookends command — nothing written", async () => {
+		const { io, d1 } = buildIo(tale);
+		bookendsMock.lookup = (n) => ({
+			ok: false,
+			reason: `chapter ${n}: intro/outro not approved — run \`pnpm pipeline bookends rig-story --lang en\``,
+		});
+		const manifest = await seedAudio(io, taleManifest(), [1]);
+		const result = await runPublish(io, manifest, options());
+		expect(result.refused).toBe(true);
+		expect(result.gates).toEqual([
+			{ gate: "bookends", detail: expect.stringContaining("pnpm pipeline bookends") },
+		]);
+		expect(d1.executed).toEqual([]);
+		expect(events.some((event) => event.startsWith("put:public:"))).toBe(false);
+	});
+
+	it("refuses when the approved outro changed since the master", async () => {
+		const { io } = buildIo(tale);
+		const manifest = await seedAudio(io, taleManifest(), [1]);
+		bookendsMock.lookup = () => ({
+			ok: true,
+			bookends: { ...bookendsMock.approved, outro: "Sleep well. Goodnight." },
+		});
+		const result = await runPublish(io, manifest, options());
+		expect(result.refused).toBe(true);
+		expect(result.gates[0]).toMatchObject({ gate: "bookends" });
+		expect(result.gates[0].detail).toContain("outro changed since the master");
+	});
+
+	it("refuses a master from before bookends (no bookends recorded)", async () => {
+		const { io } = buildIo(tale);
+		const manifest = await seedAudio(io, taleManifest(), [1], { legacyMaster: true });
+		const result = await runPublish(io, manifest, options());
+		expect(result.refused).toBe(true);
+		expect(result.gates[0].detail).toContain("mastered before bookends");
+	});
+
+	it("a text-only publish (no audio yet) needs no bookends", async () => {
+		const { io } = buildIo(tale);
+		bookendsMock.lookup = () => ({ ok: false, reason: "not approved" });
+		const manifest = structuredClone(taleManifest());
+		manifest.items["source:artifact"] = {
+			status: "done",
+			inputHash: "src",
+			attempts: 0,
+			costMicrosUsd: null,
+			output: null,
+			error: null,
+		};
+		const result = await runPublish(io, manifest, options());
+		expect(result.refused).toBe(false);
+		expect(result.mode).toBe("text-only");
 	});
 });

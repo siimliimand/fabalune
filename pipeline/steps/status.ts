@@ -12,6 +12,7 @@ import { type Blocker, furthestIncomplete } from "../../src/lib/pipeline/status-
 import type { PipelineIo } from "../context";
 import { listManifests, type Manifest, stepReports } from "../io/manifest";
 import { readRecaps, recapForGate } from "../io/recaps";
+import { bookendsStatusLines, manifestChapterNumbers } from "./bookends";
 import { coverStatusLines } from "./cover";
 
 const storyRowSchema = z.object({ type: z.string(), id: z.string() });
@@ -36,6 +37,8 @@ export type StoryStatus = {
 	costUsd: number;
 	/** The cover track (add-story-covers decision 1) — never blocks the ladder. */
 	cover: string[];
+	/** Per-chapter intro/outro state (add-audio-bookends). */
+	bookends: string[];
 };
 
 /** The blocker reason for one waiting step. */
@@ -157,6 +160,7 @@ export async function runStatus(io: PipelineIo): Promise<StoryStatus[]> {
 			waiting: waiting ? waiting.step : null,
 			blocker,
 			costUsd: manifest.costs.totalMicrosUsd / 1_000_000,
+			bookends: bookendsStatusLines(manifest, manifestChapterNumbers(manifest)),
 			cover: coverStatusLines(
 				manifest,
 				manifest.storyType === "book"
@@ -180,7 +184,8 @@ export function formatStatus(reports: readonly StoryStatus[]): string {
 			const waiting = report.waiting ? `waiting at "${report.waiting}"` : "all steps complete";
 			const blocker = report.blocker ? `\n    blocker: ${report.blocker}` : "";
 			const cover = report.cover.map((line) => `\n    ${line}`).join("");
-			return `${report.slug} [${report.lang}] — ${waiting}, cost so far $${report.costUsd.toFixed(4)}${blocker}${cover}`;
+			const bookends = report.bookends.map((line) => `\n    ${line}`).join("");
+			return `${report.slug} [${report.lang}] — ${waiting}, cost so far $${report.costUsd.toFixed(4)}${blocker}${cover}${bookends}`;
 		})
 		.join("\n");
 }
