@@ -1,6 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-import { coverOgPath, coverOgUrl } from "./artwork";
+import { coverUrlsFor, type PublishedCover } from "./artwork";
 
 /**
  * The public audio base URL as an async server-side read (add-audio-player
@@ -21,31 +21,11 @@ export async function getPublicAudioBaseUrl(): Promise<string | null> {
 }
 
 /**
- * The story's Open Graph cover URL, or null when there is nothing to show:
- * the convention URL only when the public audio base is configured AND the
- * cover object actually exists in the public bucket (add-seo-base task 2.1,
- * design decision 6). The existence check is what makes the "No cover
- * produced yet" scenario real — a configured-but-empty covers/ tree must
- * fall back to the site's default card, not emit a 404 image into link
- * previews (the lock-screen artwork skips this check: a missing file is
- * ignored by the browser, but an og:image 404 is externally visible).
- *
- * The caller is the page's generateMetadata (per ISR render); the head
- * costs one R2 round trip per render, well inside budget.
+ * The Open Graph cover URL of a resolved cover, or null for the default card
+ * (add-story-covers decision 8): decided from the D1 `cover_version` the
+ * caller already holds — no R2 HEAD per render. A page with no published
+ * cover passes null.
  */
-export async function resolveCoverOgUrl(lang: string, slug: string): Promise<string | null> {
-	const { env } = await getCloudflareContext({ async: true });
-	const cfEnv = env as Cloudflare.Env & { PUBLIC_AUDIO_BASE_URL?: string };
-	const url = coverOgUrl(cfEnv.PUBLIC_AUDIO_BASE_URL, lang, slug);
-	if (!url) {
-		return null;
-	}
-	try {
-		const object = await env.PUBLIC_BUCKET.head(coverOgPath(lang, slug));
-		return object ? url : null;
-	} catch {
-		// Bucket trouble must not break the page's metadata: fall back to
-		// the default card (the same failure mode as a missing cover).
-		return null;
-	}
+export async function resolveCoverOgUrl(cover: PublishedCover | null): Promise<string | null> {
+	return coverUrlsFor(await getPublicAudioBaseUrl(), cover)?.og ?? null;
 }

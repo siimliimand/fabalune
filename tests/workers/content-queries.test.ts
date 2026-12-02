@@ -785,6 +785,41 @@ describe("content query layer (tasks 3.1-3.6)", () => {
 			expect(tale?.chapterNumbers).toEqual([1]);
 		});
 
+		it("carries the published cover versions of the story and its episodes", async () => {
+			await db
+				.update(schema.storyI18n)
+				.set({ coverVersion: 3, coverAlt: "A cover" })
+				.where(and(eq(schema.storyI18n.storyId, S.medium), eq(schema.storyI18n.lang, "en")));
+			await db
+				.update(schema.chapterI18n)
+				.set({ coverVersion: 6, coverAlt: "Episode cover" })
+				.where(eq(schema.chapterI18n.id, CI.med2));
+			try {
+				const pages = await listIndexablePages(db, "en");
+				const book = pages.stories.find((story) => story.slug === "q-medium");
+				expect(book?.coverVersion).toBe(3);
+				expect(book?.chapterCoverVersions).toEqual({ 2: 6 });
+				const tale = pages.stories.find((story) => story.slug === "q-tale");
+				expect(tale?.coverVersion).toBeNull();
+				expect(tale?.chapterCoverVersions).toEqual({});
+				// The detail queries return the same columns on the rows.
+				const found = await mustGetStory("en", "q-medium");
+				expect(found.i18n.coverVersion).toBe(3);
+				expect(found.i18n.coverAlt).toBe("A cover");
+				const episodes = await getStoryEpisodes(db, found.story, "en");
+				expect(episodes.map((episode) => episode.i18n.coverVersion)).toEqual([null, 6]);
+			} finally {
+				await db
+					.update(schema.storyI18n)
+					.set({ coverVersion: null, coverAlt: null })
+					.where(eq(schema.storyI18n.storyId, S.medium));
+				await db
+					.update(schema.chapterI18n)
+					.set({ coverVersion: null, coverAlt: null })
+					.where(eq(schema.chapterI18n.id, CI.med2));
+			}
+		});
+
 		it("excludes a story restricted in the requested language", async () => {
 			const pages = await listIndexablePages(db, "de");
 			// The de restriction (until 2030) hides q-restricted; no other story

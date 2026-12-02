@@ -20,7 +20,12 @@ export type LlmConfig = {
 	reasoningEffort?: string;
 };
 
-export type ChatMessage = { role: "system" | "user"; content: string };
+/** A multimodal content part (add-story-covers: the title reader sends the image). */
+export type ChatContentPart =
+	| { type: "text"; text: string }
+	| { type: "image_url"; image_url: { url: string } };
+
+export type ChatMessage = { role: "system" | "user"; content: string | ChatContentPart[] };
 
 /** Rates for the cost module (input vs output tokens, src/lib/pipeline/pricing). */
 export type LlmUsage = {
@@ -58,6 +63,14 @@ const completionSchema = z.object({
 
 const jsonFence = /^```(?:json)?\s*([\s\S]*?)\s*```$/;
 
+const JSON_INSTRUCTION = "\n\nRespond with valid json only.";
+
+function withJsonInstruction(content: string | ChatContentPart[]): string | ChatContentPart[] {
+	return typeof content === "string"
+		? `${content}${JSON_INSTRUCTION}`
+		: [...content, { type: "text", text: JSON_INSTRUCTION.trim() }];
+}
+
 /**
  * One chat completion returning structured JSON. `schema` validates the
  * parsed object — a model that returns prose or a wrong shape throws here,
@@ -86,7 +99,7 @@ export async function chatJson<T>(
 				...params.messages.slice(0, -1),
 				{
 					role: last?.role ?? "user",
-					content: `${last?.content ?? ""}\n\nRespond with valid json only.`,
+					content: withJsonInstruction(last?.content ?? ""),
 				},
 			]
 		: params.messages;

@@ -11,11 +11,13 @@ export async function AboutBlock({
 	editedBy,
 	reviewedBy,
 	policyHref,
+	hasCover = false,
 }: {
 	aboutMd: string;
 	editedBy: string | null;
 	reviewedBy: string | null;
 	policyHref: string;
+	hasCover?: boolean;
 }) {
 	const t = await getTranslations("disclosure");
 	return (
@@ -24,7 +26,12 @@ export async function AboutBlock({
 			<div className="mt-2 max-w-prose space-y-3 text-neutral-700">
 				<Paragraphs md={aboutMd} />
 			</div>
-			<DisclosureLabel editedBy={editedBy} reviewedBy={reviewedBy} policyHref={policyHref} />
+			<DisclosureLabel
+				editedBy={editedBy}
+				reviewedBy={reviewedBy}
+				policyHref={policyHref}
+				hasCover={hasCover}
+			/>
 		</section>
 	);
 }

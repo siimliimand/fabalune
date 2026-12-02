@@ -11,6 +11,7 @@
  */
 
 import { DEFAULT_LANG, isLang, type Lang } from "../languages";
+import { coverAssetUrl } from "../player/artwork";
 import { sectionPath } from "../sections";
 import { siteUrl } from "./site-url";
 
@@ -42,6 +43,11 @@ export type SitemapEntry = {
 	 * self-link is noise.
 	 */
 	alternates?: Record<string, string>;
+	/**
+	 * Absolute image addresses listed under the page (`image:image` entries,
+	 * add-story-covers 5.4) — the page's resolved cover, when it has one.
+	 */
+	images?: string[];
 };
 
 /** Structural shapes of the query layer's IndexablePages result. */
@@ -50,6 +56,9 @@ export type IndexableStory = {
 	type: string;
 	updatedAt: number;
 	chapterNumbers: number[];
+	/** Published cover versions (add-story-covers); absent = no covers. */
+	coverVersion?: number | null;
+	chapterCoverVersions?: Record<number, number>;
 	versions: Array<{ lang: string; slug: string }>;
 };
 export type IndexableHub = { slug: string; createdAt: number };
@@ -69,13 +78,20 @@ export function sitemapXml(entries: readonly SitemapEntry[]): string {
 			if (entry.lastModified !== undefined) {
 				parts.push(`\t\t<lastmod>${toW3cDate(entry.lastModified)}</lastmod>`);
 			}
+			for (const image of entry.images ?? []) {
+				parts.push(
+					`\t\t<image:image>`,
+					`\t\t\t<image:loc>${escapeXml(image)}</image:loc>`,
+					`\t\t</image:image>`,
+				);
+			}
 			parts.push("\t</url>");
 			return parts.join("\n");
 		})
 		.join("\n");
 	return [
 		`<?xml version="1.0" encoding="UTF-8"?>`,
-		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">`,
+		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">`,
 		urls,
 		`</urlset>`,
 		"",
@@ -96,6 +112,8 @@ export function languageSitemapEntries(
 	lang: string,
 	pages: { stories: readonly IndexableStory[]; hubs: readonly IndexableHub[] },
 	storyPath: StoryPathResolver = defaultStoryPath,
+	/** The public audio base URL cover files live under; null lists no images. */
+	coverBase: string | null = null,
 ): SitemapEntry[] {
 	// The caller validates the language (the route's isLang guard); the
 	// section-word tables are keyed by the enabled languages exactly.
@@ -138,17 +156,24 @@ export function languageSitemapEntries(
 				alternates["x-default"] = siteUrl(origin, english.path);
 			}
 		}
+		const storyImage = coverImage(coverBase, lang, story.slug, story.coverVersion, null);
 		entries.push({
 			url: siteUrl(origin, ownPath),
 			lastModified: new Date(story.updatedAt),
 			alternates,
+			images: storyImage ? [storyImage] : undefined,
 		});
 		// Episode addresses exist for books only (a tale's /1 address 404s).
 		if (story.type === "book") {
 			for (const number of story.chapterNumbers) {
+				// Episode cover → book cover fallback (same chain as the page).
+				const episodeImage =
+					coverImage(coverBase, lang, story.slug, story.chapterCoverVersions?.[number], number) ??
+					storyImage;
 				entries.push({
 					url: siteUrl(origin, `${ownPath}/${number}`),
 					lastModified: new Date(story.updatedAt),
+					images: episodeImage ? [episodeImage] : undefined,
 				});
 			}
 		}
@@ -164,6 +189,17 @@ export function languageSitemapEntries(
 		entries.push({ url: siteUrl(origin, `/${lang}/${page}`) });
 	}
 	return entries;
+}
+
+/** The 1200 WebP address of a published cover, or null (no cover / no base). */
+function coverImage(
+	coverBase: string | null,
+	lang: string,
+	slug: string,
+	version: number | null | undefined,
+	episode: number | null,
+): string | null {
+	return coverAssetUrl(coverBase, lang, slug, "1200", { version, episode });
 }
 
 /** Dates serialize as W3C instants (the sitemap protocol's date form). */

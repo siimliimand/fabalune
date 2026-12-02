@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDbAsync } from "@/db/client";
 import { listIndexablePages } from "@/db/queries/content";
 import { isLang } from "@/lib/languages";
+import { getPublicAudioBaseUrl } from "@/lib/player/artwork-server";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
 import { languageSitemapEntries, sitemapXml } from "@/lib/seo/sitemap-xml";
 
@@ -29,9 +30,13 @@ export async function GET(
 		// does not exist (the [lang] pages 404 the same way).
 		return new NextResponse("Not found", { status: 404 });
 	}
-	const [origin, db] = await Promise.all([getSiteUrl(), getDbAsync()]);
+	const [origin, db, coverBase] = await Promise.all([
+		getSiteUrl(),
+		getDbAsync(),
+		getPublicAudioBaseUrl(),
+	]);
 	const pages = await listIndexablePages(db, lang);
-	const xml = sitemapXml(languageSitemapEntries(origin, lang, pages));
+	const xml = sitemapXml(languageSitemapEntries(origin, lang, pages, undefined, coverBase));
 	return new NextResponse(xml, {
 		status: 200,
 		headers: { "Content-Type": "application/xml" },

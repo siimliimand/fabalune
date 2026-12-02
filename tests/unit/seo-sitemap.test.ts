@@ -121,3 +121,80 @@ describe("sitemapXml", () => {
 		expect(xml).toContain("<loc>https://fabaluna.com/a?x=1&amp;y=&lt;2&gt;</loc>");
 	});
 });
+
+describe("sitemap images (add-story-covers 5.4)", () => {
+	const BASE = "https://pub-x.r2.dev";
+	const pages: Parameters<typeof languageSitemapEntries>[2] = {
+		stories: [
+			{
+				slug: "seed-the-wizard",
+				type: "book",
+				updatedAt: TS,
+				chapterNumbers: [1, 2, 3],
+				coverVersion: 2,
+				chapterCoverVersions: { 1: 5 },
+				versions: [{ lang: "en", slug: "seed-the-wizard" }],
+			},
+			{
+				slug: "seed-pigs",
+				type: "tale",
+				updatedAt: TS,
+				chapterNumbers: [1],
+				coverVersion: null,
+				chapterCoverVersions: {},
+				versions: [{ lang: "en", slug: "seed-pigs" }],
+			},
+			{
+				slug: "seed-cat",
+				type: "tale",
+				updatedAt: TS,
+				chapterNumbers: [1],
+				versions: [{ lang: "en", slug: "seed-cat" }],
+			},
+		],
+		hubs: [],
+	};
+	const entries = languageSitemapEntries(
+		"https://fabaluna.com",
+		"en",
+		pages,
+		syntheticStoryPath,
+		BASE,
+	);
+	const byUrl = (suffix: string) => entries.find((entry) => entry.url.endsWith(suffix));
+
+	it("lists the 1200 WebP under a story with a cover", () => {
+		expect(byUrl("/stories/seed-the-wizard")?.images).toEqual([
+			`${BASE}/covers/en/seed-the-wizard-1200.webp?v=2`,
+		]);
+	});
+
+	it("lists an episode's own cover, else the book cover", () => {
+		expect(byUrl("/stories/seed-the-wizard/1")?.images).toEqual([
+			`${BASE}/covers/en/seed-the-wizard-e01-1200.webp?v=5`,
+		]);
+		expect(byUrl("/stories/seed-the-wizard/2")?.images).toEqual([
+			`${BASE}/covers/en/seed-the-wizard-1200.webp?v=2`,
+		]);
+	});
+
+	it("emits no image entry without a cover or without a base", () => {
+		expect(byUrl("/stories/seed-pigs")?.images).toBeUndefined();
+		expect(byUrl("/stories/seed-cat")?.images).toBeUndefined();
+		const noBase = languageSitemapEntries("https://fabaluna.com", "en", pages, syntheticStoryPath);
+		expect(noBase.every((entry) => entry.images === undefined)).toBe(true);
+	});
+
+	it("serializes the image namespace and absolute, escaped image:loc entries", () => {
+		const xml = sitemapXml(entries);
+		expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
+		expect(xml).toContain(
+			`<image:image>\n\t\t\t<image:loc>${BASE}/covers/en/seed-the-wizard-1200.webp?v=2</image:loc>\n\t\t</image:image>`,
+		);
+		const escaped = sitemapXml([
+			{ url: "https://fabaluna.com/a", images: ["https://x/y?a=1&v=2"] },
+		]);
+		expect(escaped).toContain("<image:loc>https://x/y?a=1&amp;v=2</image:loc>");
+		expect(sitemapXml([{ url: "https://fabaluna.com/a" }])).not.toContain("<image:image>");
+	});
+});

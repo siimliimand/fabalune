@@ -565,6 +565,10 @@ export type IndexableStory = {
 	updatedAt: number;
 	/** Chapter numbers whose language version exists (episode addresses). */
 	chapterNumbers: number[];
+	/** The story version's published `cover_version`, or null (no cover). */
+	coverVersion: number | null;
+	/** Episode number → published `cover_version`, only for episodes with an own cover. */
+	chapterCoverVersions: Record<number, number>;
 	/** The story's published versions — the sitemap's alternates cluster. */
 	versions: StoryVersionLang[];
 };
@@ -594,6 +598,7 @@ export async function listIndexablePages(
 			slug: storyI18n.slug,
 			type: stories.type,
 			updatedAt: stories.updatedAt,
+			coverVersion: storyI18n.coverVersion,
 		})
 		.from(storyI18n)
 		.innerJoin(stories, eq(stories.id, storyI18n.storyId))
@@ -617,7 +622,11 @@ export async function listIndexablePages(
 	// a bound list of ids (D1's 100-parameter ceiling).
 	const [chapterRows, versionRows, hubs] = await Promise.all([
 		db
-			.select({ storyId: chapters.storyId, number: chapters.number })
+			.select({
+				storyId: chapters.storyId,
+				number: chapters.number,
+				coverVersion: chapterI18n.coverVersion,
+			})
 			.from(chapters)
 			.innerJoin(chapterI18n, eq(chapterI18n.chapterId, chapters.id))
 			.where(
@@ -642,7 +651,13 @@ export async function listIndexablePages(
 	]);
 
 	const chaptersByStory = new Map<string, number[]>();
+	const chapterCoversByStory = new Map<string, Record<number, number>>();
 	for (const row of chapterRows) {
+		if (row.coverVersion !== null) {
+			const covers = chapterCoversByStory.get(row.storyId) ?? {};
+			covers[row.number] = row.coverVersion;
+			chapterCoversByStory.set(row.storyId, covers);
+		}
 		const list = chaptersByStory.get(row.storyId);
 		if (list) {
 			list.push(row.number);
@@ -666,6 +681,7 @@ export async function listIndexablePages(
 			...row,
 			type: asStoryType(row.type),
 			chapterNumbers: chaptersByStory.get(row.storyId) ?? [],
+			chapterCoverVersions: chapterCoversByStory.get(row.storyId) ?? {},
 			versions: versionsByStory.get(row.storyId) ?? [],
 		})),
 		hubs,

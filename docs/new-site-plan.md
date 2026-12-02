@@ -330,7 +330,7 @@ One deployed page that proves: ISR with on-demand revalidation through OpenNext;
 5. ElevenLabs generation → ffmpeg merge → loudness normalization → MP3 + segments to R2
 6. Automatic QA: speech-to-text vs script, loudness, silence, duration                    →  flagged lines regenerated
 7. Human listen-through → approve
-8. AI cover image (16:9), checked against the trademark rules in catalog §7
+8. AI cover image (square, the title in the image; per book episode too), checked against the trademark rules in catalog §7. Separate track, never blocks publishing (`add-story-covers`)
 9. Publish per language (revalidates the page, adds to sitemap and podcast feed)
 ```
 

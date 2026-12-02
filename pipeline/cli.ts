@@ -20,6 +20,7 @@ import { confirmMutation, fail, parseSlugArg, resolveEnv } from "./env";
 import { readManifest } from "./io/manifest";
 import { dirStateStore } from "./io/store";
 import { listCast, listVoices, setCastMember, setVoice } from "./steps/cast";
+import { approveCover, publishCover, runCover } from "./steps/cover";
 import { uploadDictionary } from "./steps/dictionary";
 import { runLocalize } from "./steps/localize";
 import { runMaster } from "./steps/master";
@@ -469,6 +470,146 @@ program
 					console.log(
 						`  ch${asset.chapterNumber} v${asset.version}: ${asset.r2Key} (${(asset.bytes / 1024).toFixed(0)} KiB, ${asset.durationS} s)`,
 					);
+				}
+			} catch (error) {
+				fail(error);
+			}
+		},
+	);
+
+// ---------------------------------------------------------------------------
+// cover (add-story-covers — a separate track; never blocks publish)
+// ---------------------------------------------------------------------------
+
+/** `--episode 3` or `--episodes 1-5` → the episode list; none → the story/book cover. */
+function parseEpisodes(options: { episode?: string; episodes?: string }): Array<number | null> {
+	if (options.episode && options.episodes) {
+		throw new Error("pass --episode or --episodes, not both");
+	}
+	if (options.episode) {
+		const n = Number(options.episode);
+		if (!Number.isInteger(n) || n < 1) {
+			throw new Error(`--episode must be a positive integer, got "${options.episode}"`);
+		}
+		return [n];
+	}
+	if (options.episodes) {
+		const match = options.episodes.match(/^(\d+)-(\d+)$/);
+		if (!match || Number(match[1]) < 1 || Number(match[2]) < Number(match[1])) {
+			throw new Error(`--episodes must look like 1-5, got "${options.episodes}"`);
+		}
+		const list: number[] = [];
+		for (let n = Number(match[1]); n <= Number(match[2]); n++) {
+			list.push(n);
+		}
+		return list;
+	}
+	return [null];
+}
+
+program
+	.command("cover")
+	.description(
+		"generate a cover candidate (brief → image → title check → alt draft); --approve records the approval and publishes it when the language version is live",
+	)
+	.argument("<slug>", "the story's URL slug (lowercase letters, digits, hyphens)", parseSlugArg)
+	.requiredOption("--lang <lang>", "the cover's language (the title is rendered in it)")
+	.option("--episode <n>", "a book episode's cover instead of the book cover")
+	.option("--episodes <range>", "several book episodes, e.g. 1-5")
+	.option("--redo", "generate a NEW candidate even though one exists (costs money)")
+	.option("--approve", "approve the current candidate (bound to its sha256)")
+	.option("--approved-by <name>", "the person approving against the trademark checklist")
+	.option("--alt <text>", "the alt text (otherwise the edited work-folder draft is used)")
+	.option("--dry-run", "show the prompt and the cost estimate; no provider calls, no writes")
+	.action(
+		async (
+			slug: string,
+			options: {
+				lang: string;
+				episode?: string;
+				episodes?: string;
+				redo?: boolean;
+				approve?: boolean;
+				approvedBy?: string;
+				alt?: string;
+				dryRun?: boolean;
+			},
+		) => {
+			try {
+				const episodes = parseEpisodes(options);
+				if (options.approve && options.redo) {
+					throw new Error("--approve and --redo cannot be combined");
+				}
+				if (options.approve && episodes.length > 1 && options.alt) {
+					throw new Error("--alt applies to one cover; edit each work-folder draft for a batch");
+				}
+				if (!options.dryRun) {
+					await confirmTarget(`cover ${slug} --lang ${options.lang}`);
+				}
+				const io = context();
+				let manifest = await requireManifest(io, slug, options.lang);
+				for (const episode of episodes) {
+					const label = episode
+						? `${slug} [${options.lang}] episode ${episode}`
+						: `${slug} [${options.lang}]`;
+					if (options.approve) {
+						const { manifest: approved, approval } = await approveCover(io, manifest, {
+							episode,
+							approvedBy: options.approvedBy ?? "",
+							alt: options.alt ?? null,
+						});
+						manifest = approved;
+						console.log(
+							`cover ${label}: approved v${approval.version} (sha256 ${approval.sha256.slice(0, 12)}…) by ${approval.approvedBy}\n  alt: ${approval.alt}`,
+						);
+						const placed = await publishCover(io, manifest, episode);
+						if (placed) {
+							manifest = await requireManifest(io, slug, options.lang);
+							console.log(
+								`  published v${placed.version}: ${placed.keys.length} files, revalidated ${placed.paths.join(", ")}`,
+							);
+						} else {
+							console.log("  not live yet — `publish` will place it with the language version");
+						}
+						continue;
+					}
+					const result = await runCover(io, manifest, {
+						episode,
+						redo: options.redo ?? false,
+						dryRun: options.dryRun ?? false,
+					});
+					manifest = await requireManifest(io, slug, options.lang);
+					console.log(
+						`cover ${label}: ${result.status}${result.version ? ` v${result.version}` : ""}${result.fallback ? " (title drawn in code)" : ""}`,
+					);
+					for (const note of result.notes) {
+						console.log(`  ${note}`);
+					}
+					if (options.dryRun && result.prompt) {
+						console.log(`\n--- prompt ---\n${result.prompt}\n--------------`);
+					}
+					if (result.imagePath) {
+						console.log(`  image: ${result.imagePath}`);
+					}
+					if (result.alt) {
+						console.log(`  alt draft (${result.altPath}): ${result.alt}`);
+					}
+					if (result.status === "generated") {
+						console.log(
+							`  cost: $${(result.costMicros / 1_000_000).toFixed(4)} over ${result.attempts} attempt(s)`,
+						);
+					}
+					console.log("  check against the trademark checklist before approving:");
+					for (const check of result.trademarkChecks.length > 0
+						? result.trademarkChecks
+						: ["(generic rules only)"]) {
+						console.log(`    - ${check}`);
+					}
+					if (episode && episode > 1) {
+						console.log(
+							`  compare with: pipeline/work/${slug}/cover.${options.lang}.e${String(episode - 1).padStart(2, "0")}.v*.png`,
+						);
+					}
 				}
 			} catch (error) {
 				fail(error);

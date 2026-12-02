@@ -23,6 +23,7 @@ import { catalogTags, collectionTags, storyTags } from "../../src/lib/cache-tags
 import { isLang, type Lang } from "../../src/lib/languages";
 import { placement } from "../../src/lib/pipeline/placement";
 import { evaluatePublishGates, type GateRefusal } from "../../src/lib/pipeline/publish-gates";
+import { isCoverKey } from "../../src/lib/player/artwork";
 import { sectionPath } from "../../src/lib/sections";
 import type { PipelineIo } from "../context";
 import {
@@ -35,6 +36,7 @@ import {
 } from "../io/manifest";
 import { readRecaps, recapForGate } from "../io/recaps";
 import { revalidate } from "../io/revalidate";
+import { markCoverPublished, placeCover } from "./cover";
 import { masterVoiceItems, sha256Hex } from "./master";
 
 const storyRowSchema = z.object({
@@ -100,7 +102,12 @@ export type PublishResult = {
 	purgedPaths: string[];
 };
 
-/** The upload guard (content-pipeline "Cover approval"): covers refuse. */
+/**
+ * The upload guard (content-pipeline "Cover approval"): a cover key must be
+ * a documented cover key AND carry a recorded approval (add-story-covers
+ * decision 7 passes the approval matching the image's sha256); every other
+ * key must be a narration key.
+ */
 export async function uploadPublished(
 	io: PipelineIo,
 	key: string,
@@ -108,7 +115,13 @@ export async function uploadPublished(
 	contentType: string,
 	context: { coverApproved: boolean },
 ): Promise<void> {
-	r2KeySchema.parse(key);
+	if (key.startsWith("covers/")) {
+		if (!isCoverKey(key)) {
+			throw new Error(`upload refused: "${key}" is not a documented cover key`);
+		}
+	} else {
+		r2KeySchema.parse(key);
+	}
 	if (key.startsWith("covers/") && !context.coverApproved) {
 		throw new Error(
 			`upload refused: "${key}" is a cover and no cover approval is recorded (content-pipeline "Cover approval")`,
@@ -484,7 +497,30 @@ export async function runPublish(
 			params: [now, manifest.storyId],
 		},
 	);
+	// 3b. Approved covers (add-story-covers decision 7): the story/book cover
+	//     and each episode's, files uploaded BEFORE their D1 statement joins
+	//     this batch; the revalidation below already covers their paths.
+	const placedCovers: Array<{ episode: number | null; version: number }> = [];
+	for (const episode of [null, ...chapters.map((chapter) => chapter.number)]) {
+		const chapterRow = episode ? chapters.find((c) => c.number === episode) : null;
+		if (episode && storyKind !== "book") {
+			continue;
+		}
+		const placed = await placeCover(io, working, {
+			episode,
+			slug: i18n.slug,
+			chapterI18nId: chapterRow?.chapter_i18n_id ?? null,
+			lang: lang as Lang,
+		});
+		if (placed) {
+			statements.push(placed.statement);
+			placedCovers.push({ episode, version: placed.version });
+		}
+	}
 	await io.d1.execute(statements);
+	for (const { episode, version } of placedCovers) {
+		working = markCoverPublished(working, episode, version);
+	}
 
 	// 4. Stale public objects: a book chapter that is paid now (free_chapters
 	//    shrank) loses every public copy — after D1, so nothing live points

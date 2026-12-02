@@ -38,6 +38,26 @@ export function iso8601Duration(seconds: number | null | undefined): string | nu
 	return `PT${body || "0S"}`;
 }
 
+/**
+ * The published cover as the work's image (add-story-covers 5.3, design
+ * decision 9): the 1200×1200 WebP with the approved alt text as caption.
+ */
+export type CoverImageInput = { contentUrl: string; caption: string };
+
+/** The `image` ImageObject, or undefined (omitted) when no cover is published. */
+export function imageObject(cover: CoverImageInput | null | undefined): JsonLdNode | undefined {
+	if (!cover) {
+		return undefined;
+	}
+	return {
+		"@type": "ImageObject",
+		contentUrl: cover.contentUrl,
+		width: 1200,
+		height: 1200,
+		caption: cover.caption,
+	};
+}
+
 export type AudiobookInput = {
 	name: string;
 	description: string;
@@ -51,6 +71,8 @@ export type AudiobookInput = {
 	durationSeconds: number | null;
 	/** The free/paid reality: fully free → true (tales, fully-free books). */
 	isAccessibleForFree: boolean;
+	/** The published cover, or null/omitted (no `image` field). */
+	image?: CoverImageInput | null;
 };
 
 /** The story-level Audiobook node (tale page, book overview). */
@@ -72,6 +94,10 @@ export function audiobookNode(input: AudiobookInput): JsonLdNode {
 	if (duration) {
 		node.duration = duration;
 	}
+	const image = imageObject(input.image);
+	if (image) {
+		node.image = image;
+	}
 	return node;
 }
 
@@ -86,6 +112,8 @@ export type ChapterAudiobookInput = {
 	/** The episode's ready-audio seconds, or null. */
 	durationSeconds: number | null;
 	isAccessibleForFree: boolean;
+	/** The resolved episode-or-book cover, or null/omitted. */
+	image?: CoverImageInput | null;
 };
 
 /** The episode-level Audiobook node (episode page), `partOf` its book. */
@@ -100,6 +128,7 @@ export function chapterAudiobookNode(input: ChapterAudiobookInput): JsonLdNode {
 		isAccessibleForFree: input.isAccessibleForFree,
 		partOf: { "@type": "Audiobook", name: input.partOf.name, url: input.partOf.url },
 		duration: iso8601Duration(input.durationSeconds) ?? undefined,
+		image: imageObject(input.image),
 	};
 }
 

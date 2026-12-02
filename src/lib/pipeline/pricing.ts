@@ -45,7 +45,43 @@ export const RATES: Readonly<Record<string, Rate>> = {
 	"llm:openai_gpt-6-luna:output": { unit: "token", usdPerUnit: 0.0000005 },
 	"llm:openai_gpt-4.1:input": { unit: "token", usdPerUnit: 0.000002 },
 	"llm:openai_gpt-4.1:output": { unit: "token", usdPerUnit: 0.000008 },
+	// OpenRouter Image API (add-story-covers task 1.3, verified 2026-12-02 —
+	// docs/spikes/cover-provider-verification.md): gpt-image-2.6-sunburst is
+	// $8/M prompt tokens, $30/M image-output tokens. The Image API returns the
+	// exact charge as usage.cost, which priceReportedCost records; these lines
+	// exist for estimates (a 1024² medium image ≈ 1,449 output tokens).
+	"image:openai_gpt-image-2.6-sunburst:input": { unit: "token", usdPerUnit: 0.000008 },
+	"image:openai_gpt-image-2.6-sunburst:output": { unit: "token", usdPerUnit: 0.00003 },
 };
+
+/** Measured image-output tokens of one 1024² medium-quality cover (task 1.1). */
+export const COVER_IMAGE_TOKENS_ESTIMATE = 1_500;
+
+/**
+ * Estimate one image generation before it runs (the batch cost gate):
+ * prompt tokens ≈ chars / 4 plus the measured image-output tokens.
+ */
+export function estimateImageRequest(model: string, promptChars: number): PricedRequest {
+	const key = model.replaceAll("/", "_");
+	const input = priceRequest(`image:${key}:input`, `${model} prompt`, Math.ceil(promptChars / 4));
+	const output = priceRequest(`image:${key}:output`, `${model} image`, COVER_IMAGE_TOKENS_ESTIMATE);
+	return {
+		label: `${model} image (estimate)`,
+		costMicros: (input.costMicros + output.costMicros) as Micros,
+	};
+}
+
+/**
+ * Record a provider-reported charge (OpenRouter's usage.cost, USD). A
+ * missing/negative/non-finite value fails loudly — a cover must never be
+ * recorded as free by accident.
+ */
+export function priceReportedCost(label: string, usd: unknown): PricedRequest {
+	if (typeof usd !== "number" || !Number.isFinite(usd) || usd < 0) {
+		throw new Error(`pricing: provider did not report a usable cost for ${label}`);
+	}
+	return { label, costMicros: usdToMicros(usd) };
+}
 
 /**
  * Price one LLM call from the usage the chat seam reports (input vs output

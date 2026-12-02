@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { AboutBlock } from "@/components/story/AboutBlock";
 import { BetaLabel } from "@/components/story/BetaLabel";
 import { Breadcrumbs } from "@/components/story/Breadcrumbs";
+import { CoverImage } from "@/components/story/CoverImage";
 import { EpisodeListItem } from "@/components/story/EpisodeListItem";
 import { FavoriteToggle } from "@/components/story/FavoriteToggle";
 import { OtherLanguages } from "@/components/story/OtherLanguages";
@@ -15,7 +16,7 @@ import { StoryCard } from "@/components/story/StoryCard";
 import { displayMinutes } from "@/db/queries/content";
 import type { Lang } from "@/lib/languages";
 import { isLang } from "@/lib/languages";
-import { coverUrl } from "@/lib/player/artwork";
+import { coverUrlsFor, resolvePublishedCover } from "@/lib/player/artwork";
 import { getPublicAudioBaseUrl, resolveCoverOgUrl } from "@/lib/player/artwork-server";
 import { getPlayerStrings } from "@/lib/player/page-strings";
 import { resolveSection, sectionPath } from "@/lib/sections";
@@ -63,9 +64,16 @@ export async function generateMetadata({
 				versions: storyVersionPaths(page.siblings, (siblingLang) =>
 					sectionPath(siblingLang, "stories"),
 				),
-				// The story's cover only when the object exists in the public
-				// bucket; the default card otherwise (design decision 6).
-				imageUrl: await resolveCoverOgUrl(lang, slug),
+				// The story's cover when D1 records a published one; the default
+				// card otherwise (add-story-covers decision 8).
+				imageUrl: await resolveCoverOgUrl(
+					resolvePublishedCover({
+						lang,
+						slug,
+						fallbackAlt: page.i18n.title,
+						story: page.i18n,
+					}),
+				),
 			}),
 		};
 		if (page.i18n.status === "beta") {
@@ -158,6 +166,12 @@ async function StoryOrBook({
 	const policyHref = `/${lang}/editorial-policy`;
 	const origin = await getSiteUrl();
 	const pageHref = `${storiesBase}/${slug}`;
+	// The published cover (own story_i18n cover or none), as URLs; null → no
+	// image element, no JSON-LD image, default card.
+	const coverUrls = coverUrlsFor(
+		await getPublicAudioBaseUrl(),
+		resolvePublishedCover({ lang, slug, fallbackAlt: page.i18n.title, story: page.i18n }),
+	);
 
 	const breadcrumbs = [
 		{ label: t("breadcrumbHome"), href: `/${lang}` },
@@ -199,6 +213,7 @@ async function StoryOrBook({
 					author: page.story.originalAuthor,
 					durationSeconds: totalAudioSeconds > 0 ? totalAudioSeconds : null,
 					isAccessibleForFree,
+					image: coverUrls ? { contentUrl: coverUrls.large, caption: coverUrls.alt } : null,
 				})}
 			/>
 			<JsonLd node={breadcrumbNode(origin, breadcrumbs)} />
@@ -236,6 +251,7 @@ async function StoryOrBook({
 				{" · "}
 				{t("ages", { min: page.story.ageMin, max: page.story.ageMax })}
 			</p>
+			{coverUrls && <CoverImage src={coverUrls.large} alt={coverUrls.alt} />}
 			<OtherLanguages
 				lang={lang}
 				versions={storyVersionPaths(page.siblings, (siblingLang) =>
@@ -305,7 +321,7 @@ async function StoryOrBook({
 							// A tale has no next episode: a natural end stops.
 							nextHref={null}
 							lockedNextHref={null}
-							artworkUrl={coverUrl(await getPublicAudioBaseUrl(), lang, slug)}
+							artworkUrl={coverUrls?.artwork ?? null}
 							strings={await getPlayerStrings()}
 							durationS={page.chapters[0].audio.durationS}
 							endPresentation="goodnight"
@@ -327,6 +343,7 @@ async function StoryOrBook({
 				editedBy={page.i18n.editedBy}
 				reviewedBy={page.i18n.reviewedBy}
 				policyHref={policyHref}
+				hasCover={coverUrls !== null}
 			/>
 
 			{page.related.length > 0 && (

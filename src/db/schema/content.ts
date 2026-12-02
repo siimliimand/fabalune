@@ -86,6 +86,16 @@ export const storyI18n = sqliteTable(
 		 * publish refuses without it.
 		 */
 		editedBy: text("edited_by"),
+		/**
+		 * Published cover (add-story-covers decision 8): `cover_version` is null
+		 * until a cover is published and is the `?v=` cache buster of every cover
+		 * URL; `cover_alt` is the approved localized alt text; the approver and
+		 * time are internal (never rendered).
+		 */
+		coverVersion: integer("cover_version"),
+		coverAlt: text("cover_alt"),
+		coverApprovedBy: text("cover_approved_by"),
+		coverApprovedAt: integer("cover_approved_at"),
 	},
 	(table) => [
 		primaryKey({ columns: [table.storyId, table.lang] }),
@@ -133,6 +143,16 @@ export const chapterI18n = sqliteTable(
 		similarityFlag: integer("similarity_flag").notNull().default(0),
 		similarityNote: text("similarity_note"),
 		status: text("status").notNull(),
+		/**
+		 * Published cover (add-story-covers decision 8): `cover_version` is null
+		 * until a cover is published and is the `?v=` cache buster of every cover
+		 * URL; `cover_alt` is the approved localized alt text; the approver and
+		 * time are internal (never rendered).
+		 */
+		coverVersion: integer("cover_version"),
+		coverAlt: text("cover_alt"),
+		coverApprovedBy: text("cover_approved_by"),
+		coverApprovedAt: integer("cover_approved_at"),
 	},
 	(table) => [unique("chapter_i18n_chapter_lang_unique").on(table.chapterId, table.lang)],
 );

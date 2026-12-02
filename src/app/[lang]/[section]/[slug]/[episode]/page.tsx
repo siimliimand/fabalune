@@ -7,11 +7,12 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { AboutBlock } from "@/components/story/AboutBlock";
 import { BetaLabel } from "@/components/story/BetaLabel";
 import { Breadcrumbs } from "@/components/story/Breadcrumbs";
+import { CoverImage } from "@/components/story/CoverImage";
 import { LockedPanel } from "@/components/story/LockedPanel";
 import { OtherLanguages } from "@/components/story/OtherLanguages";
 import { Paragraphs } from "@/components/story/Paragraphs";
 import { isLang } from "@/lib/languages";
-import { coverUrl } from "@/lib/player/artwork";
+import { coverUrlsFor, resolvePublishedCover } from "@/lib/player/artwork";
 import { getPublicAudioBaseUrl, resolveCoverOgUrl } from "@/lib/player/artwork-server";
 import { getPlayerStrings } from "@/lib/player/page-strings";
 import { resolveSection, sectionPath } from "@/lib/sections";
@@ -68,9 +69,17 @@ export async function generateMetadata({
 			lang,
 			// The same episode in each published sibling that has it.
 			versions: episodeVersionPaths(page.siblings, page.siblingChapters, number),
-			// The story's cover only when the object exists in the public
-			// bucket; the default card otherwise (design decision 6).
-			imageUrl: await resolveCoverOgUrl(lang, slug),
+			// Episode cover → book cover → default card, decided from D1
+			// (add-story-covers decision 8/9).
+			imageUrl: await resolveCoverOgUrl(
+				resolvePublishedCover({
+					lang,
+					slug,
+					fallbackAlt: title,
+					story: page.i18n,
+					episode: { number, cover: chapter.i18n },
+				}),
+			),
 		}),
 	};
 	if (page.i18n.status === "beta") {
@@ -117,6 +126,16 @@ export default async function EpisodePage({
 	const storiesBase = sectionPath(lang, "stories");
 	const bookHref = `${storiesBase}/${slug}`;
 	const episodeHref = (episodeNumber: number) => `${bookHref}/${episodeNumber}`;
+	const coverUrls = coverUrlsFor(
+		await getPublicAudioBaseUrl(),
+		resolvePublishedCover({
+			lang,
+			slug,
+			fallbackAlt: `${i18n.title} — ${page.i18n.title}`,
+			story: page.i18n,
+			episode: { number, cover: i18n },
+		}),
+	);
 	const previous = page.chapters[index - 1];
 	const next = page.chapters[index + 1];
 
@@ -140,6 +159,7 @@ export default async function EpisodePage({
 					url: `${origin}${episodeHref(number)}`,
 					durationSeconds: audio?.durationS ?? null,
 					isAccessibleForFree: isFree,
+					image: coverUrls ? { contentUrl: coverUrls.large, caption: coverUrls.alt } : null,
 				})}
 			/>
 			<JsonLd node={breadcrumbNode(origin, breadcrumbs)} />
@@ -151,6 +171,7 @@ export default async function EpisodePage({
 				{page.i18n.status === "beta" && <BetaLabel />}
 			</p>
 			<h1 className="mt-1 text-3xl font-semibold">{i18n.title}</h1>
+			{coverUrls && <CoverImage src={coverUrls.large} alt={coverUrls.alt} />}
 			<OtherLanguages
 				lang={lang}
 				versions={storyVersionPaths(page.siblings, (siblingLang) =>
@@ -175,7 +196,7 @@ export default async function EpisodePage({
 						lockedNextHref={
 							next && !(next.isFree && next.audio) ? episodeHref(next.chapter.number) : null
 						}
-						artworkUrl={coverUrl(await getPublicAudioBaseUrl(), lang, slug)}
+						artworkUrl={coverUrls?.artwork ?? null}
 						strings={await getPlayerStrings()}
 						durationS={audio.durationS}
 						// A chapter's end belongs to autoplay or the locked stop.
@@ -227,6 +248,7 @@ export default async function EpisodePage({
 				editedBy={page.i18n.editedBy}
 				reviewedBy={page.i18n.reviewedBy}
 				policyHref={`/${lang}/editorial-policy`}
+				hasCover={coverUrls !== null}
 			/>
 		</article>
 	);

@@ -57,6 +57,13 @@
       "when": 1795934167703,
       "tag": "0007_steady_pulse",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796194928152,
+      "tag": "0008_powerful_pet_avengers",
+      "breakpoints": true
     }
   ]
 }

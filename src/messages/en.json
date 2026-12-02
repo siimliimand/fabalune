@@ -137,6 +137,7 @@
 		"retoldEditedBy": "Public-domain classic, retold with AI and edited by {name}.",
 		"retold": "Public-domain classic, retold with AI.",
 		"narrated": "Narrated by AI voices.",
+		"illustration": "Illustration generated with AI and reviewed by a person.",
 		"reviewedBy": "Reviewed by {name}",
 		"policyLink": "How we edit"
 	},

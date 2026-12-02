@@ -136,6 +136,20 @@ export const pipelineFileSchema = z.object({
 			message: "must be one of: none, low, medium, high, xhigh, max (or empty)",
 		})
 		.default(""),
+	/**
+	 * Covers (add-story-covers). The image model is served by OpenRouter's
+	 * Image API (`<LLM_BASE_URL>/images`), NOT chat completions — verified
+	 * 2026-12-02 (docs/spikes/cover-provider-verification.md). It reuses
+	 * LLM_BASE_URL / LLM_API_KEY. Medium quality measured at $0.045/cover.
+	 */
+	IMAGE_MODEL: z.string().default("openai/gpt-image-2.6-sunburst"),
+	IMAGE_QUALITY: z.enum(["auto", "low", "medium", "high", "xhigh", "max"]).default("medium"),
+	/** The visual-brief + alt-text model. Empty = LLM_MODEL. */
+	LLM_MODEL_COVER_BRIEF: z.string().default(""),
+	/** The vision model that reads the title back (exact on the probe, $0.00017). */
+	LLM_MODEL_COVER_OCR: z.string().default("openai/gpt-6-luna"),
+	/** Regenerations after a misspelled title before the in-code fallback. */
+	COVER_TITLE_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
 	PIPELINE_COST_LIMIT_USD: z.coerce.number().positive().default(25),
 	/**
 	 * The weekly-digest keys (add-weekly-email task 2.7) — OPTIONAL at load

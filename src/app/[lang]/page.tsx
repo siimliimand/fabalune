@@ -139,6 +139,7 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 										await getPublicAudioBaseUrl(),
 										lang,
 										home.tonightsStory.i18n.slug,
+										home.tonightsStory.i18n.coverVersion,
 									)}
 									strings={await getPlayerStrings()}
 									durationS={playback.audio.durationS}

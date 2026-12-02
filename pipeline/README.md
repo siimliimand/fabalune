@@ -20,15 +20,18 @@ pnpm pipeline cast ...                         voices and story_cast management
 
 ## Layout
 
-| Path         | Contents                                                                 |
-| ------------ | ------------------------------------------------------------------------ |
-| `cli.ts`     | The commander program: commands, `--env staging\|production`, help texts |
-| `config.ts`  | The `.env.pipeline` loader and per-environment resolution                |
-| `steps/`     | One module per pipeline step; each is resumable and idempotent           |
-| `providers/` | Thin seams over ElevenLabs and an OpenAI-compatible chat API             |
-| `prompts/`   | Versioned prompt files (retell, localization sheet, script)              |
-| `io/`        | D1 REST client, R2 S3 client, revalidate caller, state manifests         |
-| `work/`      | git-ignored owner-edited working drafts (retell text, sheets)            |
+| Path         | Contents                                                                          |
+| ------------ | --------------------------------------------------------------------------------- |
+| `cli.ts`     | The commander program: commands, `--env staging\|production`, help texts          |
+| `config.ts`  | The `.env.pipeline` loader and per-environment resolution                         |
+| `steps/`     | One module per pipeline step; each is resumable and idempotent                    |
+| `providers/` | Thin seams over ElevenLabs, an OpenAI-compatible chat API, OpenRouter's Image API |
+| `prompts/`   | Versioned prompt files (retell, localization sheet, script, cover-*)              |
+| `styles/`    | Cover series styles (`<id>.json`, versioned; `house` is the default)              |
+| `covers/`    | Per-story cover settings: style + trademark checklist (`<slug>.json`)             |
+| `assets/`    | Bundled OFL font for the in-code title fallback                                   |
+| `io/`        | D1 REST client, R2 S3 client, revalidate caller, state manifests                  |
+| `work/`      | git-ignored owner-edited working drafts (retell text, sheets)                     |
 
 ## The one-way import rule
 

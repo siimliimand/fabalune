@@ -338,10 +338,38 @@ pnpm pipeline dictionary my-names.pls --lang en
 
 ### Notes and guardrails
 
-- **Placement is enforced**: a paid chapter's master goes to the private bucket only; when `free_chapters` shrinks, publish deletes the stale public objects. `covers/…` uploads are refused until a cover approval is recorded — the gate exists before cover production does (§7.10 owns the art later).
+- **Placement is enforced**: a paid chapter's master goes to the private bucket only; when `free_chapters` shrinks, publish deletes the stale public objects. `covers/…` uploads are refused unless the exact image (by sha256) carries a recorded approval (see _Covers_ below).
 - **Cost**: every request's cost is priced from `src/lib/pipeline/pricing.ts` (owner-updatable rates) and captured per item/asset in micro-dollars. A batch whose estimate exceeds `PIPELINE_COST_LIMIT_USD` is refused BEFORE it starts, naming estimate and limit.
 - **The first real title** (The Three Little Pigs, Jacobs 1890 — folk tale, null author) runs end to end on STAGING in both generation modes; the model × mode comparison, cost per finished minute and QA flag rate land in `docs/spikes/pipeline-cli-first-title.md`. Production stays unseeded by design.
 - The CLI is laptop-local by design (ffmpeg + node). C21 moves the same pure logic into Cloudflare Workflows; nothing under `src/` imports `pipeline/`, so the web app never grows.
+
+### Covers (add-story-covers, 2026-12-02)
+
+Covers are a separate track: a story publishes fine without one (the site shows the default card), and a cover can be added to a live story at any time.
+
+```bash
+# 1. Candidate. The first run writes the English visual brief; edit it in
+#    pipeline/work/$SLUG/cover-brief.en.json and run again (--redo) if a character is off.
+pnpm pipeline cover $SLUG --lang en               # ≈ $0.05; prints the image path, alt draft and checklist
+pnpm pipeline cover $SLUG --lang en --dry-run     # the full prompt + cost estimate, no calls
+pnpm pipeline cover $SLUG --lang en --redo        # a NEW candidate (v2…); the approved one stays live
+
+# 2. Look at pipeline/work/$SLUG/cover.en.v1.png against the printed trademark checklist.
+#    Edit the alt text in pipeline/work/$SLUG/cover.en.json if needed (≤125 characters).
+
+# 3. Approve. On a live language version this uploads and revalidates at once;
+#    otherwise `publish` places it with the version.
+pnpm pipeline cover $SLUG --lang en --approve --approved-by "Your Name"
+
+# Books: one cover per episode, in the book's style with the book's characters.
+pnpm pipeline cover $BOOK --lang en --episodes 1-5
+pnpm pipeline cover $BOOK --lang en --episodes 1-5 --approve --approved-by "Your Name"
+```
+
+- **Trademark checklist:** `pipeline/covers/<slug>.json` lists what the cover must not imitate (film costumes, colour schemes, poses). Write one before generating any tale with a famous adaptation; `status` warns when it is missing.
+- **Style:** `pipeline/styles/house.json` is the default. Changing its wording means bumping `version`. Approved covers are never regenerated silently; use `--redo` to move a story to the new version.
+- **Title spelling:** the generated title is read back and compared letter for letter, diacritics included. After two misspellings (`COVER_TITLE_RETRIES`) the pipeline generates a text-free picture and draws the title itself, and the output says "(title drawn in code)".
+- **Rollback:** set `cover_version` to NULL on the row and revalidate the page; the site falls back to the default card.
 
 ## Public-bucket CORS policy (`audio-cors`, 2026-11-27)
 

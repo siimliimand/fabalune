@@ -505,7 +505,7 @@ type Mp3Files = {
 	bedtime: { bytes: number; durationS: number };
 };
 
-function buildSeedSql(files: Mp3Files): string {
+function buildSeedSql(files: Mp3Files, mode: Mode): string {
 	// The seed is the only r2_key writer today — every key it writes is
 	// validated through the shared schema (add-content-model design decision
 	// 7). Throws with the schema's message on the first invalid key.
@@ -648,7 +648,30 @@ function buildSeedSql(files: Mp3Files): string {
 		`INSERT INTO story_cast (story_id, lang, character, voice_id) VALUES\n\t${castValues};`,
 		`INSERT INTO story_restrictions (story_id, lang, restricted_until) VALUES\n\t${restrictionValues};`,
 		"",
+		...coverFixtureSql(mode),
 	].join("\n");
+}
+
+/**
+ * LOCAL-ONLY cover fixtures (add-story-covers task 5.6): a published cover on
+ * the pigs tale, a book cover on Oz and an own cover on Oz episode 1 (episode
+ * 2 therefore falls back to the book cover; the sleepy train has none). The
+ * files are not uploaded — e2e asserts markup and URLs, never the pixels.
+ * STAGING gets NO cover_version on purpose: a version without a file would
+ * render a broken image, so staging covers come from the real pipeline.
+ */
+function coverFixtureSql(mode: Mode): string[] {
+	if (mode !== "local") {
+		return [];
+	}
+	const at = SEED_TIMESTAMP_MS;
+	return [
+		"-- local-only cover fixtures (never seeded on staging)",
+		`UPDATE story_i18n SET cover_version = 1, cover_alt = 'Three little pigs in front of their brick house', cover_approved_by = 'Seed Approver', cover_approved_at = ${at} WHERE story_id = ${sqlString(SEED_IDS.storyTale)} AND lang = 'en';`,
+		`UPDATE story_i18n SET cover_version = 2, cover_alt = 'Dorothy and Toto on the yellow brick road', cover_approved_by = 'Seed Approver', cover_approved_at = ${at} WHERE story_id = ${sqlString(SEED_IDS.storyBook)} AND lang = 'en';`,
+		`UPDATE chapter_i18n SET cover_version = 4, cover_alt = 'A cyclone lifting Dorothy''s house into the sky', cover_approved_by = 'Seed Approver', cover_approved_at = ${at} WHERE id = ${sqlString(SEED_IDS.chapterI18nBook1En)};`,
+		"",
+	];
 }
 
 // ---------------------------------------------------------------------------
@@ -802,10 +825,13 @@ async function main(): Promise<void> {
 		const sqlPath = join(tempDir, "seed.sql");
 		await writeFile(
 			sqlPath,
-			buildSeedSql({
-				main: { bytes: probe.bytes, durationS: probe.durationS },
-				bedtime: { bytes: bedtimeProbe.bytes, durationS: bedtimeProbe.durationS },
-			}),
+			buildSeedSql(
+				{
+					main: { bytes: probe.bytes, durationS: probe.durationS },
+					bedtime: { bytes: bedtimeProbe.bytes, durationS: bedtimeProbe.durationS },
+				},
+				options.mode,
+			),
 			"utf8",
 		);
 		await runWrangler(

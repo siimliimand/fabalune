@@ -57,8 +57,11 @@ const nextConfig: NextConfig = {
 			// 'none' (no framing -> no clickjacking), object-src 'none' (no
 			// plugin content), base-uri 'self' (no <base> hijacking),
 			// form-action 'self' (no off-site form posts) and the restricted
-			// img/media/connect sources: img-src data: only for framework
-			// inline images (e.g. blur placeholders, inline SVG favicons);
+			// img/media/connect sources: img-src data: for framework inline
+			// images (e.g. blur placeholders, inline SVG favicons) plus
+			// https://*.r2.dev for story covers, which are served from the R2
+			// public bucket (add-story-covers; found live on staging 2026-12-02:
+			// the cover <img> and the Media Session artwork were blocked);
 			// media-src: 'self' for PAID audio (same-origin /api/stream from the
 			// private bucket) plus https://*.r2.dev for FREE chapters — those
 			// 302-redirect to the R2 public bucket (design decision 11,
@@ -81,7 +84,7 @@ const nextConfig: NextConfig = {
 			{
 				key: "Content-Security-Policy",
 				value:
-					"default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://*.r2.dev; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+					"default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.r2.dev; media-src 'self' https://*.r2.dev; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
 			},
 		];
 
@@ -108,7 +111,7 @@ const nextConfig: NextConfig = {
 				{
 					key: "Content-Security-Policy",
 					value:
-						"default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://*.r2.dev; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+						"default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.r2.dev; media-src 'self' https://*.r2.dev; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
 				},
 			],
 		});

@@ -13,10 +13,13 @@ export async function DisclosureLabel({
 	editedBy,
 	reviewedBy,
 	policyHref,
+	hasCover = false,
 }: {
 	editedBy: string | null;
 	reviewedBy: string | null;
 	policyHref: string;
+	/** The page shows a cover: add the AI-illustration clause (add-story-covers 5.5). */
+	hasCover?: boolean;
 }) {
 	const t = await getTranslations("disclosure");
 	// PRODUCT.md's binding wording (refine-bedtime-ritual decision 8):
@@ -26,6 +29,7 @@ export async function DisclosureLabel({
 	return (
 		<p className="mt-2 text-xs text-neutral-500" data-testid="disclosure">
 			{editedBy ? t("retoldEditedBy", { name: editedBy }) : t("retold")} {t("narrated")}
+			{hasCover && ` ${t("illustration")}`}
 			{reviewedBy && (
 				<>
 					{" · "}

@@ -85,6 +85,53 @@ describe("chapterAudiobookNode", () => {
 	});
 });
 
+describe("cover image (add-story-covers 5.3)", () => {
+	const image = {
+		contentUrl: "https://pub-x.r2.dev/covers/en/oz-1200.webp?v=2",
+		caption: "Dorothy and Toto on the yellow brick road",
+	};
+	const audiobook = {
+		name: "Oz",
+		description: "d",
+		inLanguage: "en",
+		url: "https://fabaluna.com/en/stories/oz",
+		author: null,
+		durationSeconds: null,
+		isAccessibleForFree: true,
+	};
+
+	it("adds an ImageObject to the audiobook node when a cover is published", () => {
+		expect(audiobookNode({ ...audiobook, image }).image).toEqual({
+			"@type": "ImageObject",
+			contentUrl: image.contentUrl,
+			width: 1200,
+			height: 1200,
+			caption: image.caption,
+		});
+	});
+
+	it("omits the image field without a cover", () => {
+		expect("image" in audiobookNode({ ...audiobook, image: null })).toBe(false);
+		expect("image" in audiobookNode(audiobook)).toBe(false);
+	});
+
+	it("adds the resolved image to the chapter node and drops it from the JSON when absent", () => {
+		const input = {
+			name: "Ch 1",
+			partOf: { name: "Oz", url: "https://fabaluna.com/en/stories/oz" },
+			inLanguage: "en",
+			url: "https://fabaluna.com/en/stories/oz/1",
+			durationSeconds: null,
+			isAccessibleForFree: true,
+		};
+		expect(chapterAudiobookNode({ ...input, image }).image).toMatchObject({
+			"@type": "ImageObject",
+			width: 1200,
+		});
+		expect(serializeJsonLd(chapterAudiobookNode(input))).not.toContain("image");
+	});
+});
+
 describe("breadcrumbNode", () => {
 	it("positions items from 1 and absolutizes the hrefs", () => {
 		const node = breadcrumbNode("https://fabaluna.com", [

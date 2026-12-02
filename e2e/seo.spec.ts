@@ -37,7 +37,7 @@ async function jsonLdNodes(page: Page): Promise<Array<Record<string, unknown>>> 
 // Story page: canonical, hreflang, Open Graph, JSON-LD
 // ---------------------------------------------------------------------------
 
-test("the tale page declares canonical, hreflang self + x-default and the default card", async ({
+test("the tale page declares canonical, hreflang self + x-default and the cover card", async ({
 	page,
 }) => {
 	await page.goto(TALE_PATH);
@@ -55,12 +55,12 @@ test("the tale page declares canonical, hreflang self + x-default and the defaul
 		"content",
 		`${ORIGIN}${TALE_PATH}`,
 	);
-	// No pipeline cover exists (covers/ is a convention until §7.10): the
-	// preview image is the committed default card — the "No cover produced
-	// yet" scenario.
+	// The pigs tale has a published cover in the local seed (add-story-covers
+	// 5.6): the preview image is its versioned OG frame; the default card for
+	// a story without a cover is asserted in e2e/covers.spec.ts.
 	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 		"content",
-		`${ORIGIN}/og-default.png`,
+		`${ORIGIN}/covers/en/seed-the-three-little-pigs-og.jpg?v=1`,
 	);
 	await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
 		"content",

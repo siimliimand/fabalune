@@ -1,0 +1,8 @@
+{
+	"id": "house",
+	"version": 1,
+	"name": "Fabaluna house style: gouache storybook",
+	"prompt": "Hand-painted gouache and coloured pencil illustration with visible paper texture, soft natural daylight or warm dusk light, a muted warm palette of ochre, sage green, dusty blue and brick red, gentle rounded shapes, small European folk-art details in clothing and buildings, simple uncluttered backgrounds with soft depth, classic picture-book feel.",
+	"typography": "Hand-lettered storybook serif with slightly uneven ink edges, deep brick red or cream with a soft dark outline so it stays readable on the picture.",
+	"palette": ["#C9A15B", "#8FA58A", "#6E8CA8", "#A4553F"]
+}
