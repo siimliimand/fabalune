@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines the editorial rules (the "story bible") that every published text follows, so that each episode fits the bedtime slot, stays recognizable as the classic it retells, and tells parents honestly how it was made.
+
 ## Requirements
+
 ### Requirement: Tale length
 
 A tale SHALL be between 900 and 1,400 words. A text outside this range SHALL be flagged and SHALL require the owner's explicit approval before publication.
@@ -77,4 +79,3 @@ Every story page SHALL display a statement that the text is a public-domain clas
 
 - **WHEN** a visitor opens a story page that shows a cover
 - **THEN** the disclosure statement also says the illustration is AI-generated and reviewed by a person
-

@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines how a public-domain source becomes a published story: the ordered production steps, the points where a person must approve, and the guarantees that keep the process affordable and repeatable for a single operator.
+
 ## Requirements
+
 ### Requirement: Ordered steps with approvals
 
 The pipeline SHALL produce a story through these steps in order: source, retelling, localization, speaker script, voice generation, mastering, automatic quality check, human sign-off, publication. Localization and audio steps MUST NOT run before the English master text is approved.
@@ -233,4 +235,3 @@ Each story SHALL have a trademark checklist naming the designs its cover must no
 
 - **WHEN** the cover step runs for a story without a story-specific checklist
 - **THEN** the generic rules are applied and the status report warns that the checklist is missing
-

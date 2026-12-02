@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines how stories are found: by search engines, by AI assistants and in podcast applications. Pages must be fast, complete without scripts, stable in address, and honest about what they contain.
+
 ## Requirements
+
 ### Requirement: Complete server-rendered pages
 
 Every public story page SHALL deliver its full text, title, description and "about this tale" block in the initial HTML response. Public content MUST NOT depend on client-side scripts to appear.
@@ -185,4 +187,3 @@ When a story's language version has a published cover, its story page SHALL show
 
 - **WHEN** a newly approved cover replaces a published one
 - **THEN** the page, its preview image and its sitemap entry refer to the new image without waiting for caches of the old image to expire
-
