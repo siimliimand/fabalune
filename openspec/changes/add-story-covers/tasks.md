@@ -46,7 +46,7 @@
 - [x] 5b.2 `StoryCard` takes `cover` (url + alt or null). Catalog (`catalog-browser` payload), collection hub, related stories (`src/lib/stories.ts` mapping gains `coverVersion`/`coverAlt`) and home "More stories" pass it.
 - [x] 5b.3 Home tonight's story: the cover beside the details and player on wide screens, above them on phones, loaded eagerly.
 - [x] 5b.4 Tests: unit tests for the thumb URL and placeholder decision; e2e coverage of the catalog card with a cover (img, alt, lazy), the placeholder card (no img), and the tonight's-story cover.
-- [ ] 5b.5 Verify on staging (desktop + phone screenshots), then production deployed dark.
+- [x] 5b.5 Verify on staging (desktop + phone screenshots), then production deployed dark.
 
 ## 6. Verification, docs and close-out
 
