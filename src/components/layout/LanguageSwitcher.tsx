@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ENABLED_LANGUAGES, LANGUAGE_NAMES, type Lang } from "@/lib/languages";
 import { otherLanguageLinks, staticLanguagePaths } from "@/lib/seo/alternates";
-import { LanguageLinkSync } from "./LanguageLinkSync";
+import { LanguageLinks } from "./LanguageLinks";
 
 /**
  * The header's language control (add-language-switcher decisions 1–2): a
@@ -10,7 +10,7 @@ import { LanguageLinkSync } from "./LanguageLinkSync";
  * ISR pages before hydration. The summary shows the current language's code;
  * the panel lists the OTHER enabled languages (each named in its own
  * language, linked to that language's home — the layout cannot know the
- * current page's equivalent without going dynamic; LanguageLinkSync then
+ * current page's equivalent without going dynamic; LanguageLinks then
  * re-points them at the page's own translation) and "All languages" → the
  * chooser at `/`. Nothing is stored and nothing is guessed.
  *
@@ -28,20 +28,9 @@ export async function LanguageSwitcher({ lang }: { lang: Lang }) {
 				{lang.toUpperCase()}
 			</summary>
 			<ul className="absolute right-0 z-10 mt-1 w-48 rounded-lg border border-neutral-200 bg-white py-1 text-sm shadow-none">
-				{others.map((link) => (
-					<li key={link.lang}>
-						<Link
-							href={link.href}
-							hrefLang={link.lang}
-							data-language-link={link.lang}
-							data-home-href={link.href}
-							lang={link.lang}
-							className="flex min-h-11 items-center px-3 hover:bg-neutral-100"
-						>
-							{link.name}
-						</Link>
-					</li>
-				))}
+				<LanguageLinks
+					items={others.map((link) => ({ lang: link.lang, name: link.name, homeHref: link.href }))}
+				/>
 				<li className="mt-1 border-t border-neutral-200 pt-1">
 					<Link
 						href="/"
@@ -51,7 +40,6 @@ export async function LanguageSwitcher({ lang }: { lang: Lang }) {
 					</Link>
 				</li>
 			</ul>
-			<LanguageLinkSync />
 		</details>
 	);
 }
