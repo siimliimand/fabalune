@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines the listening experience. The player is used at bedtime, usually on a phone with the screen off, by a parent who wants the story to end quietly and the device to stay out of the child's attention.
+
 ## Requirements
+
 ### Requirement: Locked-screen playback
 
 Audio SHALL continue playing when the device screen is locked or the browser is in the background, and the device's lock screen SHALL show the story title, cover and controls for play, pause and seeking.
@@ -195,4 +197,3 @@ When a finished narration exists, the player SHALL show its length before the li
 
 - **WHEN** a visitor opens a page whose episode has a finished narration and has not pressed play
 - **THEN** the player shows the narration's length and no audio file has been downloaded
-

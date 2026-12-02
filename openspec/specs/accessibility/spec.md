@@ -1,8 +1,11 @@
 # accessibility Specification
 
 ## Purpose
+
 TBD - created by archiving change fix-design-review-findings. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Text contrast
 
 All text on public pages SHALL meet a contrast ratio of at least 4.5:1 against its background, and large text at least 3:1, in both the daylight and the bedtime presentation, measured on the colours as finally rendered (including any dimming). This includes secondary text such as story details, the AI-narration disclosure, provenance lines and the footer. Text drawn inside a cover placeholder SHALL meet the same ratio against the placeholder.
@@ -49,4 +52,3 @@ Every link and control on public pages SHALL offer an activation area of at leas
 
 - **WHEN** a story page is shown at a phone width
 - **THEN** each breadcrumb link, the "also in another language" link and each footer link has an activation area of at least 44 by 44 pixels or the required spacing
-

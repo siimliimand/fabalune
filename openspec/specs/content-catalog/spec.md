@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines what may be published on Fabaluna: classic stories derived from verified public-domain sources, their two types (tale and book), their legal provenance, and the states a story passes through before visitors can see it.
+
 ## Requirements
+
 ### Requirement: Public-domain sources only
 
 Every story SHALL be derived from a work listed in the verified public-domain catalog, and the system SHALL record its source collection, source reference and public-domain notes before the story can be published.
@@ -211,4 +213,3 @@ Every story listing (the catalog, collection pages, a story page's related stori
 
 - **WHEN** the home page highlights a tonight's story that has a published cover
 - **THEN** the cover is shown with the highlight, alongside its details and player
-
