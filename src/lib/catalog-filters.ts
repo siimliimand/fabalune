@@ -44,6 +44,9 @@ export type FilterableStory = {
 	ageMax: number;
 	totalMinutes: number | null;
 	collections: Array<{ slug: string; name: string }>;
+	/** The 512 cover URL (null → placeholder tile) and its alt text (add-story-covers decision 11). */
+	coverSrc: string | null;
+	coverAlt: string;
 };
 
 /**

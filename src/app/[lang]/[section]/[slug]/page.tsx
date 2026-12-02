@@ -16,7 +16,7 @@ import { StoryCard } from "@/components/story/StoryCard";
 import { displayMinutes } from "@/db/queries/content";
 import type { Lang } from "@/lib/languages";
 import { isLang } from "@/lib/languages";
-import { coverUrlsFor, resolvePublishedCover } from "@/lib/player/artwork";
+import { coverUrlsFor, listingCover, resolvePublishedCover } from "@/lib/player/artwork";
 import { getPublicAudioBaseUrl, resolveCoverOgUrl } from "@/lib/player/artwork-server";
 import { getPlayerStrings } from "@/lib/player/page-strings";
 import { resolveSection, sectionPath } from "@/lib/sections";
@@ -168,8 +168,9 @@ async function StoryOrBook({
 	const pageHref = `${storiesBase}/${slug}`;
 	// The published cover (own story_i18n cover or none), as URLs; null → no
 	// image element, no JSON-LD image, default card.
+	const coverBase = await getPublicAudioBaseUrl();
 	const coverUrls = coverUrlsFor(
-		await getPublicAudioBaseUrl(),
+		coverBase,
 		resolvePublishedCover({ lang, slug, fallbackAlt: page.i18n.title, story: page.i18n }),
 	);
 
@@ -365,6 +366,7 @@ async function StoryOrBook({
 									ageMin={entry.ageMin}
 									ageMax={entry.ageMax}
 									totalMinutes={entry.totalMinutes}
+									cover={listingCover(coverBase, lang, entry.slug, entry, entry.title)}
 								/>
 							</li>
 						))}
@@ -382,6 +384,7 @@ async function CollectionHub({ lang, slug }: { lang: Lang; slug: string }) {
 	}
 	const t = await getTranslations("story");
 	const storiesBase = sectionPath(lang, "stories");
+	const coverBase = await getPublicAudioBaseUrl();
 
 	return (
 		<div className="py-4">
@@ -410,6 +413,13 @@ async function CollectionHub({ lang, slug }: { lang: Lang; slug: string }) {
 									ageMin={entry.story.ageMin}
 									ageMax={entry.story.ageMax}
 									totalMinutes={entry.totalMinutes}
+									cover={listingCover(
+										coverBase,
+										lang,
+										entry.i18n.slug,
+										entry.i18n,
+										entry.i18n.title,
+									)}
 								/>
 							</li>
 						))}

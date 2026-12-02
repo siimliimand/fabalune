@@ -171,3 +171,41 @@ test("the CSP lets images load from the public bucket host", async ({ request })
 		expect(cspSources(csp, "img-src"), `${path} img-src`).toEqual(expect.arrayContaining(media));
 	}
 });
+
+// Covers in listings (add-story-covers decision 11, content-catalog "Covers
+// in story listings"): cards show the 512 cover (lazy) or the placeholder
+// tile; tonight's story shows its cover eagerly.
+test("the catalog shows covers on cards and the placeholder without one", async ({ page }) => {
+	await page.goto("/en/stories");
+	const pigsCard = page.locator("li", { has: page.locator(`a[href="${PIGS}"]`) });
+	const thumb = pigsCard.getByTestId("cover-thumb");
+	await expect(thumb).toHaveAttribute(
+		"src",
+		`${ORIGIN}/covers/en/seed-the-three-little-pigs-512.webp?v=1`,
+	);
+	await expect(thumb).toHaveAttribute("loading", "lazy");
+	expect(await thumb.getAttribute("alt")).toBeTruthy();
+
+	const trainCard = page.locator("li", { has: page.locator(`a[href="${TRAIN}"]`) });
+	await expect(trainCard.getByTestId("cover-thumb")).toHaveCount(0);
+	await expect(trainCard.getByTestId("cover-placeholder")).toHaveAttribute("aria-hidden", "true");
+});
+
+test("tonight's story and the home cards carry a cover or the placeholder", async ({ page }) => {
+	await page.goto("/en");
+	const tonight = page.locator("section[aria-labelledby='tonights-story']");
+	const tonightCover = tonight.locator(
+		"[data-testid='cover-thumb'], [data-testid='cover-placeholder']",
+	);
+	await expect(tonightCover).toHaveCount(1);
+	if ((await tonight.getByTestId("cover-thumb").count()) > 0) {
+		await expect(tonight.getByTestId("cover-thumb")).toHaveAttribute("loading", "eager");
+	}
+	const cards = page.locator("section[aria-labelledby='highlights'] li");
+	const count = await cards.count();
+	for (let i = 0; i < count; i++) {
+		await expect(
+			cards.nth(i).locator("[data-testid='cover-thumb'], [data-testid='cover-placeholder']"),
+		).toHaveCount(1);
+	}
+});

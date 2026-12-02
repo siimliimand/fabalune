@@ -22,6 +22,7 @@ Every story page, link preview, podcast episode and lock screen currently falls 
   - in the page's structured data as an image object;
   - in the language sitemap as an image entry.
   - Open Graph and the player artwork switch from "the file exists in the bucket" to "the published record says a cover exists". The default card stays the fallback.
+- **Covers in listings:** the catalog, collection pages, related stories and the home page show each story's cover on its card, and tonight's story shows its cover. A coverless story gets a placeholder tile.
 - **Disclosure:** pages that show an AI cover say so in the existing disclosure label.
 - **Image provider:** OpenRouter, model `openai/gpt-image-2.6-sunburst`. Its cost is recorded like every other provider call and counts toward the story's cost limit.
 
@@ -32,6 +33,9 @@ Every story page, link preview, podcast episode and lock screen currently falls 
 _None._ Covers extend existing capabilities.
 
 ### Modified Capabilities
+
+- `content-catalog`:
+  - **ADD** Covers in story listings: the cover on every story card and on tonight's story, with a placeholder for stories without one and lazy loading below the first screen.
 
 - `content-pipeline`:
   - **ADD** Cover production: a cover step that may run once the language's text is approved and never blocks text or audio publication. It covers the title and author line in the image, the exact-title check with fallback, and a series style per story.

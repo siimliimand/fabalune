@@ -33,7 +33,6 @@ The pipeline already uses OpenRouter for text: `pipeline/providers/llm.ts` reads
 
 **Non-Goals:**
 
-- Covers in catalog and collection list cards. The 512 size is ready for them, but the card redesign is a separate change.
 - `itunes:image` on each podcast item. The 1400 JPEG is produced so a later change can adopt it.
 - A YouTube 16:9 frame (the YouTube test builds its own frame from the square).
 - An admin UI for approval. The CLI only, as with every other approval today; `add-admin-content-ui` can add one later.
@@ -153,6 +152,21 @@ _Alternative:_ versioned file names (`<slug>-v2-512.webp`). Rejected: they break
 ### 10. Disclosure label
 
 The existing label component gets a cover clause, shown only when `cover_version` is set: "Illustration generated with AI and reviewed by a person". The string is translated in every UI language file. The approver's name is deliberately not shown, because the label already names the editor.
+
+### 11. Covers in listings (added 2026-12-02 at the owner's request)
+
+Story cards appear in the catalog, collection pages, related stories and the home page's "More stories". Each card shows the cover above its text. The home page's tonight's story shows the cover beside its text and player on wide screens, and above them on phones.
+
+- **Image file:** the 512 WebP, versioned with `?v=` like everywhere else.
+- **Loading:** card images use `loading="lazy"`. The tonight's-story cover is above the fold, so it loads eagerly.
+- **One component:** a single `CoverThumb` serves both the server `StoryCard` and the client catalog browser. It is plain markup with no hooks.
+- **Alt text:**
+  - a card image uses the approved alt text, and it is not a separate link, because the card title already links to the story;
+  - the placeholder is `aria-hidden`.
+- **Placeholder:** a story without a published cover gets a square tile in the house palette with the story's title set in the serif. The grid stays even, and no image request is made.
+- **Data:** cards read `coverVersion`/`coverAlt` from the rows the listings already load (full `story_i18n` rows; the related-stories mapping gains the two fields). No new query.
+
+_Alternative:_ no image for coverless stories. Rejected: it leaves uneven rows, and most of the catalog will be coverless while covers roll out.
 
 ## Risks / Trade-offs
 

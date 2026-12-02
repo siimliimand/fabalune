@@ -4,6 +4,8 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CatalogBrowser, type CatalogBrowserStrings } from "@/components/story/catalog-browser";
 import { isLang } from "@/lib/languages";
 import { LENGTH_BUCKET_THRESHOLDS } from "@/lib/length-buckets";
+import { listingCover } from "@/lib/player/artwork";
+import { getPublicAudioBaseUrl } from "@/lib/player/artwork-server";
 import { resolveSection, sectionPath } from "@/lib/sections";
 import { sectionLanguagePaths, socialMetadata } from "@/lib/seo/page-metadata";
 import { getSiteUrl } from "@/lib/seo/site-url-server";
@@ -65,10 +67,11 @@ export default async function SectionPage({
 		notFound();
 	}
 
-	const [page, t, storyT] = await Promise.all([
+	const [page, t, storyT, coverBase] = await Promise.all([
 		getCatalogPage(lang),
 		getTranslations("catalog"),
 		getTranslations("story"),
+		getPublicAudioBaseUrl(),
 	]);
 
 	// The client component's payload: plain, serializable, filter-shaped.
@@ -81,6 +84,9 @@ export default async function SectionPage({
 		ageMax: entry.story.ageMax,
 		totalMinutes: entry.totalMinutes,
 		collections: entry.collections,
+		...(({ src, alt }) => ({ coverSrc: src, coverAlt: alt }))(
+			listingCover(coverBase, lang, entry.i18n.slug, entry.i18n, entry.i18n.title),
+		),
 	}));
 	const collections = page.collections.map((collection) => ({
 		slug: collection.i18n.slug,

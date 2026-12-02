@@ -19,6 +19,8 @@ function story(overrides: Partial<FilterableStory> = {}): FilterableStory {
 		ageMax: 8,
 		totalMinutes: 7,
 		collections: [],
+		coverSrc: null,
+		coverAlt: "Story",
 		...overrides,
 	};
 }

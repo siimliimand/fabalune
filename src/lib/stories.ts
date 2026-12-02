@@ -118,6 +118,9 @@ export type StoryPage = {
 		ageMin: number;
 		ageMax: number;
 		totalMinutes: number | null;
+		/** The listing card's cover (add-story-covers decision 11). */
+		coverVersion: number | null;
+		coverAlt: string | null;
 	}>;
 };
 
@@ -234,6 +237,8 @@ async function relatedStories(
 				ageMin: entry.story.ageMin,
 				ageMax: entry.story.ageMax,
 				totalMinutes: entry.totalMinutes,
+				coverVersion: entry.i18n.coverVersion,
+				coverAlt: entry.i18n.coverAlt,
 			});
 			if (byId.size >= RELATED_STORIES_CAP) {
 				return [...byId.values()];

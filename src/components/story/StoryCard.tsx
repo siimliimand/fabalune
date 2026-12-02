@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { CoverThumb } from "./CoverThumb";
 
 /** Props of one catalog/home card (primitives only — pages map the rows). */
 export type StoryCardProps = {
@@ -10,6 +11,8 @@ export type StoryCardProps = {
 	ageMin: number;
 	ageMax: number;
 	totalMinutes: number | null;
+	/** The 512 cover URL (null → placeholder tile) and its alt text (add-story-covers decision 11). */
+	cover: { src: string | null; alt: string };
 };
 
 /**
@@ -25,11 +28,13 @@ export async function StoryCard({
 	ageMin,
 	ageMax,
 	totalMinutes,
+	cover,
 }: StoryCardProps) {
 	const t = await getTranslations("story");
 	const isTale = type === "tale";
 	return (
 		<article className="rounded-lg border border-neutral-200 p-4 transition-colors hover:border-neutral-400">
+			<CoverThumb src={cover.src} alt={cover.alt} title={title} className="mb-3" />
 			<h3 className="font-semibold">
 				<Link href={href} className="hover:underline">
 					{title}

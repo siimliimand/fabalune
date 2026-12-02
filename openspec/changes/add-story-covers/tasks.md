@@ -40,6 +40,14 @@
 - [x] 5.5 `DisclosureLabel`: the AI-illustration clause when a cover is shown. Add the strings to every UI language file (`en.json`, `de.json`, …).
 - [x] 5.6 Tests: unit tests for URLs, JSON-LD and sitemap; e2e coverage of a seeded story with a cover (img + alt, og:image, JSON-LD image, sitemap image) one without (none of these, default card), and an episode with and without its own cover (the book-cover fallback). Give one staging seed story a cover.
 
+## 5b. Covers in listings (added 2026-12-02)
+
+- [x] 5b.1 `CoverThumb` component (plain markup, works in server and client components): the 512 WebP with alt text, lazy by default with an eager option, and a placeholder tile in the house palette (title in serif, `aria-hidden`) when there is no cover.
+- [x] 5b.2 `StoryCard` takes `cover` (url + alt or null). Catalog (`catalog-browser` payload), collection hub, related stories (`src/lib/stories.ts` mapping gains `coverVersion`/`coverAlt`) and home "More stories" pass it.
+- [x] 5b.3 Home tonight's story: the cover beside the details and player on wide screens, above them on phones, loaded eagerly.
+- [x] 5b.4 Tests: unit tests for the thumb URL and placeholder decision; e2e coverage of the catalog card with a cover (img, alt, lazy), the placeholder card (no img), and the tonight's-story cover.
+- [ ] 5b.5 Verify on staging (desktop + phone screenshots), then production deployed dark.
+
 ## 6. Verification, docs and close-out
 
 - [ ] 6.1 Produce, approve and publish the hansel-and-gretel `en` cover on staging, then production. Produce and approve covers for episodes 1–2 of one book on staging. Check the page, the Open Graph card (a real link-preview check with the title fully visible), the lock-screen artwork, JSON-LD (Rich Results test) and the sitemap. Record the evidence in `docs/spikes/cover-provider-verification.md`.

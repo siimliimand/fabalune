@@ -4,6 +4,7 @@ import {
 	coverOgUrl,
 	coverUrl,
 	coverUrlsFor,
+	listingCover,
 	resolvePublishedCover,
 } from "../../src/lib/player/artwork";
 
@@ -155,5 +156,43 @@ describe("coverUrlsFor", () => {
 		expect(
 			coverUrlsFor(null, { lang: "en", slug: "oz", episode: null, version: 1, alt: "x" }),
 		).toBeNull();
+	});
+});
+
+describe("listingCover (add-story-covers decision 11)", () => {
+	const base = "https://pub-x.r2.dev";
+
+	it("is the versioned 512 WebP with the approved alt text", () => {
+		expect(
+			listingCover(
+				base,
+				"en",
+				"snow-white",
+				{ coverVersion: 2, coverAlt: "Snow White at the table" },
+				"Snow White",
+			),
+		).toEqual({
+			src: "https://pub-x.r2.dev/covers/en/snow-white-512.webp?v=2",
+			alt: "Snow White at the table",
+		});
+	});
+
+	it("has no src (placeholder tile) without a published cover or a base", () => {
+		expect(
+			listingCover(base, "en", "snow-white", { coverVersion: null, coverAlt: null }, "Snow White"),
+		).toEqual({
+			src: null,
+			alt: "Snow White",
+		});
+		expect(
+			listingCover(null, "en", "snow-white", { coverVersion: 1, coverAlt: "x" }, "Snow White").src,
+		).toBeNull();
+	});
+
+	it("falls back to the title when a published cover has no alt", () => {
+		expect(
+			listingCover(base, "de", "rotkaeppchen", { coverVersion: 1, coverAlt: "  " }, "Rotkäppchen")
+				.alt,
+		).toBe("Rotkäppchen");
 	});
 });

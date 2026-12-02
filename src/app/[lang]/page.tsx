@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Player } from "@/components/player/Player";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { CoverThumb } from "@/components/story/CoverThumb";
 import { StoryCard } from "@/components/story/StoryCard";
 import { isLang } from "@/lib/languages";
-import { coverUrl } from "@/lib/player/artwork";
+import { coverUrl, listingCover } from "@/lib/player/artwork";
 import { getPublicAudioBaseUrl } from "@/lib/player/artwork-server";
 import { getPlayerStrings } from "@/lib/player/page-strings";
 import { sectionPath } from "@/lib/sections";
@@ -66,11 +67,12 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 	}
 	setRequestLocale(lang);
 
-	const [home, t, story, origin] = await Promise.all([
+	const [home, t, story, origin, coverBase] = await Promise.all([
 		getHomePage(lang),
 		getTranslations("home"),
 		getTranslations("story"),
 		getSiteUrl(),
+		getPublicAudioBaseUrl(),
 	]);
 	const storiesBase = sectionPath(lang, "stories");
 	const tonightHref = home.tonightsStory ? `${storiesBase}/${home.tonightsStory.i18n.slug}` : null;
@@ -96,66 +98,84 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 					    surface in daylight. Duration leads the meta line —
 					    "is this the right length for tonight" is the decision
 					    this card exists for. */}
-					<div className="tonight-card mt-3 rounded-lg border p-5">
-						<h2 className="text-2xl font-semibold leading-tight tracking-tight">
-							<Link href={tonightHref ?? storiesBase} className="hover:underline">
-								{home.tonightsStory.i18n.title}
-							</Link>
-						</h2>
-						<p className="mt-2 text-sm text-neutral-600">
-							{home.tonightsStory.totalMinutes !== null && (
-								<>
-									{story("minutesApprox", { minutes: home.tonightsStory.totalMinutes })}
-									{" · "}
-								</>
-							)}
-							{home.tonightsStory.story.type === "tale" ? story("typeTale") : story("typeBook")}
-							{" · "}
-							{story("ages", {
-								min: home.tonightsStory.story.ageMin,
-								max: home.tonightsStory.story.ageMax,
-							})}
-						</p>
-						<p className="mt-2 text-sm text-neutral-700">{home.tonightsStory.i18n.summary}</p>
-						{/* Tonight's tale plays HERE (refine-bedtime-ritual decision 1,
+					<div className="tonight-card mt-3 rounded-lg border p-5 sm:flex sm:items-start sm:gap-5">
+						{/* The cover (add-story-covers decision 11): above the details
+						    on phones, beside them from `sm` up. Eager — it is the
+						    first picture on the page. Placeholder tile when none. */}
+						<div className="mb-4 sm:mb-0 sm:w-56 sm:shrink-0">
+							<CoverThumb
+								{...listingCover(
+									coverBase,
+									lang,
+									home.tonightsStory.i18n.slug,
+									home.tonightsStory.i18n,
+									home.tonightsStory.i18n.title,
+								)}
+								title={home.tonightsStory.i18n.title}
+								eager
+							/>
+						</div>
+						<div className="min-w-0 sm:flex-1">
+							<h2 className="text-2xl font-semibold leading-tight tracking-tight">
+								<Link href={tonightHref ?? storiesBase} className="hover:underline">
+									{home.tonightsStory.i18n.title}
+								</Link>
+							</h2>
+							<p className="mt-2 text-sm text-neutral-600">
+								{home.tonightsStory.totalMinutes !== null && (
+									<>
+										{story("minutesApprox", { minutes: home.tonightsStory.totalMinutes })}
+										{" · "}
+									</>
+								)}
+								{home.tonightsStory.story.type === "tale" ? story("typeTale") : story("typeBook")}
+								{" · "}
+								{story("ages", {
+									min: home.tonightsStory.story.ageMin,
+									max: home.tonightsStory.story.ageMax,
+								})}
+							</p>
+							<p className="mt-2 text-sm text-neutral-700">{home.tonightsStory.i18n.summary}</p>
+							{/* Tonight's tale plays HERE (refine-bedtime-ritual decision 1,
 						    content-catalog "Tonight's story played in place"): the tap
 						    is the gesture, play() runs in this document — a deep link
 						    that autoplays after navigating fails on iOS Safari (C07).
 						    Text first still holds: preload="none", nothing is fetched
 						    before the press. Without a ready narration the card keeps
 						    its link to the story page. */}
-						{playback && tonightHref ? (
-							<div className="mt-3">
-								<Player
-									assetId={playback.audio.id}
-									chapterId={playback.chapterId}
-									chapterI18nId={playback.chapterI18nId}
-									title={home.tonightsStory.i18n.title}
-									storyTitle={home.tonightsStory.i18n.title}
-									label={`${story("listen")}: ${home.tonightsStory.i18n.title}`}
-									nextHref={null}
-									lockedNextHref={null}
-									artworkUrl={coverUrl(
-										await getPublicAudioBaseUrl(),
-										lang,
-										home.tonightsStory.i18n.slug,
-										home.tonightsStory.i18n.coverVersion,
-									)}
-									strings={await getPlayerStrings()}
-									durationS={playback.audio.durationS}
-									endPresentation="goodnight"
-								/>
-							</div>
-						) : (
-							tonightHref && (
-								<Link
-									href={tonightHref}
-									className="mt-4 inline-flex min-h-11 items-center rounded border border-neutral-900 bg-neutral-900 px-4 text-sm font-medium text-white transition-colors hover:bg-neutral-700"
-								>
-									{t("listen")}
-								</Link>
-							)
-						)}
+							{playback && tonightHref ? (
+								<div className="mt-3">
+									<Player
+										assetId={playback.audio.id}
+										chapterId={playback.chapterId}
+										chapterI18nId={playback.chapterI18nId}
+										title={home.tonightsStory.i18n.title}
+										storyTitle={home.tonightsStory.i18n.title}
+										label={`${story("listen")}: ${home.tonightsStory.i18n.title}`}
+										nextHref={null}
+										lockedNextHref={null}
+										artworkUrl={coverUrl(
+											coverBase,
+											lang,
+											home.tonightsStory.i18n.slug,
+											home.tonightsStory.i18n.coverVersion,
+										)}
+										strings={await getPlayerStrings()}
+										durationS={playback.audio.durationS}
+										endPresentation="goodnight"
+									/>
+								</div>
+							) : (
+								tonightHref && (
+									<Link
+										href={tonightHref}
+										className="mt-4 inline-flex min-h-11 items-center rounded border border-neutral-900 bg-neutral-900 px-4 text-sm font-medium text-white transition-colors hover:bg-neutral-700"
+									>
+										{t("listen")}
+									</Link>
+								)
+							)}
+						</div>
 					</div>
 				</section>
 			) : (
@@ -186,6 +206,13 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 									ageMin={entry.story.ageMin}
 									ageMax={entry.story.ageMax}
 									totalMinutes={entry.totalMinutes}
+									cover={listingCover(
+										coverBase,
+										lang,
+										entry.i18n.slug,
+										entry.i18n,
+										entry.i18n.title,
+									)}
 								/>
 							</li>
 						))}

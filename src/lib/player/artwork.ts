@@ -241,3 +241,21 @@ export function coverUrlsFor(
 	}
 	return { large, og, artwork, alt: cover.alt };
 }
+
+/**
+ * A listing card's cover (add-story-covers decision 11): the versioned 512
+ * WebP and its approved alt text, or `src: null` (placeholder tile) when no
+ * cover is published or the base is unconfigured.
+ */
+export function listingCover(
+	publicAudioBaseUrl: string | null | undefined,
+	lang: string,
+	slug: string,
+	fields: { coverVersion: number | null; coverAlt: string | null },
+	fallbackAlt: string,
+): { src: string | null; alt: string } {
+	const src = coverAssetUrl(publicAudioBaseUrl, lang, slug, "512", {
+		version: fields.coverVersion,
+	});
+	return { src, alt: fields.coverAlt?.trim() || fallbackAlt };
+}

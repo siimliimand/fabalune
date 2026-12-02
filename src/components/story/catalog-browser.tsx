@@ -8,6 +8,7 @@ import {
 	filterStories,
 	isFilterEmpty,
 } from "@/lib/catalog-filters";
+import { CoverThumb } from "./CoverThumb";
 
 /**
  * The catalog's interactive layer (task 3.2, design decision 4): the page
@@ -241,6 +242,12 @@ export function CatalogBrowser({
 							key={story.slug}
 							className="rounded-lg border border-neutral-200 p-4 transition-colors hover:border-neutral-400"
 						>
+							<CoverThumb
+								src={story.coverSrc}
+								alt={story.coverAlt}
+								title={story.title}
+								className="mb-3"
+							/>
 							<h2 className="font-semibold">
 								<Link href={`${storyBasePath}/${story.slug}`} className="hover:underline">
 									{story.title}
