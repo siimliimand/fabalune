@@ -22,15 +22,24 @@ export function LanguageLinks({ items }: { items: readonly LanguageLinkItem[] })
 	const pathname = usePathname();
 	const [targets, setTargets] = useState<Record<string, string>>({});
 
+	// Next streams a client navigation's metadata into <head> after the
+	// page renders, so a one-time read can still see the previous page's (or
+	// no) alternates: re-read whenever <head> changes, and on navigation.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: re-read the head on every navigation
 	useEffect(() => {
-		const next: Record<string, string> = {};
-		for (const link of document.head.querySelectorAll<HTMLLinkElement>(
-			'link[rel="alternate"][hreflang]',
-		)) {
-			next[link.hreflang] = new URL(link.href).pathname;
-		}
-		setTargets(next);
+		const read = () => {
+			const next: Record<string, string> = {};
+			for (const link of document.head.querySelectorAll<HTMLLinkElement>(
+				'link[rel="alternate"][hreflang]',
+			)) {
+				next[link.hreflang] = new URL(link.href).pathname;
+			}
+			setTargets((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+		};
+		read();
+		const observer = new MutationObserver(read);
+		observer.observe(document.head, { childList: true, subtree: true, attributes: true });
+		return () => observer.disconnect();
 	}, [pathname]);
 
 	return (
