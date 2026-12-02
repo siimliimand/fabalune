@@ -28,7 +28,7 @@
 ## 5. Docs and rollout
 
 - [x] 5.1 `pipeline/README.md`, `docs/owner-runbook.md` (bookends approval, preparing the music track), `docs/implementation-plan.md` (§9.2 rows, §10 row), `docs/status-log.md`
-- [ ] 5.2 Deploy site code to staging and production (DARK, no `ALLOW_INDEXING`)
-- [ ] 5.3 Owner: choose the music track and confirm its licence; prepare it with `pnpm pipeline music`; deploy
+- [x] 5.2 Deploy site code to staging and production (DARK, no `ALLOW_INDEXING`)
+- [x] 5.3 Owner: choose the music track and confirm its licence; prepare it with `pnpm pipeline music`; deploy
 - [ ] 5.4 Staging: re-render the staged titles with bookends (bookends → approve → voice → master → qa → sign-off → publish); verify in a browser (music after the story, choice, stop music)
 - [ ] 5.5 Production: re-render and republish Hansel and Gretel (en); iPhone lock-screen check of the music in the device checklist (C13 5.4)
