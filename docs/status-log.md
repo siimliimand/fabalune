@@ -87,3 +87,4 @@ Task 2.3 (the change's last open item) resolved by OWNER DECISION: the browser u
   - Real staging run: the-three-little-pigs `en` v1 passed the title check first try, cost $0.0479, awaiting the owner's approval.
 - **House style approved by the owner on 2026-12-02**, based on the-three-little-pigs v1 render.
 - **Open:** 6.1 (staging migration + deploy, owner approves covers, production), 6.3 close-out.
+- **Production covers live (2026-12-02):** production deployed dark (a77c78ea, migration 0008). 10 covers (5 tales × en/de, $0.48) approved by the owner (Sandman `en`, Sandmann `de`) and published; all 10 pages verified in Chromium (image, OG, JSON-LD, label, image sitemap, 0 CSP violations). Remaining for archive: book-episode covers on staging, the Rich Results test, the lock-screen device check.

@@ -67,3 +67,17 @@ At the worst case of 3 attempts, that is about $0.14 per cover. A 20-episode boo
 - **Cause:** the page CSP had `img-src 'self' data:`, while covers are served from the R2 public bucket (`https://*.r2.dev`), the host `media-src` already allowed for free audio. The same rule also blocked the lock-screen (Media Session) artwork. Local e2e could not catch it, because locally the bucket is same-origin.
 - **Fix:** `img-src 'self' data: https://*.r2.dev` in both CSP rules in `next.config.ts`. Regression test: `e2e/covers.spec.ts` "the CSP lets images load from the public bucket host" (every https host in `media-src` must also be in `img-src`).
 - **Verified:** redeployed staging (version a3aa530e). In headless Chromium the cover loads at 1200×1200 with no CSP violations.
+
+## Production (task 6.1, 2026-12-02)
+
+- **Deploy:** production deployed DARK (no `ALLOW_INDEXING`; `X-Robots-Tag: noindex, nofollow` and robots `Disallow: /` re-checked) as version a77c78ea, with migration 0008 applied to `fabaluna-db`.
+- **Covers:** 10 generated, one per live version: hansel-and-gretel, little-red-riding-hood, cinderella, snow-white and snow-white-and-rose-red, each in `en` and `de`.
+  - Every title passed on the first attempt (Hänsel, Rotkäppchen, Aschenputtel, Schneewittchen and Schneeweißchen spelled exactly). Total $0.48.
+  - The German run first failed: the hand-bootstrapped de manifests had no `localize` step. Fixed in 2203775, which accepts a live D1 version as approved text.
+  - Six alt drafts were over 125 characters and were shortened by hand; the step now flags long drafts when it generates them.
+- **Approval:** the owner reviewed all 10, including the Cinderella grave and the Snow White dwarfs, and approved them. Recorded as Sandman (`en`) and Sandmann (`de`).
+- **Check:** Chromium at 1440×960 on every page. The cover renders at 1200px natural width, `og:image` is the cover card, JSON-LD carries the ImageObject, the AI-illustration label is present, and there are 0 CSP violations. `/en/sitemap.xml` and `/de/sitemap.xml` each list 5 `<image:loc>`.
+- **Still open:**
+  - book-episode covers (staging);
+  - the Google Rich Results test;
+  - the lock-screen artwork on a physical device.
