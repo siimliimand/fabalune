@@ -57,4 +57,4 @@
 
 - [x] 9.1 `pnpm check` (typecheck, lint, tests, edge-runtime, bundle-size) and build green
 - [x] 9.2 (local workerd preview — staging is red from the swept commit 41161e0) impeccable detect on `/en`, `/de`, a story, sign-in and a 404 at 390×844 and 1440×900, daylight and bedtime; no contrast findings; screenshots before/after for the owner
-- [ ] 9.3 After deploy: re-run `/impeccable critique` on the site and append the result to `docs/status-log.md`
+- [x] 9.3 After deploy: re-run `/impeccable critique` on the site and append the result to `docs/status-log.md`

@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines what may be published on Fabaluna: classic stories derived from verified public-domain sources, their two types (tale and book), their legal provenance, and the states a story passes through before visitors can see it.
-
 ## Requirements
-
 ### Requirement: Public-domain sources only
 
 Every story SHALL be derived from a work listed in the verified public-domain catalog, and the system SHALL record its source collection, source reference and public-domain notes before the story can be published.
@@ -101,7 +99,12 @@ The system SHALL support grouping published stories into collections, such as an
 
 ### Requirement: Catalog browsing
 
-The catalog page of a language SHALL list every published story of that language and SHALL offer filters by story type, collection, recommended age and estimated listening length. An age filter SHALL match a story whose recommended age range overlaps the requested window. Only published language versions that are not market-restricted MUST appear.
+The catalog page of a language SHALL list every published story of that language and SHALL offer filters by story type, collection, recommended age and estimated listening length once the language has at least 20 published stories; below that, the filters SHALL NOT be shown and the full list is the catalog. An age filter SHALL match a story whose recommended age range overlaps the requested window. Only published language versions that are not market-restricted MUST appear. The type filter and the catalog's descriptive text SHALL mention only story types that have at least one published story in that language. When a combination of filters matches no story, the catalog SHALL say so and SHALL offer a single action that clears every filter.
+
+#### Scenario: Small catalog
+
+- **WHEN** a language has fewer than 20 published stories
+- **THEN** its catalog lists them all and shows no filter controls
 
 #### Scenario: Age overlap
 
@@ -117,6 +120,16 @@ The catalog page of a language SHALL list every published story of that language
 
 - **WHEN** the catalog is filtered by an estimated listening length
 - **THEN** stories are matched by their total estimated listening minutes in that language, and stories without an estimate are excluded from a length-filtered listing
+
+#### Scenario: Only existing types offered
+
+- **WHEN** a language has published tales but no published books
+- **THEN** neither the type filter nor the catalog's descriptive text mentions books
+
+#### Scenario: No results
+
+- **WHEN** the chosen filters match no published story
+- **THEN** the catalog states that nothing matches and offers one action that clears all filters and shows the full list again
 
 ### Requirement: Story addresses
 
@@ -139,12 +152,17 @@ A tale SHALL be served at one address ending in its per-language slug. A book SH
 
 ### Requirement: Home page
 
-Each enabled language SHALL have a home page presenting its published stories, and SHALL highlight one published tale as tonight's story. The highlight SHALL be chosen per day from the published tales of that language. When tonight's story has a finished narration, the home page SHALL let the listener start it in place, without first navigating to the story page. Draft and beta versions MUST NOT appear on the home page.
+Each enabled language SHALL have a home page presenting its published stories, and SHALL highlight one published tale as tonight's story. Above tonight's story, the home page SHALL state in one line, in that language, what the site is: classic stories retold for children and narrated by AI voices. The highlight SHALL be chosen per day from the published tales of that language. When tonight's story has a finished narration, the home page SHALL let the listener start it in place, without first navigating to the story page. Draft and beta versions MUST NOT appear on the home page.
 
 #### Scenario: Nightly highlight
 
 - **WHEN** the home page of a language is rendered for a given date
 - **THEN** the highlighted tonight's story is a published tale in that language, chosen from that language's published tales by the date
+
+#### Scenario: What the site is
+
+- **WHEN** a visitor opens a language's home page directly, without passing through the language chooser
+- **THEN** a one-line statement of what the site is, in that language, appears before tonight's story
 
 #### Scenario: Tonight's story played in place
 
@@ -193,3 +211,4 @@ Every story listing (the catalog, collection pages, a story page's related stori
 
 - **WHEN** the home page highlights a tonight's story that has a published cover
 - **THEN** the cover is shown with the highlight, alongside its details and player
+

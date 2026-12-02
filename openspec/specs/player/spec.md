@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines the listening experience. The player is used at bedtime, usually on a phone with the screen off, by a parent who wants the story to end quietly and the device to stay out of the child's attention.
-
 ## Requirements
-
 ### Requirement: Locked-screen playback
 
 Audio SHALL continue playing when the device screen is locked or the browser is in the background, and the device's lock screen SHALL show the story title, cover and controls for play, pause and seeking.
@@ -59,7 +57,7 @@ The player SHALL resume an episode from where the listener stopped. For visitors
 
 ### Requirement: Bedtime mode
 
-The site SHALL offer a dark, low-brightness mode suitable for a dark room, and the control that switches it SHALL be available on every public page of a language, not only next to a player.
+The site SHALL offer a dark, low-brightness mode suitable for a dark room, and the control that switches it SHALL be available on every public page of a language, not only next to a player. While bedtime mode is on, nothing the site controls SHALL appear brighter than the bedtime palette: story covers and other images SHALL be shown dimmed and with reduced colour, the colour the site asks the browser to use for its own interface SHALL be the bedtime background, embedded third-party widgets that offer a dark appearance SHALL use it, and error pages (including "page not found") SHALL use the bedtime presentation.
 
 #### Scenario: Bedtime mode enabled
 
@@ -70,6 +68,26 @@ The site SHALL offer a dark, low-brightness mode suitable for a dark room, and t
 
 - **WHEN** a listener opens a language's home page or catalog, which carry no player
 - **THEN** the bedtime control is present and enabling it switches that page to the bedtime presentation
+
+#### Scenario: Covers in bedtime
+
+- **WHEN** a page showing story covers is displayed in bedtime mode
+- **THEN** every cover is shown dimmed and with reduced colour, and switching bedtime off restores it without a reload
+
+#### Scenario: Browser interface colour follows bedtime
+
+- **WHEN** bedtime mode is on, whether chosen by the listener or applied by the evening default
+- **THEN** the colour the page declares for the browser's interface is the bedtime background from first paint, and it changes to the daylight value when bedtime is switched off
+
+#### Scenario: Sign-in check in bedtime
+
+- **WHEN** the sign-in page is shown in bedtime mode
+- **THEN** the human-verification widget renders in its dark appearance
+
+#### Scenario: Page not found in bedtime
+
+- **WHEN** a visitor in bedtime mode opens an address that does not exist
+- **THEN** the not-found page is shown in the bedtime presentation with no light flash
 
 ### Requirement: No distractions
 
@@ -177,3 +195,4 @@ When a finished narration exists, the player SHALL show its length before the li
 
 - **WHEN** a visitor opens a page whose episode has a finished narration and has not pressed play
 - **THEN** the player shows the narration's length and no audio file has been downloaded
+
