@@ -71,6 +71,6 @@
 
 ## 6. Verification and close-out
 
-- [ ] 6.1 `pnpm check`, vitest, workers suites and e2e (including the touch and contrast suite) all green
+- [x] 6.1 `pnpm check`, vitest, workers suites and e2e (including the touch and contrast suite) all green
 - [ ] 6.2 Staging deploy; live checks: www/workers.dev redirects, media host caching headers, cover sizes, robots groups, `/llms.txt`, DE slugs in the sitemap, Rich Results test on one story
 - [ ] 6.3 Production deploy (still dark) before C13 5.2; status entry in `docs/status-log.md`; `docs/implementation-plan.md` §9.2 mapping updated
