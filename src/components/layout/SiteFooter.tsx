@@ -26,7 +26,10 @@ export async function SiteFooter({ lang }: { lang: Lang }) {
 	const t = await getTranslations({ locale: lang, namespace: "nav" });
 	return (
 		<footer className="border-t border-neutral-200 py-6 text-xs text-neutral-500">
-			<p>{t("footerNote")}</p>
+			{/* The mandatory AI-narration disclosure line (AGENTS.md); the testid
+				lets the e2e bedtime-contrast check find it on pages without an
+				AboutBlock (the chooser). */}
+			<p data-testid="footer-disclosure">{t("footerNote")}</p>
 			<p className="mt-1 flex flex-wrap gap-x-4">
 				{LINKS.map((link) => (
 					<Link

@@ -24,14 +24,14 @@
 
 ## 5. Tests
 
-- [ ] 5.1 `tests/unit/chooser-copy.test.ts`: every enabled language ships non-empty `howMade` keys (title, four step names and sentences, example lines, link), `chooser.illustrationAlt`, and the new policy paragraph; `chooser.statement` exists in the default language
-- [ ] 5.2 e2e chooser: the picture is present with non-empty alt text and `naturalWidth > 0`; the bedtime filter is applied when bedtime is on; the `<h1>` is "Fabaluna"; the section follows the language list; on the phone project the first language row is in the viewport without scrolling
-- [ ] 5.3 e2e home: `/de` shows the section in German after the highlights, and its link opens the German editorial policy; `/en` the same in English
-- [ ] 5.4 Touch suite: the policy link on the chooser and on a home meets 44px; existing bedtime-contrast checks pass on the chooser with the picture
-- [ ] 5.5 `pnpm check` and the full e2e run are green
+- [x] 5.1 `tests/unit/chooser-copy.test.ts`: every enabled language ships non-empty `howMade` keys (title, four step names and sentences, example lines, link), `chooser.illustrationAlt`, and the new policy paragraph; `chooser.statement` exists in the default language
+- [x] 5.2 e2e chooser: the picture is present with non-empty alt text and `naturalWidth > 0`; the bedtime filter is applied when bedtime is on; the `<h1>` is "Fabaluna"; the section follows the language list; on the phone project the first language row is in the viewport without scrolling
+- [x] 5.3 e2e home: `/de` shows the section in German after the highlights, and its link opens the German editorial policy; `/en` the same in English
+- [x] 5.4 Touch suite: the policy link on the chooser and on a home meets 44px; existing bedtime-contrast checks pass on the chooser with the picture
+- [x] 5.5 `pnpm check` and the full e2e run are green
 
 ## 6. Docs and close-out
 
-- [ ] 6.1 `docs/implementation-plan.md` §9.2: `localization`, `content-catalog` and `seo-discovery` list this change
+- [x] 6.1 `docs/implementation-plan.md` §9.2: `localization`, `content-catalog` and `seo-discovery` list this change
 - [ ] 6.2 Staging deploy; check `/`, `/en` and `/de` by eye on a phone and a desktop, in daylight and bedtime; record the result in `docs/status-log.md`
 - [ ] 6.3 Archive after `fix-site-review-findings` is archived (both modify content-catalog "Home page"; design Risks), so that this change's added sentence is the last word

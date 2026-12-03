@@ -51,6 +51,47 @@ test("the home page highlights tonight's story and the catalog", async ({ page }
 	await expect(page.getByRole("link", { name: "The Wonderful Wizard of Oz" })).toBeVisible();
 });
 
+// The "how a story is made" section on each language home, after the
+// highlights, in that language, linking that language's editorial policy
+// (refine-chooser-front-door task 5.3, content-catalog "How a story is made
+// on the home page").
+test("the how-made section follows the highlights and links the language's policy", async ({
+	page,
+}) => {
+	await page.goto("/en");
+	const en = page.locator('section[aria-labelledby="how-made-heading"]');
+	await expect(en).toBeVisible();
+	await expect(en).toContainText("How a Fabaluna story is made");
+	await expect(en).toContainText("she outwits her with a quick trick");
+	// After the highlights (or the empty state when there are none).
+	const enOrder = await page.evaluate(() => {
+		const section = document.querySelector('section[aria-labelledby="how-made-heading"]');
+		const host = document.getElementById("highlights")?.closest("section");
+		if (!section) {
+			return "missing";
+		}
+		if (!host) {
+			return "ok";
+		}
+		return section.getBoundingClientRect().top >= host.getBoundingClientRect().bottom
+			? "ok"
+			: "overlap";
+	});
+	expect(enOrder).toBe("ok");
+	await en.getByRole("link", { name: "Read our editorial policy" }).click();
+	await expect(page).toHaveURL(/\/en\/editorial-policy$/);
+	await expect(page.getByText(/retelling keeps the plot/i)).toBeVisible();
+
+	await page.goto("/de");
+	const de = page.locator('section[aria-labelledby="how-made-heading"]');
+	await expect(de).toBeVisible();
+	await expect(de).toContainText("Wie eine Fabaluna-Geschichte entsteht");
+	await expect(de).toContainText("ohne dass die Hexe in den Ofen gestoßen wird");
+	await de.getByRole("link", { name: "Unsere Redaktionsgrundsätze lesen" }).click();
+	await expect(page).toHaveURL(/\/de\/redaktionelle-grundsaetze$/);
+	await expect(page.getByText(/behält die Handlung/i)).toBeVisible();
+});
+
 // ---------------------------------------------------------------------------
 // Catalog and filters
 // ---------------------------------------------------------------------------

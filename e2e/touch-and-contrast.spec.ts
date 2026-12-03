@@ -51,6 +51,7 @@ async function undersized(page: import("@playwright/test").Page): Promise<string
 }
 
 for (const path of [
+	"/",
 	"/en",
 	"/en/stories",
 	"/en/stories/seed-the-three-little-pigs",
@@ -75,9 +76,29 @@ for (const path of [
 test("the AI-narration label is at least 4.5:1 in bedtime", async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem("fab:bedtime", "on"));
 	await page.goto("/en/stories/seed-the-three-little-pigs");
-	const ratio = await page.evaluate(() => {
-		const el = document.querySelector('[data-testid="disclosure"]');
-		if (!el) throw new Error("no disclosure");
+	await bedtimeLabelRatioAtLeast(page, 4.5);
+});
+
+// The chooser with the front-door illustration (refine-chooser-front-door
+// task 5.4): the bedtime remap must hold there too, picture included. The
+// chooser has no AboutBlock, so the label measured is the footer's
+// AI-narration disclosure line.
+test("the AI-narration label is at least 4.5:1 in bedtime on the chooser", async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem("fab:bedtime", "on"));
+	await page.goto("/");
+	await expect(page.locator("html")).toHaveAttribute("data-bedtime", "on");
+	await bedtimeLabelRatioAtLeast(page, 4.5, '[data-testid="footer-disclosure"]');
+});
+
+/** The rendered contrast of the disclosure element on the current page. */
+async function bedtimeLabelRatioAtLeast(
+	page: import("@playwright/test").Page,
+	minimum: number,
+	selector = '[data-testid="disclosure"]',
+): Promise<void> {
+	const ratio = await page.evaluate((sel) => {
+		const el = document.querySelector(sel);
+		if (!el) throw new Error(`no disclosure: ${sel}`);
 		const parse = (c: string) => (c.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
 		const lum = (rgb: number[]) => {
 			const [r, g, b] = rgb.map((v) => {
@@ -97,6 +118,6 @@ test("the AI-narration label is at least 4.5:1 in bedtime", async ({ page }) => 
 		const fg = parse(getComputedStyle(el).color);
 		const [hi, lo] = [lum(fg), lum(back.slice(0, 3))].sort((a, b) => b - a);
 		return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
-	});
-	expect(ratio).toBeGreaterThanOrEqual(4.5);
-});
+	}, selector);
+	expect(ratio).toBeGreaterThanOrEqual(minimum);
+}

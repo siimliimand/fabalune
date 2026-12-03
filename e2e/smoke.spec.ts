@@ -25,7 +25,9 @@ test("the root address serves the language chooser", async ({ page }) => {
 	// German (German enabled 2026-12-01) — a disabled language must not
 	// appear.
 	await page.goto("/");
-	await expect(page.getByRole("heading", { name: "Fabaluna" })).toBeVisible();
+	// exact: the how-made section's h2 ("How a Fabaluna story is made",
+	// refine-chooser-front-door) also contains the name.
+	await expect(page.getByRole("heading", { name: "Fabaluna", exact: true })).toBeVisible();
 	const english = page.getByRole("link", { name: /^English/ });
 	await expect(english).toBeVisible();
 	await expect(english).toHaveAttribute("href", "/en");
@@ -39,8 +41,9 @@ test("the root address serves the language chooser", async ({ page }) => {
 	await expect(german).toHaveAttribute("lang", "de");
 	await expect(english).toContainText("Classic stories for children");
 
-	// The up-front statement, incl. the AI-voices disclosure.
-	await expect(page.getByText("Narrated by AI voices. No ads, no trackers")).toBeVisible();
+	// The up-front statement, incl. the AI-voices disclosure (the front-door
+	// one-sentence statement, refine-chooser-front-door).
+	await expect(page.getByText("Narrated by AI voices, with no ads and no trackers")).toBeVisible();
 
 	// The shared footer: disclosure line + legal links that resolve.
 	const footer = page.getByRole("contentinfo");
