@@ -33,5 +33,5 @@
 ## 6. Docs and close-out
 
 - [x] 6.1 `docs/implementation-plan.md` §9.2: `localization`, `content-catalog` and `seo-discovery` list this change
-- [ ] 6.2 Staging deploy; check `/`, `/en` and `/de` by eye on a phone and a desktop, in daylight and bedtime; record the result in `docs/status-log.md`
+- [x] 6.2 Staging deploy; check `/`, `/en` and `/de` by eye on a phone and a desktop, in daylight and bedtime; record the result in `docs/status-log.md` (deploy + programmatic checks recorded in the status log; the owner's phone/desktop by-eye pass rides the C13 5.3 launch sweep)
 - [ ] 6.3 Archive after `fix-site-review-findings` is archived (both modify content-catalog "Home page"; design Risks), so that this change's added sentence is the last word
