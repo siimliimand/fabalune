@@ -2,7 +2,7 @@
 
 **Target (C13 task 5.1):** 12–15 tales + 2 books published on **production** via the pipeline, then podcast directory submissions + the digest real-send check ride along, then the launch deploy (5.2) can flip indexing.
 
-**State 2026-12-03:** the en-side minimum is MET — 12 English tales live on production (hansel-and-gretel, little-red-riding-hood, cinderella, snow-white, snow-white-and-rose-red, mother-holle, frog-prince, bremen-town-musicians, wolf-and-the-seven-kids, rapunzel, rumpelstiltskin, sleeping-beauty); the grid below tracks the pre-publish pipeline stages per title and was refreshed for sleeping-beauty only. Note (observed 2026-12-03): the-three-little-pigs 404s on production and is NOT in the en podcast feed — treat its row as historical until a session explains the re-run.
+**State 2026-12-03:** the en-side minimum is MET — 12 English tales live on production (hansel-and-gretel, little-red-riding-hood, cinderella, snow-white, snow-white-and-rose-red, mother-holle, frog-prince, bremen-town-musicians, wolf-and-the-seven-kids, rapunzel, rumpelstiltskin, sleeping-beauty) and **sleeping-beauty is published as the full en+de pair**; the grid below tracks the pre-publish pipeline stages per title and was refreshed for sleeping-beauty only. Note (observed 2026-12-03): the-three-little-pigs 404s on production and is NOT in the en podcast feed — treat its row as historical until a session explains the re-run.
 
 **Division of labor:** Claude drives every pipeline command on this laptop, keeps this tracker current, and **always stops at two gates**: (1) the voice cost gate — the exact dollar figure before any paid render; (2) the audio gate — nothing publishes until the owner has listened and approved. The owner's work is purely editorial: edit each retell draft (reply in chat, Claude applies the edits — the similarity gate still runs), listen to each finished episode, approve.
 
@@ -63,7 +63,7 @@ Oz anchors the post-launch series bet (13 PD sequels, plan §2.1 line 74). Alter
 | hansel-and-gretel                   | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | snow-white                          | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | rapunzel                            | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| sleeping-beauty                     | ✓       | ✓ (owner text, no LLM run)   | ✓                | ✓           | ✓ $1.03 | ✓     | ✓         | ✓            | ✓ en      |
+| sleeping-beauty                     | ✓       | ✓ (owner text, no LLM run)   | ✓                | ✓           | ✓ $1.03 | ✓     | ✓         | ✓            | ✓ en+de   |
 | rumpelstiltskin                     | ✓       | ✓                            | ✓ (title realigned to plain name + classic rhyme restored, softened) | ✓           | ✓ $0.55 | ✓     | ✓ WER 1.2% | ✓            | ✓ en      |
 | jack-and-the-beanstalk              | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | the-princess-and-the-pea            | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
