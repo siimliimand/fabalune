@@ -18,8 +18,8 @@
 
 ## 4. Copy checks
 
-- [ ] 4.1 Read the section against the editorial policy in both languages: every claim in the four steps is stated by the policy (in particular, step 3 says "reviewed … marked beta until then", not "before publication")
-- [ ] 4.2 Check the Hansel and Gretel example against the published "about this tale" blocks (en and de, staging and production D1, read-only). Add a note to `pipeline/README.md` at the publish step: re-retelling or unpublishing `hansel-and-gretel` requires updating `howMade.example*`
+- [x] 4.1 Read the section against the editorial policy in both languages: every claim in the four steps is stated by the policy (in particular, step 3 says "reviewed … marked beta until then", not "before publication")
+- [x] 4.2 Check the Hansel and Gretel example against the published "about this tale" blocks (en and de, staging and production D1, read-only). Add a note to `pipeline/README.md` at the publish step: re-retelling or unpublishing `hansel-and-gretel` requires updating `howMade.example*`
 - [ ] 4.3 Owner-gated: Sandmann reads the German strings (`howMade.*`, `chooser.illustrationAlt`, the new policy paragraph) before C13 5.2; apply the edits
 
 ## 5. Tests

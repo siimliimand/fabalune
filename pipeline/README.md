@@ -82,6 +82,15 @@ Other steps read bookends only through `readApprovedBookends()`. The model is
 - **publish** refuses (`bookends` gate) an audio chapter without a current
   approval or whose master speaks an older one, and adds the bookend TTS to
   the cost.
+- **Publishing affects the front door's example** (refine-chooser-front-door
+  task 4.2): the "how a story is made" section quotes Hansel and Gretel —
+  "In ours, she outwits her with a quick trick, and nobody gets hurt." /
+  „…ohne dass die Hexe in den Ofen gestoßen wird." (messages `howMade.example*`,
+  production-backed 2026-12-03). A RE-RETELLING of `hansel-and-gretel` or its
+  UNPUBLISHING in either language makes that static copy false: update
+  `howMade.example*` in `src/messages/en.json` and `de.json` in the same
+  change (the chooser prerenders without the database, so the copy is baked
+  at build time).
 
 ## Bedtime music (`pnpm pipeline music`)
 
