@@ -11,10 +11,10 @@
 
 ## 3. Section and pages
 
-- [ ] 3.1 `src/components/home/HowStoriesAreMade.tsx`: a server component taking `lang`, translations pinned with `getTranslations({ locale: lang, namespace: "howMade" })`; an eyebrow `<h2>`, an `<ol>` of four steps, the example panel and a link of at least 44px to `pagePath(lang, "editorial-policy")`. `howMade` messages in `en.json` and `de.json` (design Decision 5 draft copy; the German example mirrors the German "about this tale" wording)
-- [ ] 3.2 Chooser (`src/app/(root)/page.tsx`): outer container `max-w-3xl`, inner text column `max-w-xl`; the picture (plain `<img>`, `srcset`/`sizes`, 1536 × 1024 dimensions, eager, `fetchPriority="high"`, cover frame) with `chooser.illustrationAlt` in en and de; `<h1>Fabaluna</h1>` made `sr-only`; `chooser.points.*` replaced by `chooser.statement`; the section after the note, before the footer. The page stays fully static (verify that the build output still marks `/` as prerendered)
-- [ ] 3.3 Language home (`src/app/[lang]/(site)/page.tsx`): the section after the highlights (and after the empty-state line when there are none), `mt-10`; tonight's story stays the first story on the page
-- [ ] 3.4 Editorial policy: the retelling-rules paragraph added as the third entry of `editorialPolicy.paragraphs` in en and de (design Decision 8)
+- [x] 3.1 `src/components/home/HowStoriesAreMade.tsx`: a server component taking `lang`, translations pinned with `getTranslations({ locale: lang, namespace: "howMade" })`; an eyebrow `<h2>`, an `<ol>` of four steps, the example panel and a link of at least 44px to `pagePath(lang, "editorial-policy")`. `howMade` messages in `en.json` and `de.json` (design Decision 5 draft copy; the German example mirrors the German "about this tale" wording)
+- [x] 3.2 Chooser (`src/app/(root)/page.tsx`): outer container `max-w-3xl`, inner text column `max-w-xl`; the picture (plain `<img>`, `srcset`/`sizes`, 1536 × 1024 dimensions, eager, `fetchPriority="high"`, cover frame) with `chooser.illustrationAlt` in en and de; `<h1>Fabaluna</h1>` made `sr-only`; `chooser.points.*` replaced by `chooser.statement`; the section after the note, before the footer. The page stays fully static (verify that the build output still marks `/` as prerendered)
+- [x] 3.3 Language home (`src/app/[lang]/(site)/page.tsx`): the section after the highlights (and after the empty-state line when there are none), `mt-10`; tonight's story stays the first story on the page
+- [x] 3.4 Editorial policy: the retelling-rules paragraph added as the third entry of `editorialPolicy.paragraphs` in en and de (design Decision 8)
 
 ## 4. Copy checks
 

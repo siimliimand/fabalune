@@ -39,7 +39,7 @@ The retelling rules (editorial-format "Recognizable modernization") are already 
 - **Bedtime:** it is dimmed like a cover. The existing `[data-bedtime="on"] .bedtime-scope img` rule already covers it, because the chooser is a `.bedtime-scope`, so no new CSS is needed.
 - **Lettering:** painted in, like the covers.
 
-The Overview's "one sanctioned image surface" bullet, the Language Chooser section and the "Don't decorate" rule are updated to name both images. *Alternative considered:* putting the picture on the language homes instead. Rejected, because the podcast and cover traffic lands on `/`, and tonight's cover already gives the homes a picture.
+The Overview's "one sanctioned image surface" bullet, the Language Chooser section and the "Don't decorate" rule are updated to name both images. _Alternative considered:_ putting the picture on the language homes instead. Rejected, because the podcast and cover traffic lands on `/`, and tonight's cover already gives the homes a picture.
 
 ### 2. Layout: the picture is wider than the text column
 
@@ -55,7 +55,7 @@ This follows the covers' design decision 9: no `next/image`. Renditions: `public
 - **Version in the file name:** a regenerated picture gets `v2`, so long caching is safe.
 - **Size target:** under 250 KB for the 1536 rendition.
 
-*Alternative:* R2 like the covers. Rejected: the illustration is a build asset that changes with deploys, not pipeline content.
+_Alternative:_ R2 like the covers. Rejected: the illustration is a build asset that changes with deploys, not pipeline content.
 
 ### 4. Source kept under `pipeline/front-door/`, renditions made by a script
 
@@ -84,6 +84,8 @@ On the chooser it sits after the note and before the footer, inside the `max-w-x
 4. **Told by a cast of voices.** "A narrator and a voice for each character, all AI voices. No ads, no trackers."
 
 Example: "Hansel and Gretel. In the Grimm tale, Gretel pushes the witch into the oven. In ours, she outwits her with a quick trick, and nobody gets hurt."
+
+**Amendment (implementation):** step 4 drops the draft's "No ads, no trackers." — the editorial policy does not state it, and the section must not claim anything the policy does not state (content-catalog "How a story is made"). The no-ads/no-trackers fact stays where the localization spec sanctions it: the chooser's statement before the list. Step 4 instead points at the disclosure the policy DOES state ("Every story page carries that disclosure").
 
 The step 3 wording is deliberately "reviews … until then it is marked beta", not "before publication". Unreviewed versions are readable as beta (content-catalog "Publication state per language"), and the section must not claim more than the policy does. The German copy mirrors the German "about this tale" block's wording ("ohne dass die Hexe in den Ofen gestoßen wird").
 

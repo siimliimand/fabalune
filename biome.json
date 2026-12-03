@@ -56,6 +56,12 @@
 					}
 				}
 			}
+		},
+		{
+			"includes": ["docs/mockups/**"],
+			"linter": {
+				"enabled": false
+			}
 		}
 	]
 }
