@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines the quality bar for narrated audio. AI narration is the attribute parents reject most often, so every published episode must sound like a consistent performance, be safe to play at bedtime, match its text, and be approved by a person.
+
 ## Requirements
+
 ### Requirement: Speaker script
 
 Every episode's audio SHALL be generated from a speaker script: an ordered list of lines, each with a speaker, a tone, a pause after the line and the text. Every speaker MUST be a member of the story's cast for that language.
@@ -151,4 +153,3 @@ The system SHALL keep one bedtime music track, shared by every story and languag
 
 - **WHEN** the owner replaces the bedtime music with a different track
 - **THEN** listeners hear the new track after their next story and no episode is re-mastered
-
