@@ -14,23 +14,23 @@
 
 **Tales — 15 (9 Tier 1 + 5 Tier 2 + 1 more top-25; Pinocchio — Tier 1 — held as a fast-follow):**
 
-| #   | Slug                           | Source basis                         | Ages |
-| --- | ------------------------------ | ------------------------------------ | ---- |
-| 1   | the-three-little-pigs          | Jacobs 1890 (English folk)           | 3–7  |
-| 2   | the-tortoise-and-the-hare      | Aesop (Vernon Jones/Townsend trans.) | 3–7  |
-| 3   | the-gingerbread-man            | US folk (1875)                       | 3–7  |
-| 4   | goldilocks-and-the-three-bears | Southey 1837 → British folk          | 3–7  |
-| 5   | the-boy-who-cried-wolf         | Aesop                                | 3–7  |
-| 6   | cinderella                     | Grimm KHM 21 (Hunt 1884)             | 4–8  |
-| 7   | little-red-riding-hood         | Grimm KHM 26                         | 4–8  |
-| 8   | hansel-and-gretel              | Grimm KHM 15                         | 4–8  |
-| 9   | snow-white                     | Grimm KHM 53                         | 4–8  |
-| 10  | rapunzel                       | Grimm KHM 12                         | 4–8  |
+| #   | Slug                           | Source basis                                                                                                                   | Ages |
+| --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| 1   | the-three-little-pigs          | Jacobs 1890 (English folk)                                                                                                     | 3–7  |
+| 2   | the-tortoise-and-the-hare      | Aesop (Vernon Jones/Townsend trans.)                                                                                           | 3–7  |
+| 3   | the-gingerbread-man            | US folk (1875)                                                                                                                 | 3–7  |
+| 4   | goldilocks-and-the-three-bears | Southey 1837 → British folk                                                                                                    | 3–7  |
+| 5   | the-boy-who-cried-wolf         | Aesop                                                                                                                          | 3–7  |
+| 6   | cinderella                     | Grimm KHM 21 (Hunt 1884)                                                                                                       | 4–8  |
+| 7   | little-red-riding-hood         | Grimm KHM 26                                                                                                                   | 4–8  |
+| 8   | hansel-and-gretel              | Grimm KHM 15                                                                                                                   | 4–8  |
+| 9   | snow-white                     | Grimm KHM 53                                                                                                                   | 4–8  |
+| 10  | rapunzel                       | Grimm KHM 12                                                                                                                   | 4–8  |
 | 11  | sleeping-beauty                | Perrault 1697 (Samber 1729) — text follows the Perrault variant; Grimm KHM 50 is the sibling (row 11 of catalog §2 lists both) | 4–8  |
-| 12  | rumpelstiltskin                | Grimm KHM 55                         | 5–9  |
-| 13  | jack-and-the-beanstalk         | Jacobs 1890 (English folk)           | 4–8  |
-| 14  | the-princess-and-the-pea       | Andersen 1835 (Paull 1864)           | 3–7  |
-| 15  | the-ugly-duckling              | Andersen 1843 (Paull 1864)           | 3–8  |
+| 12  | rumpelstiltskin                | Grimm KHM 55                                                                                                                   | 5–9  |
+| 13  | jack-and-the-beanstalk         | Jacobs 1890 (English folk)                                                                                                     | 4–8  |
+| 14  | the-princess-and-the-pea       | Andersen 1835 (Paull 1864)                                                                                                     | 3–7  |
+| 15  | the-ugly-duckling              | Andersen 1843 (Paull 1864)                                                                                                     | 3–8  |
 
 Fast-followers (post-launch monthly cadence, 4 tales/month per the plan): The Frog Prince · The Bremen Town Musicians · The Snow Queen · The Little Mermaid (softened ending) · The Emperor's New Clothes · Pinocchio (tale-length retell) · Beauty and the Beast · The Steadfast Tin Soldier.
 
@@ -51,25 +51,25 @@ Oz anchors the post-launch series bet (13 PD sequels, plan §2.1 line 74). Alter
 
 ## Status grid
 
-| Title                               | Sourced | Retell draft                 | Owner edit       | Script+cast | Cost OK | Voice | Master+QA | Owner listen | Published |
-| ----------------------------------- | ------- | ---------------------------- | ---------------- | ----------- | ------- | ----- | --------- | ------------ | --------- |
-| the-three-little-pigs (prod re-run) | ☐       | n/a — approved retell reused | ✓ done (staging) | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| the-tortoise-and-the-hare           | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| the-gingerbread-man                 | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| goldilocks-and-the-three-bears      | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| the-boy-who-cried-wolf              | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| cinderella                          | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| little-red-riding-hood              | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| hansel-and-gretel                   | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| snow-white                          | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| rapunzel                            | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| sleeping-beauty                     | ✓       | ✓ (owner text, no LLM run)   | ✓                | ✓           | ✓ $1.03 | ✓     | ✓         | ✓            | ✓ en+de   |
+| Title                               | Sourced | Retell draft                 | Owner edit                                                           | Script+cast | Cost OK | Voice | Master+QA           | Owner listen | Published |
+| ----------------------------------- | ------- | ---------------------------- | -------------------------------------------------------------------- | ----------- | ------- | ----- | ------------------- | ------------ | --------- |
+| the-three-little-pigs (prod re-run) | ☐       | n/a — approved retell reused | ✓ done (staging)                                                     | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| the-tortoise-and-the-hare           | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| the-gingerbread-man                 | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| goldilocks-and-the-three-bears      | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| the-boy-who-cried-wolf              | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| cinderella                          | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| little-red-riding-hood              | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| hansel-and-gretel                   | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| snow-white                          | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| rapunzel                            | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| sleeping-beauty                     | ✓       | ✓ (owner text, no LLM run)   | ✓                                                                    | ✓           | ✓ $1.03 | ✓     | ✓                   | ✓            | ✓ en+de   |
 | rumpelstiltskin                     | ✓       | ✓                            | ✓ (title realigned to plain name + classic rhyme restored, softened) | ✓           | ✓ $1.22 | ✓     | ✓ en 1.2% / de 0.2% | ✓            | ✓ en+de   |
-| jack-and-the-beanstalk              | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| the-princess-and-the-pea            | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| the-ugly-duckling                   | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| the-wonderful-wizard-of-oz          | ☐       | ☐ (ch 1 pilot first)         | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| alices-adventures-in-wonderland     | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
+| jack-and-the-beanstalk              | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| the-princess-and-the-pea            | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| the-ugly-duckling                   | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| the-wonderful-wizard-of-oz          | ☐       | ☐ (ch 1 pilot first)         | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
+| alices-adventures-in-wonderland     | ☐       | ☐                            | ☐                                                                    | ☐           | ☐       | ☐     | ☐                   | ☐            | ☐         |
 
 ## Sequence
 
