@@ -2,6 +2,8 @@
 
 **Target (C13 task 5.1):** 12–15 tales + 2 books published on **production** via the pipeline, then podcast directory submissions + the digest real-send check ride along, then the launch deploy (5.2) can flip indexing.
 
+**State 2026-12-03:** the en-side minimum is MET — 12 English tales live on production (hansel-and-gretel, little-red-riding-hood, cinderella, snow-white, snow-white-and-rose-red, mother-holle, frog-prince, bremen-town-musicians, wolf-and-the-seven-kids, rapunzel, rumpelstiltskin, sleeping-beauty); the grid below tracks the pre-publish pipeline stages per title and was refreshed for sleeping-beauty only. Note (observed 2026-12-03): the-three-little-pigs 404s on production and is NOT in the en podcast feed — treat its row as historical until a session explains the re-run.
+
 **Division of labor:** Claude drives every pipeline command on this laptop, keeps this tracker current, and **always stops at two gates**: (1) the voice cost gate — the exact dollar figure before any paid render; (2) the audio gate — nothing publishes until the owner has listened and approved. The owner's work is purely editorial: edit each retell draft (reply in chat, Claude applies the edits — the similarity gate still runs), listen to each finished episode, approve.
 
 **Sources — binding legal rules (catalog §7):** every retell derives from a PD translation/original listed below (Grimm: Hunt 1884 or Taylor 1823; Andersen: Paull 1864 or Howitt 1846; English folk: Jacobs 1890; Carroll/Baum: original English). Never a modern edition (Zipes/Tatar/Manheim/…). Covers derive from the original tale only — never Disney/Warne designs. Skipped on legal/bedtime grounds: Peter Pan (UK royalty), Winnie-the-Pooh (EU PD 2027), Bluebeard, Donkeyskin, The Juniper Tree.
@@ -24,7 +26,7 @@
 | 8   | hansel-and-gretel              | Grimm KHM 15                         | 4–8  |
 | 9   | snow-white                     | Grimm KHM 53                         | 4–8  |
 | 10  | rapunzel                       | Grimm KHM 12                         | 4–8  |
-| 11  | sleeping-beauty                | Grimm KHM 50                         | 4–8  |
+| 11  | sleeping-beauty                | Perrault 1697 (Samber 1729) — text follows the Perrault variant; Grimm KHM 50 is the sibling (row 11 of catalog §2 lists both) | 4–8  |
 | 12  | rumpelstiltskin                | Grimm KHM 55                         | 5–9  |
 | 13  | jack-and-the-beanstalk         | Jacobs 1890 (English folk)           | 4–8  |
 | 14  | the-princess-and-the-pea       | Andersen 1835 (Paull 1864)           | 3–7  |
@@ -61,8 +63,8 @@ Oz anchors the post-launch series bet (13 PD sequels, plan §2.1 line 74). Alter
 | hansel-and-gretel                   | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | snow-white                          | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | rapunzel                            | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| sleeping-beauty                     | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
-| rumpelstiltskin                     | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
+| sleeping-beauty                     | ✓       | ✓ (owner text, no LLM run)   | ✓                | ✓           | ✓ $1.03 | ✓     | ✓         | ✓            | ✓ en      |
+| rumpelstiltskin                     | ✓       | ✓                            | ✓ (title realigned to plain name + classic rhyme restored, softened) | ✓           | ✓ $0.55 | ✓     | ✓ WER 1.2% | ✓            | ✓ en      |
 | jack-and-the-beanstalk              | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | the-princess-and-the-pea            | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | the-ugly-duckling                   | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
