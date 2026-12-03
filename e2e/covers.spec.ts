@@ -90,7 +90,7 @@ test("a story without a cover has no image, no entry and the default card", asyn
 	await expect(page.getByTestId("story-cover")).toHaveCount(0);
 	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 		"content",
-		`${ORIGIN}/og-default.png`,
+		`${ORIGIN}/og-default.jpg`,
 	);
 	expect(await audiobookImage(page)).toBeUndefined();
 	const disclosure = page.getByTestId("disclosure");
@@ -148,7 +148,7 @@ test("an episode of a book without any cover has no image", async ({ page }) => 
 	await expect(page.getByTestId("story-cover")).toHaveCount(0);
 	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 		"content",
-		`${ORIGIN}/og-default.png`,
+		`${ORIGIN}/og-default.jpg`,
 	);
 });
 

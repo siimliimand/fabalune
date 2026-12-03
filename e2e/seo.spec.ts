@@ -213,9 +213,9 @@ test("robots.txt keeps the pre-launch disallow-all posture and references no sit
 // ---------------------------------------------------------------------------
 
 test("the default Open Graph card is served", async ({ request }) => {
-	const response = await request.get("/og-default.png");
+	const response = await request.get("/og-default.jpg");
 	expect(response.status()).toBe(200);
-	expect(response.headers()["content-type"]).toBe("image/png");
+	expect(response.headers()["content-type"]).toBe("image/jpeg");
 });
 
 // ---------------------------------------------------------------------------
@@ -254,7 +254,7 @@ test("the about page canonicales and declares its card", async ({ page }) => {
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${ORIGIN}/en/about`);
 	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 		"content",
-		`${ORIGIN}/og-default.png`,
+		`${ORIGIN}/og-default.jpg`,
 	);
 });
 

@@ -43,7 +43,7 @@ What free alternatives (LibriVox, Storynory, YouTube, Spotify Hörspiel catalogs
 
 - Name: Fabaluna at fabaluna.com — a distinct .com brand; never shared with unejutumaa.ee's identity. Chosen to pronounce identically across EN, DE, SV, NL, NO, DA, FI, FR and RO — no "th", no diacritics (plan §13); formal EUIPO/USPTO clearance is recommended before marketing spend.
 - Disclosure phrasing is binding: "Public-domain classic, retold with AI and edited by ⟨name⟩. Narrated by AI voices." (rendered as "Edited by {name}" plus the narration line).
-- Existing assets: favicon.svg-derived icon set (192/512/maskable/apple-touch), `public/og-default.png`, `public/podcast-art.png` (1400×1400).
+- Existing assets: favicon.svg-derived icon set (192/512/maskable/apple-touch), `public/og-default.jpg` (the front-door illustration's crop), `public/podcast-art.png` (1400×1400), the front-door illustration master + prompt under `pipeline/front-door/` with renditions in `public/front-door/`.
 
 ## Evidence on Hand
 
