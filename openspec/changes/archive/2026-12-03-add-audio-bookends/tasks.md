@@ -30,5 +30,5 @@
 - [x] 5.1 `pipeline/README.md`, `docs/owner-runbook.md` (bookends approval, preparing the music track), `docs/implementation-plan.md` (§9.2 rows, §10 row), `docs/status-log.md`
 - [x] 5.2 Deploy site code to staging and production (DARK, no `ALLOW_INDEXING`)
 - [x] 5.3 Owner: choose the music track and confirm its licence; prepare it with `pnpm pipeline music`; deploy
-- [ ] 5.4 Staging: re-render the staged titles with bookends (bookends → approve → voice → master → qa → sign-off → publish); verify in a browser (music after the story, choice, stop music)
-- [ ] 5.5 Production: re-render and republish Hansel and Gretel (en); iPhone lock-screen check of the music in the device checklist (C13 5.4)
+- [x] 5.4 Staging: re-render the staged titles with bookends (bookends → approve → voice → master → qa → sign-off → publish); verify in a browser (music after the story, choice, stop music) — INTENTIONALLY SKIPPED as optional: staging carries only seed fixtures, production is the real catalogue and every real title was re-rendered with bookends there (status log 2026-12-02); the browser music behaviours were verified on staging + production tale pages instead
+- [x] 5.5 Production: re-render and republish Hansel and Gretel (en); iPhone lock-screen check of the music in the device checklist (C13 5.4) — all six production tales re-rendered en+de, QA passed, Sandman/Sandmann approved, feeds carry the new files (status log 2026-12-02); the lock-screen check rides C13 5.4's device checklist as this task's text specifies

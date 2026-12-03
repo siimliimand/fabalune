@@ -38,6 +38,8 @@ The system SHALL keep one bedtime music track, shared by every story and languag
 - **WHEN** the owner replaces the bedtime music with a different track
 - **THEN** listeners hear the new track after their next story and no episode is re-mastered
 
+## MODIFIED Requirements
+
 ### Requirement: Speech-to-text verification
 
 The system SHALL transcribe every generated episode, including its intro and outro, and compare the transcript with its script and its approved intro and outro texts. An episode with skipped or invented words beyond the allowed tolerance SHALL be flagged and MUST NOT be published until resolved.
