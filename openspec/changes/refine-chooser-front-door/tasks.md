@@ -7,7 +7,7 @@
 
 ## 2. Design system
 
-- [ ] 2.1 `DESIGN.md`: add the "Front-door illustration" rule next to the Cover Rule (chooser only, cover frame, bedtime dimming, painted lettering); update the Overview's image bullet, the Language Chooser section (picture, hidden wordmark heading, one-sentence statement, section after the list) and the "Don't decorate" rule so they name both images; describe the "How a story is made" section's markup (eyebrow, numbered steps, hairline example panel, policy link)
+- [x] 2.1 `DESIGN.md`: add the "Front-door illustration" rule next to the Cover Rule (chooser only, cover frame, bedtime dimming, painted lettering); update the Overview's image bullet, the Language Chooser section (picture, hidden wordmark heading, one-sentence statement, section after the list) and the "Don't decorate" rule so they name both images; describe the "How a story is made" section's markup (eyebrow, numbered steps, hairline example panel, policy link)
 
 ## 3. Section and pages
 

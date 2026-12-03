@@ -170,7 +170,7 @@ Personality lives in two places only. First, in small editorial signals — the 
 - One centered reading column (`max-w-3xl`), airy but compact vertical rhythm
 - Bedtime mode is a first-class second presentation with its own warm palette and remap table — the default in the evening, switchable from every page's header
 - One solid round control: the 56px ink play circle — the thing a sleepy thumb finds
-- One sanctioned image surface — the story cover (the Cover Rule); everything else is text, hairlines, and tiny SVG glyphs
+- One sanctioned image pair — the story cover (the Cover Rule) and the chooser's front-door illustration (the Front-door Illustration rule); everything else is text, hairlines, and tiny SVG glyphs
 
 ## Colors
 
@@ -232,7 +232,7 @@ There is no separate `prefers-color-scheme` theme. Content surfaces are authored
 
 ### Hierarchy
 
-- **Display** (600, 30px/36px): page titles — story, collection, sign-in, account `<h1>`s, the chooser's wordmark. One per page.
+- **Display** (600, 30px/36px): page titles — story, collection, sign-in, account `<h1>`s, the chooser's wordmark (visually hidden there since the front-door illustration carries the name). One per page.
 - **Title** (600, 24px/32px): the catalog's `<h1>` — a list page gets a quieter title than a story page.
 - **Headline** (600, 18px/28px): section headings — "Chapters", "About this tale", account sections; also the chooser's language rows (500).
 - **Reading** (400, 18px/1.625): the tale text column, `leading-relaxed`. The largest body size; reading is the product.
@@ -267,7 +267,7 @@ Flat by default. There is not one `box-shadow` in the system. Depth is conveyed 
 
 ## Shapes
 
-Small radii on a hairline skeleton. Buttons, inputs, selects, and badges use the default 4px radius; cards, panels, and the filter form use 8px (`rounded-lg`). The only circle in the system is the player's 56px play/pause button (`rounded-full`, solid Ink with a 1px Ink edge) — roundness and the one solid round fill are reserved for the control a sleepy parent taps by feel. Badges are tiny rounded rectangles, never pills. Corners are the only geometry: no decorative shapes, no dividers thicker than 1px, no imagery. Icons are plain SVG glyphs (play/pause bars, replay arrow, heart, the bedtime crescent) drawn in `currentColor`.
+Small radii on a hairline skeleton. Buttons, inputs, selects, and badges use the default 4px radius; cards, panels, and the filter form use 8px (`rounded-lg`). The only circle in the system is the player's 56px play/pause button (`rounded-full`, solid Ink with a 1px Ink edge) — roundness and the one solid round fill are reserved for the control a sleepy parent taps by feel. Badges are tiny rounded rectangles, never pills. Corners are the only geometry: no decorative shapes, no dividers thicker than 1px, no imagery beyond the two sanctioned pictures (the Cover Rule and the Front-door Illustration rule). Icons are plain SVG glyphs (play/pause bars, replay arrow, heart, the bedtime crescent) drawn in `currentColor`.
 
 ## Components
 
@@ -303,6 +303,17 @@ The story cover is the one picture the system sanctions. It is a content image, 
 - **Placeholder:** a story without a cover shows a flat, borderless tile of the same square in the Hairline tone (#e5e5e5; bedtime #27231d) with the title in 18px semibold Ink Secondary — system face, no gradient, no serif, no text shadow — so the layout stays even and the contrast is a plain text pair.
 - **Lettering is part of the cover:** the pipeline paints the title and the `fabaluna.com` author line into the image, like a printed book cover, and the same file serves the site, social cards and image search. This is the owner's choice (2026-12-02); no text-free rendition.
 
+### The Front-door Illustration
+
+The chooser's picture is the second sanctioned image, added by refine-chooser-front-door. Like the cover, it is a content image — the casts of the site's published tales gathered under the crescent moon with "Fabaluna" painted in — never decoration, and it follows four rules:
+
+- **Surface:** the language chooser only (`/`). It never appears on language homes, story pages, or as a decoration anywhere else — the homes have tonight's cover, and no third image surface exists.
+- **Frame:** the same frame as a cover — 8px radius, 1px Hairline, no shadow, no overlay, no caption inside the frame. Fixed 3:2 dimensions (1536 × 1024 intrinsic) so the layout never jumps; `srcset` renditions from `public/front-door/` keep the file lean.
+- **Bedtime:** dimmed and desaturated like a cover — the shared `[data-bedtime="on"] .bedtime-scope img` rule covers it, because the chooser is a `.bedtime-scope`. No new CSS may be added for it.
+- **Lettering is painted in:** "Fabaluna" is part of the image, in the covers' hand-lettered storybook serif. The page's `<h1>` stays "Fabaluna" for screen readers but is visually hidden — the picture carries the name, and a second visible wordmark under the painted one would read as a duplicate. The alt text describes the scene and does not repeat the name.
+
+The master and its regeneration prompt live in `pipeline/front-door/` (tracked — design decision 4); a regenerated picture is a deliberate `v2` with new rendition names, so long caching stays safe.
+
 ### Inputs / Fields
 
 - **Style:** 4px radius, 1px Hairline Strong (#d4d4d4) border, transparent or Paper background, 6px×8px padding; 14px text in dense rows, 16px in the filter grid.
@@ -324,7 +335,16 @@ On the home page the player sits inside the tonight's-story card: tonight's tale
 
 ### The Language Chooser
 
-The site's front door at `/`: the wordmark (Display), one line of purpose (18px Ink Secondary), three plain bullet points saying what the site is (public-domain classics retold, every retelling reviewed by a person, AI voices with no ads or trackers — Body, Ink Secondary), then an overline eyebrow and the languages as full-width shelf rows — at least 56px tall, the name in its own language (18px medium) over a one-line lead written in that language (14px Ink Secondary), a hairline above and below each, an Ink Soft "→", hover Paper Tint. The note below is 14px Ink Soft. On a device that prefers an enabled language, one outlined 56px "Continue in …" row (written in that language, unhidden on the device — never a redirect) sits above the list. The shared site footer closes the page (AI-narration disclosure + legal links), with no analytics beacon. Vertically centered on tall screens; the bedtime control sits top right.
+The site's front door at `/`: the front-door illustration first (the Front-door Illustration rule — cover frame, 3:2, wider than the text column), then, in an inner reading column, the visually hidden "Fabaluna" wordmark (`<h1>`, the picture carries the name), one line of purpose (18px Ink Secondary) and one plain sentence saying what the site is — public-domain classics retold for children and reviewed by a person, narrated by AI voices, no ads or trackers (Body, Ink Secondary; the old three bullet points became this sentence). Then an overline eyebrow and the languages as full-width shelf rows — at least 56px tall, the name in its own language (18px medium) over a one-line lead written in that language (14px Ink Secondary), a hairline above and below each, an Ink Soft "→", hover Paper Tint. The note below is 14px Ink Soft. On a device that prefers an enabled language, one outlined 56px "Continue in …" row (written in that language, unhidden on the device — never a redirect) sits above the list. After the list, the note, then the "How a story is made" section (below) closes the column before the shared footer (AI-narration disclosure + legal links, no analytics beacon). Vertically centered on tall screens; the bedtime control sits top right. The outer container widens to `max-w-3xl` for the picture; everything under it stays in the `max-w-xl` column — on a phone the first language row must be visible without scrolling.
+
+### How a Story Is Made
+
+One shared section (a server component taking the page's language) on the chooser and, after the highlights, on every language home. All text and hairlines, so bedtime remaps with no new colours:
+
+- **Eyebrow:** overline `<h2>` (14px semibold uppercase, tracked, Ink Soft) — "How a Fabaluna story is made".
+- **Steps:** an `<ol>` of four steps, each a 16px semibold step name over one sentence in Body / Ink Secondary.
+- **Example:** a hairline-bordered 8px panel (Paper Tint, no colour) holding the tale's name and two short lines — "In the Grimm tale: …" / "In ours: …" — one concrete example that a published "about this tale" block backs up.
+- **Link:** a 44px-tall underlined link to the editorial policy in the same language. The section must not claim anything the policy does not state.
 
 ## Do's and Don'ts
 
@@ -346,7 +366,7 @@ The site's front door at `/`: the wordmark (Display), one line of purpose (18px 
 - **Don't** introduce a webfont, a new type size, or colored text that isn't amber/green/red with its assigned meaning.
 - **Don't** brighten the bedtime palette or add full-white/near-white elements to it.
 - **Don't** build a second dark theme on `prefers-color-scheme` — bedtime mode, driven by the listener's persisted choice or the Evening Default Rule (which does read the device's dark preference), is the sanctioned dark presentation.
-- **Don't** decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play/pause, replay, heart, crescent) and the story cover (the Cover Rule); the page is text on paper.
+- **Don't** decorate content surfaces with imagery, illustration, or iconography beyond the plain SVG glyphs (play/pause, replay, heart, crescent) and the two sanctioned pictures — the story cover (the Cover Rule) and the chooser's front-door illustration (the Front-door Illustration rule); every other page is text on paper.
 - **Don't** show a cover without its bedtime treatment, or give the cover placeholder a gradient, serif face, or text shadow.
 - **Don't** add a second solid round control — the play circle is the only one.
 - **Don't** widen the reading column beyond `max-w-3xl` or let prose exceed `max-w-prose` without a measured reason.
