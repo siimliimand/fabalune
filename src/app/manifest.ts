@@ -8,7 +8,10 @@ import type { MetadataRoute } from "next";
  *
  * Per the bundled manifest/progressive-web-apps guides. `start_url` is the
  * root language chooser (the chooser spec: the visitor picks); icons are the
- * favicon-derived PNGs in public/ (192/512 plus a maskable variant).
+ * PNGs scripts/generate-icons.ts renders from the favicon's mark (192/512 plus
+ * a maskable variant). The splash background matches the icon's bedtime
+ * ground so the launch screen is not a white flash; theme_color stays the
+ * daylight value because the page's own theme-color meta drives the chrome.
  */
 export default function manifest(): MetadataRoute.Manifest {
 	return {
@@ -17,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
 		description: "Public-domain classics, retold for children and narrated aloud.",
 		start_url: "/",
 		display: "standalone",
-		background_color: "#ffffff",
+		background_color: "#14110d",
 		theme_color: "#ffffff",
 		icons: [
 			{ src: "/icon-192.png", sizes: "192x192", type: "image/png" },
