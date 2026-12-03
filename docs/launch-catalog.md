@@ -38,7 +38,7 @@ Fast-followers (post-launch monthly cadence, 4 tales/month per the plan): The Fr
 
 | #   | Slug                            | Source basis                   | Chapters (approx) |
 | --- | ------------------------------- | ------------------------------ | ----------------- |
-| B1  | the-wonderful-wizard-of-oz      | Baum 1900, original English    | ~24               |
+| B1  | the-wonderful-wizard-of-oz      | Baum 1900, original English    | 24                |
 | B2  | alices-adventures-in-wonderland | Carroll 1865, original English | ~12               |
 
 Oz anchors the post-launch series bet (13 PD sequels, plan §2.1 line 74). Alternative for B2 if Alice feels wrong for bedtime: Just So Stories (Kipling 1902, literally bedtime tales).
