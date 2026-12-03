@@ -1,4 +1,4 @@
-// The `master` step (task 3.3, §7.7's chain, design decision 6; chain v6 =
+// The `master` step (task 3.3, §7.7's chain, design decision 6; chain v7 =
 // add-audio-bookends: the spoken intro and outro):
 //
 //   [intro, story segments…, outro] → concat with pause_after_ms silences
@@ -64,7 +64,7 @@ import {
  * measured −17.2 LUFS under v4). v6 (add-audio-bookends) assembles
  * [intro, story, outro]: the approved bookends around the story.
  */
-export const MASTER_CHAIN_VERSION = 6;
+export const MASTER_CHAIN_VERSION = 7;
 
 /** The breath after the intro before the story starts (chain v6). */
 export const INTRO_PAUSE_AFTER_MS = 800;
@@ -95,6 +95,22 @@ export const MASTER_ARGS = [
  */
 export const LIMITER_CEILING_DBFS = -2.5;
 export const LIMITER_CEILING_LINEAR = 10 ** (LIMITER_CEILING_DBFS / 20);
+
+/**
+ * The loudnorm PASS-2 true-peak target (chain v7). Pass 2 previously asked for
+ * TP −1.5 — just ABOVE the limiter's −2.5 ceiling — so on a hot dialogue render
+ * (intermediate TP ≈ −0.2 dBFS) the linear clamp left the normalized PCM with
+ * no headroom: the converge's first gain step drove peaks into the limiter,
+ * and the limiting distortion is exactly what a 96 kbps mono MP3 cannot carry
+ * (the decoded loudness dropped ~1.4 LU below the converged PCM; the
+ * compensation loop then misread the codec overshoot as a TP problem and
+ * lowered the ceiling into a limiting spiral — rumpelstiltskin de, 2026-12-03).
+ * Targeting TP −4.5 leaves ~2 dB of limiter headroom for the converge, so the
+ * limiter stays idle and the MP3 inherits the measured PCM. The QA bars
+ * (−16 ±1 LU, TP ≤ −1.5 dBTP) are unchanged — the encode still converges to
+ * −16 LUFS; only its peaks sit cooler.
+ */
+export const PASS_2_TP_DBTP = -4.5;
 
 /**
  * Safety margin under the QA bar on a codec-overshoot retry: the retry
@@ -663,7 +679,7 @@ export async function runMaster(
 			"-i",
 			intermediate,
 			"-af",
-			`loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=${measured.inputI}:measured_TP=${measured.inputTp}:measured_LRA=${measured.inputLra}:measured_thresh=${measured.inputThresh}:offset=${measured.targetOffset}:linear=true,aresample=44100`,
+			`loudnorm=I=${TARGET_LUFS}:TP=${PASS_2_TP_DBTP}:LRA=11:measured_I=${measured.inputI}:measured_TP=${measured.inputTp}:measured_LRA=${measured.inputLra}:measured_thresh=${measured.inputThresh}:offset=${measured.targetOffset}:linear=true,aresample=44100`,
 			"-c:a",
 			"pcm_s16le",
 			normalized,

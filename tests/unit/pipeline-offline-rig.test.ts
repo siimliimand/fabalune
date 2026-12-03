@@ -1018,7 +1018,7 @@ describe("master (offline rig, real ffmpeg)", { timeout: 60_000 }, () => {
 		// The timings sum ffprobe's per-segment MP3 durations (~45 ms of encoder
 		// padding each, a pre-existing drift), so the outro's end runs long.
 		expect(Math.abs(result.timings[3].endS - result.durationS)).toBeLessThan(0.3);
-		expect(result.chainVersion).toBe(6);
+		expect(result.chainVersion).toBe(7);
 		expect(result.masterKey).toContain("master/ch1.mp3");
 		const mastered = await io.privateStore.get(result.masterKey);
 		expect(mastered.length).toBe(result.bytes);

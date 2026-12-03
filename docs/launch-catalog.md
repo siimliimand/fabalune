@@ -64,7 +64,7 @@ Oz anchors the post-launch series bet (13 PD sequels, plan §2.1 line 74). Alter
 | snow-white                          | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | rapunzel                            | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | sleeping-beauty                     | ✓       | ✓ (owner text, no LLM run)   | ✓                | ✓           | ✓ $1.03 | ✓     | ✓         | ✓            | ✓ en+de   |
-| rumpelstiltskin                     | ✓       | ✓                            | ✓ (title realigned to plain name + classic rhyme restored, softened) | ✓           | ✓ $0.55 | ✓     | ✓ WER 1.2% | ✓            | ✓ en      |
+| rumpelstiltskin                     | ✓       | ✓                            | ✓ (title realigned to plain name + classic rhyme restored, softened) | ✓           | ✓ $1.22 | ✓     | ✓ en 1.2% / de 0.2% | ✓            | ✓ en+de   |
 | jack-and-the-beanstalk              | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | the-princess-and-the-pea            | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
 | the-ugly-duckling                   | ☐       | ☐                            | ☐                | ☐           | ☐       | ☐     | ☐         | ☐            | ☐         |
