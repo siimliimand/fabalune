@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { HowStoriesAreMade } from "@/components/home/HowStoriesAreMade";
 import { Player } from "@/components/player/Player";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { CoverThumb } from "@/components/story/CoverThumb";
@@ -255,6 +256,11 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 					</ul>
 				</section>
 			)}
+
+			{/* "How a story is made" in this language, after the highlights (or
+			    the empty state) — tonight's story above stays the first story on
+			    the page (content-catalog "How a story is made on the home page"). */}
+			<HowStoriesAreMade lang={lang} />
 		</div>
 	);
 }
