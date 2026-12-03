@@ -57,6 +57,7 @@ import {
 	sleepDeadlineMs,
 	sleepRemainingMs,
 } from "@/lib/player/sleep-timer";
+import { volumeIsSettable } from "@/lib/player/volume-support";
 import {
 	clearMediaSessionHandlers,
 	hasMediaSession,
@@ -330,7 +331,8 @@ export function Player({
 	const audioRef = useRef<HTMLAudioElement | null>(null);
 	const audioCtxRef = useRef<AudioContext | null>(null);
 	const gainRef = useRef<GainNode | null>(null);
-	const webAudioFailedRef = useRef(false);
+	/** No gain graph: the volume property works here, or Web Audio failed. */
+	const noGainGraphRef = useRef(false);
 	const timerIntervalRef = useRef<number | null>(null);
 	const sleepDeadlineRef = useRef<number | null>(null);
 	const resumeAttemptedRef = useRef(false);
@@ -399,14 +401,21 @@ export function Player({
 
 	/**
 	 * Build the gain graph once, inside the first play() gesture (iOS only
-	 * creates/resumes an AudioContext under a user gesture). The element is
+	 * creates/resumes an AudioContext under a user gesture) — and ONLY where
+	 * `audio.volume` writes are ignored (iOS). Everywhere else the element
+	 * stays plain and fades through the volume property: Android treats a
+	 * plain media element as ordinary media playback, which helps it survive
+	 * a locked screen (src/lib/player/volume-support.ts). The element is
 	 * re-routed permanently at creation, so this must succeed or be given up
-	 * on entirely (fallback: the volume property, which fades everywhere
-	 * except iOS).
+	 * on entirely (fallback: the volume property).
 	 */
 	const ensureGainGraph = useCallback(() => {
 		const audio = audioRef.current;
-		if (!audio || gainRef.current || webAudioFailedRef.current) {
+		if (!audio || gainRef.current || noGainGraphRef.current) {
+			return;
+		}
+		if (volumeIsSettable(new Audio())) {
+			noGainGraphRef.current = true;
 			return;
 		}
 		try {
@@ -425,7 +434,7 @@ export function Player({
 			gainRef.current = gain;
 			void ctx.resume().catch(() => {});
 		} catch {
-			webAudioFailedRef.current = true;
+			noGainGraphRef.current = true;
 		}
 	}, []);
 
