@@ -134,7 +134,8 @@ body {
 [data-bedtime="on"] .bedtime-scope .border-red-300 {
 	border-color: #4d2e29;
 }
-[data-bedtime="on"] .bedtime-scope .hover\:bg-neutral-100:hover {
+[data-bedtime="on"] .bedtime-scope .hover\:bg-neutral-100:hover,
+[data-bedtime="on"] .bedtime-scope .group:hover .group-hover\:bg-neutral-100 {
 	background: #1e1914;
 }
 [data-bedtime="on"] .bedtime-scope .hover\:bg-neutral-700:hover {

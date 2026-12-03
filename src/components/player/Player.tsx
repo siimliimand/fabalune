@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
 	type MouseEvent as ReactMouseEvent,
+	type ReactNode,
 	useCallback,
 	useEffect,
 	useRef,
@@ -155,6 +156,108 @@ function deviceStorage() {
 }
 
 /** "m:ss", or "h:mm:ss" past an hour; "–:––" until the duration is known. */
+/** Skip glyph: a circular arrow (counter-clockwise for back), `currentColor`. */
+function SkipGlyph({ direction }: { direction: "back" | "forward" }) {
+	return (
+		<svg
+			aria-hidden="true"
+			viewBox="0 0 24 24"
+			className={`h-5 w-5${direction === "forward" ? " -scale-x-100" : ""}`}
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+		>
+			<path d="M4 12a8 8 0 1 0 2.4-5.7" />
+			<path d="M4 3v4h4" />
+		</svg>
+	);
+}
+
+/**
+ * A compact select: the visible part is a 32 px hairline chip (glyph, the
+ * label from `sm` up, the chosen value, a chevron); the real native
+ * `<select>` lies transparent over a 44 px hit area, so the platform picker,
+ * keyboard use and the accessible name (`aria-label`) are untouched. The
+ * chip draws the focus ring the invisible select cannot show.
+ */
+function ChipSelect({
+	id,
+	label,
+	glyph,
+	value,
+	onChange,
+	options,
+	extra = null,
+}: {
+	id: string;
+	label: string;
+	glyph: ReactNode;
+	value: string;
+	onChange: (value: string) => void;
+	options: { value: string; label: string }[];
+	extra?: string | null;
+}) {
+	const current = options.find((option) => option.value === value)?.label ?? "";
+	return (
+		<div className="group relative inline-flex h-11 items-center">
+			<span
+				aria-hidden="true"
+				className="inline-flex h-8 items-center gap-1.5 rounded border border-neutral-500 px-2 text-sm text-neutral-600 transition-colors group-hover:bg-neutral-100 group-has-[select:focus-visible]:outline-2 group-has-[select:focus-visible]:outline-offset-2"
+			>
+				<span className="text-neutral-500">{glyph}</span>
+				<span className="hidden text-neutral-500 sm:inline">{label}</span>
+				<span className="font-medium whitespace-nowrap">{current}</span>
+				{extra !== null && <span className="tabular-nums text-neutral-500">· {extra}</span>}
+				<svg
+					aria-hidden="true"
+					viewBox="0 0 24 24"
+					className="h-3.5 w-3.5 text-neutral-500"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="2.5"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+				>
+					<path d="m6 9 6 6 6-6" />
+				</svg>
+			</span>
+			<select
+				id={id}
+				aria-label={label}
+				value={value}
+				onChange={(event) => onChange(event.currentTarget.value)}
+				className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
+			>
+				{options.map((option) => (
+					<option key={option.value} value={option.value}>
+						{option.label}
+					</option>
+				))}
+			</select>
+		</div>
+	);
+}
+
+/** The bedtime crescent, small, for the sleep-timer label. */
+function MoonGlyph() {
+	return (
+		<svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+			<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+		</svg>
+	);
+}
+
+/** A music note, for the music-after-the-story label. */
+function NoteGlyph() {
+	return (
+		<svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+			<path d="M9 18.5V6l11-2.5v12.2a3 3 0 1 1-2-2.8V7.1L11 8.7v9.9a3 3 0 1 1-2-2.8z" />
+		</svg>
+	);
+}
+
 function formatTime(totalSeconds: number): string {
 	if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
 		return "–:––";
@@ -1038,10 +1141,11 @@ export function Player({
 			>
 				{strings.fallback}
 			</audio>
-			{/* Play is the page's one solid round control (DESIGN.md, refine-
-			    bedtime-ritual decision 4): 56 px ink, white glyph — the
-			    dominant object the parent's thumb finds in the dark. */}
-			<div className="flex items-center gap-4">
+			{/* Main row: the 56 px play circle (DESIGN.md — the page's one solid
+			    round control), then a stack beside it: the seek row (slider +
+			    clock) over the 12 px AI-narration disclosure, so the circle's
+			    height is used and nothing hangs below it. */}
+			<div className="flex items-center gap-3">
 				<button
 					type="button"
 					onClick={onTogglePlay}
@@ -1056,11 +1160,16 @@ export function Player({
 						</svg>
 					) : playing ? (
 						<svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
-							<rect x="6" y="5" width="4" height="14" />
-							<rect x="14" y="5" width="4" height="14" />
+							<rect x="6" y="5" width="4" height="14" rx="1" />
+							<rect x="14" y="5" width="4" height="14" rx="1" />
 						</svg>
 					) : (
-						<svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
+						<svg
+							aria-hidden="true"
+							viewBox="0 0 24 24"
+							className="ml-0.5 h-6 w-6"
+							fill="currentColor"
+						>
 							<path d="M8 5v14l11-7z" />
 						</svg>
 					)}
@@ -1068,24 +1177,14 @@ export function Player({
 				<div className="min-w-0 flex-1">
 					{/* The good-night close lives in a polite live region that is
 					    always mounted, so its arrival is announced without moving
-					    focus (player "Good-night close"). */}
+					    focus (player "Good-night close"). Empty, it takes no room. */}
 					<p
 						aria-live="polite"
-						className="text-base text-neutral-700"
+						className="text-base text-neutral-700 empty:hidden"
 						data-testid="player-goodnight"
 					>
 						{closed ? strings.goodNight : showMusicLine ? strings.bedtimeMusic : ""}
 					</p>
-					{musicPhase === "on" && !stoppingMusic && (
-						<button
-							type="button"
-							onClick={onStopMusic}
-							data-testid="player-stop-music"
-							className="mt-1 inline-flex min-h-11 items-center rounded border border-neutral-300 px-3 text-sm text-neutral-700 transition-colors hover:border-neutral-500"
-						>
-							{strings.stopMusic}
-						</button>
-					)}
 					{!closed && !showMusicLine && (
 						<div className="flex items-center gap-3">
 							<input
@@ -1099,7 +1198,7 @@ export function Player({
 								aria-valuetext={strings.positionOf
 									.replace("{current}", formatTime(currentTime))
 									.replace("{total}", formatTime(knownDuration > 0 ? knownDuration : Number.NaN))}
-								className="h-11 min-w-0 flex-1 accent-current"
+								className="h-8 min-w-0 flex-1 accent-current"
 							/>
 							<span
 								className="shrink-0 text-sm tabular-nums text-neutral-600"
@@ -1118,85 +1217,92 @@ export function Player({
 							</span>
 						</div>
 					)}
+					<p className="text-xs text-neutral-500">{strings.narrationNote}</p>
 				</div>
 			</div>
-			{/* Secondary row: the sleep timer, quiet (14 px Ink Soft). The armed
-			    countdown is visual sugar, aria-hidden so the select's accessible
-			    name stays stable. */}
-			<div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
-				{!closed && !showMusicLine && (
-					<div className="flex items-center gap-2">
+			{/* One quiet toolbar under a hairline: skip glyphs left, the sleep
+			    timer and the music length right. On phones the two selects show
+			    their glyph only (like the header's bedtime control); the label
+			    text stays the accessible name, and from `sm` up it shows. */}
+			<div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-neutral-200 pt-1">
+				{!closed && !showMusicLine ? (
+					<div className="-ml-2 flex items-center">
 						<button
 							type="button"
 							onClick={() => onSkip(-SKIP_SECONDS)}
 							data-testid="player-skip-back"
-							className="inline-flex min-h-11 items-center rounded border border-neutral-300 px-3 text-sm text-neutral-700 transition-colors hover:border-neutral-500"
+							className="inline-flex h-11 min-w-11 items-center justify-center gap-0.5 rounded px-1.5 text-neutral-700 transition-colors hover:bg-neutral-100"
 						>
-							<span aria-hidden="true">−{SKIP_SECONDS}</span>
+							<SkipGlyph direction="back" />
+							<span aria-hidden="true" className="text-xs font-medium tabular-nums">
+								{SKIP_SECONDS}
+							</span>
 							<span className="sr-only">{strings.skipBack}</span>
 						</button>
 						<button
 							type="button"
 							onClick={() => onSkip(SKIP_SECONDS)}
 							data-testid="player-skip-forward"
-							className="inline-flex min-h-11 items-center rounded border border-neutral-300 px-3 text-sm text-neutral-700 transition-colors hover:border-neutral-500"
+							className="inline-flex h-11 min-w-11 items-center justify-center gap-0.5 rounded px-1.5 text-neutral-700 transition-colors hover:bg-neutral-100"
 						>
-							<span aria-hidden="true">+{SKIP_SECONDS}</span>
+							<span aria-hidden="true" className="text-xs font-medium tabular-nums">
+								{SKIP_SECONDS}
+							</span>
+							<SkipGlyph direction="forward" />
 							<span className="sr-only">{strings.skipForward}</span>
 						</button>
 					</div>
-				)}
-				<div className="flex items-center gap-2">
-					<label htmlFor="sleep-select" className="text-sm text-neutral-500">
-						{strings.sleep}
-						{sleepRemainingS !== null && (
-							<span className="tabular-nums" aria-hidden="true">
-								{" · "}
-								{formatTime(sleepRemainingS)}
-							</span>
-						)}
-					</label>
-					<select
-						id="sleep-select"
-						value={sleepChoice}
-						onChange={(event) => onSleepChange(event.currentTarget.value)}
-						className="min-h-11 rounded border border-neutral-500 bg-transparent px-2 text-sm text-neutral-600"
+				) : musicPhase === "on" && !stoppingMusic ? (
+					<button
+						type="button"
+						onClick={onStopMusic}
+						data-testid="player-stop-music"
+						className="inline-flex min-h-11 items-center rounded px-2 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-100"
 					>
-						<option value="off">{strings.sleepOff}</option>
-						{SLEEP_MINUTES.map((minutes) => (
-							<option key={minutes} value={String(minutes)}>
-								{strings.sleepMinutes.replace("{minutes}", String(minutes))}
-							</option>
-						))}
-						<option value="end">{strings.sleepEndOfEpisode}</option>
-					</select>
-				</div>
-				{/* Music after the story (device-local): hidden entirely when no
-				    track is configured. Each label stays glued to its select, so
-				    a narrow row wraps between the two pairs, never inside one. */}
-				{musicTrack !== null && (
-					<div className="flex items-center gap-2">
-						<label htmlFor="music-select" className="text-sm text-neutral-500">
-							{strings.musicAfterStory}
-						</label>
-						<select
+						{strings.stopMusic}
+					</button>
+				) : (
+					<span />
+				)}
+				<div className="flex items-center gap-1">
+					<ChipSelect
+						id="sleep-select"
+						label={strings.sleep}
+						glyph={<MoonGlyph />}
+						value={sleepChoice}
+						onChange={onSleepChange}
+						options={[
+							{ value: "off", label: strings.sleepOff },
+							...SLEEP_MINUTES.map((minutes) => ({
+								value: String(minutes),
+								label: strings.sleepMinutes.replace("{minutes}", String(minutes)),
+							})),
+							{ value: "end", label: strings.sleepEndOfEpisode },
+						]}
+						extra={sleepRemainingS !== null ? formatTime(sleepRemainingS) : null}
+					/>
+					{/* Music after the story (device-local): hidden entirely when no
+					    track is configured. */}
+					{musicTrack !== null && (
+						<ChipSelect
 							id="music-select"
+							label={strings.musicAfterStory}
+							glyph={<NoteGlyph />}
 							value={musicMinutes > 0 ? String(musicMinutes) : "off"}
-							onChange={(event) => onMusicChoice(event.currentTarget.value)}
-							className="min-h-11 rounded border border-neutral-500 bg-transparent px-2 text-sm text-neutral-600"
-						>
-							<option value="off">{strings.musicOff}</option>
-							{MUSIC_MINUTES.map((minutes) => (
-								<option key={minutes} value={String(minutes)}>
-									{musicChoiceLabel(minutes, {
+							onChange={onMusicChoice}
+							options={[
+								{ value: "off", label: strings.musicOff },
+								...MUSIC_MINUTES.map((minutes) => ({
+									value: String(minutes),
+									label: musicChoiceLabel(minutes, {
 										minutes: strings.sleepMinutes,
 										hours: strings.musicHours,
-									})}
-								</option>
-							))}
-						</select>
-					</div>
-				)}
+									}),
+								})),
+							]}
+						/>
+					)}
+				</div>
 			</div>
 			{lockedHintShown && lockedNextHref && (
 				<p role="status" className="mt-2 text-sm text-neutral-600">
@@ -1210,7 +1316,6 @@ export function Player({
 					{strings.audioError}
 				</p>
 			)}
-			<p className="mt-1 text-xs text-neutral-500">{strings.narrationNote}</p>
 		</section>
 	);
 }

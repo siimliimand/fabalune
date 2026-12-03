@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fabaluna player — before / after</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 24px; background: #f5f5f5; color: #171717; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 16px; color: #525252; font-size: 14px; }
+  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; }
+  .bar button { font: inherit; font-size: 14px; padding: 8px 14px; border: 1px solid #a3a3a3; border-radius: 4px; background: #fff; cursor: pointer; }
+  .grid { display: grid; grid-template-columns: auto 1fr; gap: 24px 32px; align-items: start; }
+  .grid h2 { grid-column: 1 / -1; font-size: 15px; text-transform: uppercase; letter-spacing: .03em; color: #737373; margin: 12px 0 0; border-top: 1px solid #d4d4d4; padding-top: 16px; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; color: #737373; margin-bottom: 6px; }
+  iframe { border: 1px solid #d4d4d4; border-radius: 8px; background: #fff; display: block; }
+</style>
+</head>
+<body>
+<h1>Bedtime player — before / after</h1>
+<p class="lead">Each frame is its own viewport (375 px phone, 720 px tablet/desktop), so the <code>sm:</code> breakpoint behaves as on the site. Play, seek, skip and the selects are clickable (mock state only).</p>
+<div class="bar">
+  <button id="bedtime" type="button" aria-pressed="false">☾ Bedtime mode: off</button>
+  <button id="ending" type="button">Show “The end. Good night.” state</button>
+</div>
+<div class="grid" id="grid"></div>
+
+<template id="tpl-before">
+<section class="my-3">
+  <div class="flex items-center gap-4">
+    <button type="button" data-play class="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-neutral-900 bg-neutral-900 text-white transition-colors hover:bg-neutral-700"><svg viewBox="0 0 24 24" class="h-6 w-6" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+    <div class="min-w-0 flex-1">
+      <p class="text-base text-neutral-700" data-goodnight></p>
+      <div class="flex items-center gap-3" data-seekrow>
+        <input min="0" max="363" step="1" class="h-11 min-w-0 flex-1 accent-current" type="range" value="0" data-seek>
+        <span class="shrink-0 text-sm tabular-nums text-neutral-600" data-time>6:03</span>
+      </div>
+    </div>
+  </div>
+  <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
+    <div class="flex items-center gap-2" data-skips>
+      <button type="button" data-skip="-15" class="inline-flex min-h-11 items-center rounded border border-neutral-300 px-3 text-sm text-neutral-700 transition-colors hover:border-neutral-500">−15</button>
+      <button type="button" data-skip="15" class="inline-flex min-h-11 items-center rounded border border-neutral-300 px-3 text-sm text-neutral-700 transition-colors hover:border-neutral-500">+15</button>
+    </div>
+    <div class="flex items-center gap-2">
+      <label class="text-sm text-neutral-500">Sleep timer</label>
+      <select class="min-h-11 rounded border border-neutral-500 bg-transparent px-2 text-sm text-neutral-600"><option>Off</option><option>10 min</option><option>15 min</option><option>20 min</option><option>30 min</option><option>Stop at the end</option></select>
+    </div>
+    <div class="flex items-center gap-2">
+      <label class="text-sm text-neutral-500">Music after the story</label>
+      <select class="min-h-11 rounded border border-neutral-500 bg-transparent px-2 text-sm text-neutral-600"><option>Off</option><option>5 min</option><option selected>10 min</option><option>20 min</option><option>30 min</option><option>45 min</option><option>1 h</option></select>
+    </div>
+  </div>
+  <p class="mt-1 text-xs text-neutral-500">Narrated by AI voices.</p>
+</section>
+</template>
+
+<template id="tpl-after">
+<section class="my-3">
+  <div class="flex items-center gap-3">
+    <button type="button" data-play class="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-neutral-900 bg-neutral-900 text-white transition-colors hover:bg-neutral-700"><svg viewBox="0 0 24 24" class="ml-0.5 h-6 w-6" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+    <div class="min-w-0 flex-1">
+      <p class="text-base text-neutral-700 empty:hidden" data-goodnight></p>
+      <div class="flex items-center gap-3" data-seekrow>
+        <input min="0" max="363" step="1" class="h-8 min-w-0 flex-1 accent-current" type="range" value="0" data-seek>
+        <span class="shrink-0 text-sm tabular-nums text-neutral-600" data-time>6:03</span>
+      </div>
+      <p class="text-xs text-neutral-500">Narrated by AI voices.</p>
+    </div>
+  </div>
+  <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-neutral-200 pt-1">
+    <div class="-ml-2 flex items-center" data-skips>
+      <button type="button" data-skip="-15" class="inline-flex h-11 min-w-11 items-center justify-center gap-0.5 rounded px-1.5 text-neutral-700 transition-colors hover:bg-neutral-100">
+        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 3v4h4"/></svg>
+        <span class="text-xs font-medium tabular-nums">15</span>
+      </button>
+      <button type="button" data-skip="15" class="inline-flex h-11 min-w-11 items-center justify-center gap-0.5 rounded px-1.5 text-neutral-700 transition-colors hover:bg-neutral-100">
+        <span class="text-xs font-medium tabular-nums">15</span>
+        <svg viewBox="0 0 24 24" class="h-5 w-5 -scale-x-100" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 3v4h4"/></svg>
+      </button>
+    </div>
+    <span data-spacer class="hidden"></span>
+    <div class="flex items-center gap-1">
+      <div class="group relative inline-flex h-11 items-center" data-chip>
+        <span class="inline-flex h-8 items-center gap-1.5 rounded border border-neutral-500 px-2 text-sm text-neutral-600 transition-colors group-hover:bg-neutral-100 group-has-[select:focus-visible]:outline-2 group-has-[select:focus-visible]:outline-offset-2">
+          <span class="text-neutral-500"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span>
+          <span class="hidden text-neutral-500 sm:inline">Sleep timer</span>
+          <span class="font-medium whitespace-nowrap" data-current>Off</span>
+          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 text-neutral-500" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+        <select aria-label="Sleep timer" class="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"><option selected>Off</option><option>10 min</option><option>15 min</option><option>20 min</option><option>30 min</option><option>Stop at the end</option></select>
+      </div>
+      <div class="group relative inline-flex h-11 items-center" data-chip>
+        <span class="inline-flex h-8 items-center gap-1.5 rounded border border-neutral-500 px-2 text-sm text-neutral-600 transition-colors group-hover:bg-neutral-100 group-has-[select:focus-visible]:outline-2 group-has-[select:focus-visible]:outline-offset-2">
+          <span class="text-neutral-500"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor"><path d="M9 18.5V6l11-2.5v12.2a3 3 0 1 1-2-2.8V7.1L11 8.7v9.9a3 3 0 1 1-2-2.8z"/></svg></span>
+          <span class="hidden text-neutral-500 sm:inline">Music after the story</span>
+          <span class="font-medium whitespace-nowrap" data-current>10 min</span>
+          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 text-neutral-500" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+        <select aria-label="Music after the story" class="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"><option>Off</option><option>5 min</option><option selected>10 min</option><option>20 min</option><option>30 min</option><option>45 min</option><option>1 h</option></select>
+      </div>
+    </div>
+  </div>
+</section>
+</template>
+
+<script>
+const BEDTIME_CSS = `
+[data-bedtime="on"] body { background:#14110d; color:#b3a899; color-scheme:dark; }
+[data-bedtime="on"] .bedtime-scope .text-neutral-900{color:#b3a99c}
+[data-bedtime="on"] .bedtime-scope .text-neutral-700{color:#a99f92}
+[data-bedtime="on"] .bedtime-scope .text-neutral-600{color:#a0968a}
+[data-bedtime="on"] .bedtime-scope .text-neutral-500{color:#978d81}
+[data-bedtime="on"] .bedtime-scope .hover\\:border-neutral-500:hover{border-color:#80766a}
+[data-bedtime="on"] .bedtime-scope .text-white{color:#b3a99c}
+[data-bedtime="on"] .bedtime-scope .border-neutral-200{border-color:#2f2b25}
+[data-bedtime="on"] .bedtime-scope .border-neutral-300{border-color:#353029}
+[data-bedtime="on"] .bedtime-scope .border-neutral-500{border-color:#70675c}
+[data-bedtime="on"] .bedtime-scope .hover\\:bg-neutral-100:hover,[data-bedtime="on"] .bedtime-scope .group:hover .group-hover\\:bg-neutral-100{background:#1e1914}
+[data-bedtime="on"] .bedtime-scope .hover\\:bg-neutral-700:hover{background:#2b251f}
+[data-bedtime="on"] .bedtime-scope .bg-neutral-900{background:#2b251f}
+[data-bedtime="on"] .bedtime-scope .border-neutral-900{border-color:#70675c}
+[data-bedtime="on"] .bedtime-scope select option{background:#1a1611}
+`;
+
+const ICONS = {
+  play: '<path d="M8 5v14l11-7z"/>',
+  pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+  replay: '<path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/>',
+};
+
+function frameDoc(kind) {
+  const body = document.getElementById("tpl-" + kind).innerHTML;
+  return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.tailwindcss.com"><\/script>
+<style>${BEDTIME_CSS} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}</style>
+</head><body><main class="bedtime-scope px-4 py-2"><p class="text-sm text-neutral-500">Cinderella · 6 min</p>${body}</main></body></html>`;
+}
+
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function wire(frame, kind) {
+  const d = frame.contentDocument;
+  const total = 363;
+  let t = 0, playing = false, timer = null, closed = false;
+  const play = d.querySelector("[data-play]");
+  const seek = d.querySelector("[data-seek]");
+  const time = d.querySelector("[data-time]");
+  const goodnight = d.querySelector("[data-goodnight]");
+  const seekrow = d.querySelector("[data-seekrow]");
+  const skips = d.querySelector("[data-skips]");
+  const spacer = d.querySelector("[data-spacer]");
+  const icon = (name) => {
+    const cls = name === "play" && kind === "after" ? "ml-0.5 h-6 w-6" : "h-6 w-6";
+    const paths = name === "pause" && kind === "before"
+      ? '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>' : ICONS[name];
+    play.innerHTML = `<svg viewBox="0 0 24 24" class="${cls}" fill="currentColor">${paths}</svg>`;
+  };
+  const render = () => {
+    seek.value = t;
+    time.textContent = !playing && t === 0 ? fmt(total) : `${fmt(t)} / ${fmt(total)}`;
+    icon(closed ? "replay" : playing ? "pause" : "play");
+    goodnight.textContent = closed ? "The end. Good night." : "";
+    seekrow.style.display = closed ? "none" : "";
+    skips.style.display = closed ? "none" : "";
+    if (spacer) spacer.classList.toggle("hidden", !closed);
+  };
+  play.onclick = () => {
+    if (closed) { closed = false; t = 0; }
+    playing = !playing;
+    clearInterval(timer);
+    if (playing) timer = setInterval(() => { t = Math.min(total, t + 1); if (t >= total) { playing = false; closed = true; clearInterval(timer); } render(); }, 1000);
+    render();
+  };
+  seek.oninput = () => { t = Number(seek.value); render(); };
+  d.querySelectorAll("[data-skip]").forEach((b) => b.onclick = () => { t = Math.max(0, Math.min(total, t + Number(b.dataset.skip))); render(); });
+  frame._end = () => { playing = false; clearInterval(timer); closed = !closed; t = closed ? total : 0; render(); };
+  d.querySelectorAll("[data-chip]").forEach((c) => { const sel = c.querySelector("select"); sel.onchange = () => { c.querySelector("[data-current]").textContent = sel.value; }; });
+  render();
+  // fit height
+  const fit = () => { frame.style.height = d.documentElement.scrollHeight + "px"; };
+  new frame.contentWindow.ResizeObserver(fit).observe(d.body);
+  setTimeout(fit, 300);
+}
+
+const grid = document.getElementById("grid");
+const frames = [];
+for (const kind of ["before", "after"]) {
+  const h = document.createElement("h2");
+  h.textContent = kind === "before" ? "Before (current)" : "After (proposed)";
+  grid.appendChild(h);
+  for (const width of [375, 720]) {
+    const fig = document.createElement("figure");
+    fig.innerHTML = `<figcaption>${width === 375 ? "Phone" : "Tablet / desktop"} · ${width}px</figcaption>`;
+    const f = document.createElement("iframe");
+    f.width = width;
+    f.height = 220;
+    f.srcdoc = frameDoc(kind);
+    f.onload = () => wire(f, kind);
+    fig.appendChild(f);
+    grid.appendChild(fig);
+    frames.push(f);
+  }
+}
+
+const bt = document.getElementById("bedtime");
+bt.onclick = () => {
+  const on = bt.getAttribute("aria-pressed") !== "true";
+  bt.setAttribute("aria-pressed", on);
+  bt.textContent = `☾ Bedtime mode: ${on ? "on" : "off"}`;
+  frames.forEach((f) => f.contentDocument.documentElement.setAttribute("data-bedtime", on ? "on" : "off"));
+};
+document.getElementById("ending").onclick = () => frames.forEach((f) => f._end && f._end());
+</script>
+</body>
+</html>
