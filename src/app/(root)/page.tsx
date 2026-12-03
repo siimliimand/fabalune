@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { HowStoriesAreMade } from "@/components/home/HowStoriesAreMade";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { BedtimeToggle } from "@/components/player/BedtimeToggle";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -15,7 +16,10 @@ import { getSiteUrl } from "@/lib/seo/site-url-server";
 /**
  * The root address is a static language chooser (localization spec
  * "Language chooser"): exactly the enabled languages, each named in its own
- * language, linked to its home page. No tracking, no locale guessing, no
+ * language, linked to its home page. Above the list sit the front-door
+ * illustration, the wordmark (visually hidden — the picture carries the
+ * name) and one plain sentence on what the site is; after the list, the
+ * "how a story is made" section. No tracking, no locale guessing, no
  * redirect — the visitor picks. Disabled languages are not listed and their
  * pages 404 (the [lang] layout's validation).
  *
@@ -66,7 +70,7 @@ export default async function LanguageChooserPage() {
 	// runs the same pre-paint bootstrap, sits inside .bedtime-scope and
 	// offers the bedtime control — an evening visitor's first screen is dark.
 	return (
-		<div className="bedtime-scope mx-auto flex min-h-screen max-w-xl flex-col px-4">
+		<div className="bedtime-scope mx-auto flex min-h-screen max-w-3xl flex-col px-4">
 			{/* biome-ignore lint/security/noDangerouslySetInnerHtml: the bootstrap is a fixed string built in src/lib/player/bedtime.ts — no user input can reach it — and an INLINE script is the point: it must run before first paint. Allowed by the nonce-free CSP of public pages. */}
 			<script dangerouslySetInnerHTML={{ __html: BEDTIME_BOOTSTRAP_SCRIPT }} />
 			<JsonLd node={websiteNode({ url: origin, inLanguage: [...ENABLED_LANGUAGES] })} />
@@ -98,73 +102,94 @@ async function ChooserCopy({
 			<header className="flex justify-end py-3">
 				<BedtimeToggle strings={{ label: player("bedtime"), short: player("bedtimeShort") }} />
 			</header>
-			{/* The Night Shelf's front door: the name, one line of purpose, and the
-			    languages as shelf rows — full-width, hairline-drawn, 56 px tall,
-			    the thumb's target on a phone. No imagery (DESIGN.md). */}
+			{/* The Night Shelf's front door: the front-door illustration (the
+			    site's second sanctioned image, DESIGN.md "The Front-door
+			    Illustration") fills the widened column; everything below stays
+			    in the reading measure. The picture dims at bedtime through the
+			    shared .bedtime-scope img rule, like a cover. */}
 			<main className="flex flex-1 flex-col justify-center pb-10">
-				<h1 className="text-3xl font-semibold tracking-tight">Fabaluna</h1>
-				<p className="mt-3 max-w-prose text-lg text-neutral-700">{t("tagline")}</p>
-				<ul className="mt-6 max-w-prose list-disc space-y-1 pl-5 text-neutral-700">
-					<li>{t("points.classics")}</li>
-					<li>{t("points.reviewed")}</li>
-					<li>{t("points.voices")}</li>
-				</ul>
-				{/* The device-language suggestion (add-language-switcher decision 6):
-				    one hidden line per enabled language, written in that language;
-				    the fixed script right after unhides the one matching the
-				    device. No redirect, nothing stored or sent; without scripts
-				    (or a match) the plain chooser below is all there is. */}
-				<div>
-					{links.map((link) => (
-						<p
-							key={link.lang}
-							className="mt-8"
-							hidden
-							data-suggest={link.lang}
-							suppressHydrationWarning
-						>
-							<Link
-								href={link.href}
-								hrefLang={link.lang}
-								lang={link.lang}
-								className="flex min-h-14 items-center rounded-lg border border-neutral-300 px-4 text-lg font-medium transition-colors hover:bg-neutral-100"
-							>
-								{link.suggest}
-							</Link>
-						</p>
-					))}
-				</div>
-				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed string built in src/lib/language-suggest.ts — no user input can reach it — and an INLINE script is the point: it must run before the list paints. Allowed by the nonce-free CSP of public pages. */}
-				<script dangerouslySetInnerHTML={{ __html: LANGUAGE_SUGGEST_SCRIPT }} />
-				<nav aria-labelledby="chooser-heading" className="mt-10">
-					<h2
-						id="chooser-heading"
-						className="text-sm font-semibold tracking-wide text-neutral-500 uppercase"
-					>
-						{t("heading")}
-					</h2>
-					<ul className="mt-3 border-t border-neutral-200">
+				{/* biome-ignore lint/performance/noImgElement: design decision 3 — plain <img>, no next/image (the covers' precedent). Renditions are same-origin WebP; the fixed 1536×1024 reserves the 3:2 and prevents layout shift. */}
+				<img
+					src="/front-door/fabaluna.v1-1152.webp"
+					srcSet="/front-door/fabaluna.v1-768.webp 768w, /front-door/fabaluna.v1-1152.webp 1152w, /front-door/fabaluna.v1-1536.webp 1536w"
+					sizes="(min-width: 800px) 768px, 100vw"
+					alt={t("illustrationAlt")}
+					width={1536}
+					height={1024}
+					loading="eager"
+					fetchPriority="high"
+					decoding="async"
+					className="h-auto w-full rounded-lg border border-neutral-200"
+				/>
+				<div className="mx-auto w-full max-w-xl">
+					{/* The wordmark is the page's h1 for screen readers; the
+					    illustration above carries the name, so the heading is
+					    hidden visually (a second painted-under wordmark would read
+					    as a duplicate; the alt text does not repeat the name). */}
+					<h1 className="sr-only">Fabaluna</h1>
+					<p className="mt-3 max-w-prose text-lg text-neutral-700">{t("tagline")}</p>
+					<p className="mt-3 max-w-prose text-neutral-700">{t("statement")}</p>
+					{/* The device-language suggestion (add-language-switcher decision 6):
+					    one hidden line per enabled language, written in that language;
+					    the fixed script right after unhides the one matching the
+					    device. No redirect, nothing stored or sent; without scripts
+					    (or a match) the plain chooser below is all there is. */}
+					<div>
 						{links.map((link) => (
-							<li key={link.lang} className="border-b border-neutral-200">
+							<p
+								key={link.lang}
+								className="mt-8"
+								hidden
+								data-suggest={link.lang}
+								suppressHydrationWarning
+							>
 								<Link
 									href={link.href}
 									hrefLang={link.lang}
 									lang={link.lang}
-									className="flex min-h-14 items-center justify-between gap-3 px-1 py-2 transition-colors hover:bg-neutral-100"
+									className="flex min-h-14 items-center rounded-lg border border-neutral-300 px-4 text-lg font-medium transition-colors hover:bg-neutral-100"
 								>
-									<span className="flex flex-col">
-										<span className="text-lg font-medium">{link.name}</span>
-										<span className="text-sm text-neutral-600">{link.lead}</span>
-									</span>
-									<span aria-hidden="true" className="text-neutral-500">
-										→
-									</span>
+									{link.suggest}
 								</Link>
-							</li>
+							</p>
 						))}
-					</ul>
-				</nav>
-				<p className="mt-4 text-sm text-neutral-500">{t("note")}</p>
+					</div>
+					{/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed string built in src/lib/language-suggest.ts — no user input can reach it — and an INLINE script is the point: it must run before the list paints. Allowed by the nonce-free CSP of public pages. */}
+					<script dangerouslySetInnerHTML={{ __html: LANGUAGE_SUGGEST_SCRIPT }} />
+					<nav aria-labelledby="chooser-heading" className="mt-10">
+						<h2
+							id="chooser-heading"
+							className="text-sm font-semibold tracking-wide text-neutral-500 uppercase"
+						>
+							{t("heading")}
+						</h2>
+						<ul className="mt-3 border-t border-neutral-200">
+							{links.map((link) => (
+								<li key={link.lang} className="border-b border-neutral-200">
+									<Link
+										href={link.href}
+										hrefLang={link.lang}
+										lang={link.lang}
+										className="flex min-h-14 items-center justify-between gap-3 px-1 py-2 transition-colors hover:bg-neutral-100"
+									>
+										<span className="flex flex-col">
+											<span className="text-lg font-medium">{link.name}</span>
+											<span className="text-sm text-neutral-600">{link.lead}</span>
+										</span>
+										<span aria-hidden="true" className="text-neutral-500">
+											→
+										</span>
+									</Link>
+								</li>
+							))}
+						</ul>
+					</nav>
+					<p className="mt-4 text-sm text-neutral-500">{t("note")}</p>
+					{/* The four steps, the example and the policy link — in the
+					    page's language (localization "How a story is made, after
+					    the list"). */}
+					<HowStoriesAreMade lang={DEFAULT_LANG} />
+				</div>
 			</main>
 		</>
 	);

@@ -5,11 +5,31 @@
 		"note": "More languages are on the way.",
 		"rowLead": "Classic stories for children, told aloud.",
 		"continueIn": "Continue in English →",
-		"points": {
-			"classics": "Public-domain classics and chapter books, retold for children.",
-			"reviewed": "Every retelling is reviewed by a person before it is published.",
-			"voices": "Narrated by AI voices. No ads, no trackers, no child profiles."
-		}
+		"illustrationAlt": "The characters of the classic tales — miners, a girl in a red riding hood, a bear, three little pigs, seven goat kids and more — gathered at dusk around a glowing open storybook on a flowering meadow, under a crescent moon.",
+		"statement": "Public-domain classics, retold for children and reviewed by a person. Narrated by AI voices, with no ads and no trackers."
+	},
+	"howMade": {
+		"title": "How a Fabaluna story is made",
+		"original": {
+			"name": "The original",
+			"text": "Every story starts from a public-domain classic, such as the Brothers Grimm, Perrault or Andersen, and its source is named on the story page."
+		},
+		"retold": {
+			"name": "Retold for bedtime",
+			"text": "We keep the plot and the moments children know, soften fear and violence, and update dated values. Each story’s “About this tale” says what we changed."
+		},
+		"reviewed": {
+			"name": "Checked by a person",
+			"text": "A native speaker reviews every language version; until then it stays readable and is marked “beta”."
+		},
+		"narrated": {
+			"name": "Told by a cast of voices",
+			"text": "A narrator and a voice for each character, all AI voices. Every story page carries that disclosure."
+		},
+		"exampleTitle": "Hansel and Gretel",
+		"exampleOriginal": "In the Grimm tale, Gretel pushes the witch into the oven.",
+		"exampleOurs": "In ours, she outwits her with a quick trick, and nobody gets hurt.",
+		"link": "Read our editorial policy"
 	},
 	"nav": {
 		"siteName": "Fabaluna",
@@ -221,6 +241,7 @@
 		"paragraphs": [
 			"Every Fabaluna story is retold from a public-domain source that we record on the story's page: the collection it came from, its reference, and notes on the source's legal status.",
 			"Retellings are new works written for Fabaluna. They never reproduce the source text or a modern edition verbatim, and an automated similarity check plus human review guard this rule before publication.",
+			"A retelling keeps the plot and the moments the tale is known for. It softens fear and violence and updates values that have dated, and the “About this tale” block on each story says what was changed.",
 			"Each language version is reviewed by a native speaker before it can be indexed by search engines. Versions still awaiting that review are labelled “beta”, stay out of search results, and remain readable.",
 			"Story pages carry a recommended age range and an estimated listening length so families can choose what fits the evening. Audio narration always discloses that the voices are AI-generated.",
 			"This policy is plain text on purpose: if you ever find a page that breaks it, the About page tells you how to reach us."

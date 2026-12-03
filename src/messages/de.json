@@ -4,7 +4,31 @@
 		"heading": "Sprache wählen",
 		"note": "Weitere Sprachen sind auf dem Weg.",
 		"rowLead": "Klassische Geschichten für Kinder, vorgelesen.",
-		"continueIn": "Weiter auf Deutsch →"
+		"continueIn": "Weiter auf Deutsch →",
+		"illustrationAlt": "Die Figuren der klassischen Märchen – Bergleute, ein Mädchen mit rotem Umhang, ein Bär, drei Schweinchen, sieben Geißlein und mehr – versammeln sich in der Dämmerung um ein leuchtendes aufgeschlagenes Buch auf einer blühenden Wiese, unter einer Mondsichel."
+	},
+	"howMade": {
+		"title": "Wie eine Fabaluna-Geschichte entsteht",
+		"original": {
+			"name": "Das Original",
+			"text": "Jede Geschichte beginnt bei einem gemeinfreien Klassiker – etwa den Gebrüdern Grimm, Perrault oder Andersen –, und die Quelle wird auf der Geschichtsseite genannt."
+		},
+		"retold": {
+			"name": "Nacherzählt für die Gute Nacht",
+			"text": "Wir behalten die Handlung und die Momente, die Kinder kennen, mildern Angst und Gewalt und aktualisieren überholte Werte. Der Block „Über diese Geschichte“ sagt, was wir geändert haben."
+		},
+		"reviewed": {
+			"name": "Von einem Menschen geprüft",
+			"text": "Eine muttersprachliche Person prüft jede Sprachfassung; bis dahin bleibt sie lesbar und ist als „Beta“ markiert."
+		},
+		"narrated": {
+			"name": "Erzählt von mehreren Stimmen",
+			"text": "Eine Erzählerstimme und eine Stimme für jede Figur, alle KI-Stimmen. Jede Geschichtsseite kennzeichnet das ausdrücklich."
+		},
+		"exampleTitle": "Hänsel und Gretel",
+		"exampleOriginal": "Im Grimm-Märchen schiebt Gretel die Hexe in den Ofen.",
+		"exampleOurs": "Bei uns entkommt sie mit einer List, ohne dass die Hexe in den Ofen gestoßen wird.",
+		"link": "Unsere Redaktionsgrundsätze lesen"
 	},
 	"nav": {
 		"siteName": "Fabaluna",
@@ -216,6 +240,7 @@
 		"paragraphs": [
 			"Jede Fabaluna-Geschichte wird aus einer gemeinfreien Quelle neu erzählt, die auf der Geschichtsseite verzeichnet ist: die Sammlung, aus der sie stammt, ihre Referenz und Hinweise zum rechtlichen Status der Quelle.",
 			"Neuerzählungen sind neue Werke, die für Fabaluna geschrieben werden. Sie geben weder den Quelltext noch eine moderne Ausgabe wörtlich wieder; eine automatische Ähnlichkeitsprüfung und die menschliche Prüfung bewachen diese Regel vor der Veröffentlichung.",
+			"Eine Nacherzählung behält die Handlung und die Momente, für die die Geschichte bekannt ist. Sie mildert Angst und Gewalt, aktualisiert Werte, die sich überlebt haben, und der Block „Über diese Geschichte“ auf der Geschichtsseite sagt, was geändert wurde.",
 			"Jede Sprachfassung wird von einem Muttersprachler geprüft, bevor Suchmaschinen sie indexieren dürfen. Fassungen, die noch auf diese Prüfung warten, sind als „Beta“ markiert, bleiben außerhalb der Suchergebnisse und bleiben lesbar.",
 			"Geschichtsseiten tragen eine empfohlene Altersspanne und eine geschätzte Hördauer, damit Familien wählen können, was zum Abend passt. Audiofassungen kennzeichnen jederzeit, dass die Stimmen KI-generiert sind.",
 			"Diese Grundsätze sind bewusst in einfacher Sprache gehalten: Sollten Sie je eine Seite finden, die sie bricht, sagt Ihnen die Über-uns-Seite, wie Sie uns erreichen."

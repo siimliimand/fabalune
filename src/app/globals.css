@@ -150,6 +150,11 @@ body {
 [data-bedtime="on"] .bedtime-scope .bg-neutral-50 {
 	background: #1a1611;
 }
+/* The how-made example panel's Paper Tint (refine-chooser-front-door): the
+   quiet tonal lift between the surface below and the chip above. */
+[data-bedtime="on"] .bedtime-scope .bg-neutral-100 {
+	background: #1e1914;
+}
 [data-bedtime="on"] .bedtime-scope .bg-neutral-200 {
 	background: #27231d;
 }
