@@ -133,8 +133,14 @@ jobs:
 
       # Deploy deploys a BUILT app (no internal build), so build first —
       # same order as plan §12: migrations, then build, then deploy.
+      # CSP_MEDIA_ORIGINS pins the CSP media/img origins to the R2 custom
+      # media domain (fix-site-review-findings owner step 5); unset, the
+      # build falls back to the r2.dev wildcard. ALLOW_INDEXING stays out
+      # of this workflow by design (INDEXING POSTURE above).
       - name: Build the OpenNext worker
         run: pnpm exec opennextjs-cloudflare build
+        env:
+          CSP_MEDIA_ORIGINS: ${{ vars.CSP_MEDIA_ORIGINS }}
 
       # The deploy command also populates the page cache (plan §12).
       - name: Deploy to staging
