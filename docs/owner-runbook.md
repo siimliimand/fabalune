@@ -185,7 +185,7 @@ Changed alongside:
 2. **Google OAuth client** (Phase 1.4): add authorized redirect URIs `https://staging.fabaluna.com/api/auth/callback/google` and `https://fabaluna.com/api/auth/callback/google` (keep the existing localhost and workers.dev ones). Until they are added, **Google sign-in is unavailable everywhere** (the authorize request now carries the custom-domain `redirect_uri`, and workers.dev origins are rejected); magic-link sign-in works on both custom-domain hosts already.
 3. Quick re-check (device checklist steps 1–4 above) against `https://staging.fabaluna.com`.
 
-Deferred to launch cleanup (not now): retire the workers.dev hosts (update the Paddle webhook destination + Google URIs first). ~~www → apex 301 redirect~~ **Done (2026-12-03)** — Single Redirect `www.fabaluna.com/*` → `https://fabaluna.com/$1`, 301, query preserved (see status-log). ~~`audio.fabaluna.com` custom domain on the public R2 bucket~~ **Done (2026-12-03) as `media.fabaluna.com`** — fix-site-review-findings renamed the host and shipped the full cutover (see status-log). Resend domain verification for a branded `EMAIL_FROM` (still open).
+Deferred to launch cleanup (not now): retire the workers.dev hosts (update the Paddle webhook destination + Google URIs first). ~~www → apex 301 redirect~~ **Done (2026-12-03)** — Single Redirect `www.fabaluna.com/*` → `https://fabaluna.com/$1`, 301, query preserved (see status-log). ~~`audio.fabaluna.com` custom domain on the public R2 bucket~~ **Done (2026-12-03) as `media.fabaluna.com`** — fix-site-review-findings renamed the host and shipped the full cutover (see status-log). ~~Resend domain verification for a branded `EMAIL_FROM`~~ **Done (2026-12-04)** — fabaluna.com verified in Resend (DKIM `resend._domainkey` + SPF via the `rsend`/`send` → `forge.rmta.net` CNAME delegation, return-path `send.fabaluna.com`; Resend's Cloudflare auto-configure created the records). DMARC `v=DMARC1; p=none;` added by hand (Resend only recommends it — required for Gmail/Yahoo bulk delivery; tighten to `p=quarantine` after a monitoring period). `EMAIL_FROM=Fabaluna <stories@fabaluna.com>` set on production AND staging (see status-log). Open email follow-up: `hello@fabaluna.com` (imprint contact) still cannot RECEIVE mail — no MX anywhere; enable Cloudflare Email Routing or use a different address before the Paddle application.
 
 ## SITE_URL per environment (add-seo-base, 2026-11-27)
 
@@ -615,10 +615,12 @@ wrangler secret put TURNSTILE_SECRET_KEY --env production
 #    Without these, production refuses every unchallenged sign-in send with
 #    400 — sign-up cannot half-open: both this step and step 5 land together.
 
-# 3. Resend sending domain: add fabaluna.com in the Resend dashboard, add the
-#    DKIM/SPF DNS records it shows to the Cloudflare zone, wait for Verified.
-#    Then set the real From address for production:
-wrangler secret put EMAIL_FROM --env production        # e.g. Fabaluna <hello@fabaluna.com>
+# 3. ~~Resend sending domain: add fabaluna.com in the Resend dashboard, add the
+#    DKIM/SPF DNS records it shows to the Cloudflare zone, wait for Verified.~~
+#    **Done (2026-12-04)** — domain added via Resend's Cloudflare auto-configure
+#    (DKIM + CNAME-delegated SPF, Verified; return-path send.fabaluna.com) and
+#    DMARC `v=DMARC1; p=none;` added manually. The From is set on production:
+wrangler secret put EMAIL_FROM --env production        # set (2026-12-04): Fabaluna <stories@fabaluna.com>
 
 # 4. Google OAuth callbacks for the custom domains: console.cloud.google.com
 #    → Credentials → the OAuth client → add BOTH redirect URIs:
