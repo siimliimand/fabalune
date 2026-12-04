@@ -279,8 +279,9 @@ test("/en/podcast.xml serves a directory-ready RSS channel of the free tales", a
 
 	// RSS 2.0 root with the iTunes namespace.
 	expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
+	expect(xml).toContain('xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"');
 	expect(xml).toContain(
-		'<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">',
+		`<atom:link href="${ORIGIN}/en/podcast.xml" rel="self" type="application/rss+xml"/>`,
 	);
 	expect(xml).toContain("<channel>");
 	expect(xml).toContain("<language>en</language>");
@@ -289,7 +290,7 @@ test("/en/podcast.xml serves a directory-ready RSS channel of the free tales", a
 	expect(xml).toContain("<itunes:type>episodic</itunes:type>");
 	expect(xml).toContain("<itunes:explicit>false</itunes:explicit>");
 	expect(xml).toContain('<itunes:category text="Kids &amp; Family">');
-	expect(xml).toContain(`<itunes:image href="${ORIGIN}/podcast-art.png"/>`);
+	expect(xml).toContain(`<itunes:image href="${ORIGIN}/podcast-art-en.png"/>`);
 	expect(xml).toContain("<itunes:owner>");
 	// The AI-narration disclosure, where directories read it (the baseline's
 	// "directory-readable show description" scenario).
@@ -327,8 +328,16 @@ test("a disabled language has no podcast feed", async ({ request }) => {
 	expect(disabled.status()).toBe(404);
 });
 
-test("the committed podcast channel art is served", async ({ request }) => {
-	const response = await request.get("/podcast-art.png");
-	expect(response.status()).toBe(200);
-	expect(response.headers()["content-type"]).toBe("image/png");
+test("the feed declares UTF-8 in its Content-Type", async ({ request }) => {
+	// Without the charset browsers decode "—" in the title as "â€”".
+	const response = await request.get("/en/podcast.xml");
+	expect(response.headers()["content-type"]).toBe("application/rss+xml; charset=utf-8");
+});
+
+test("the committed per-language podcast channel art is served", async ({ request }) => {
+	for (const lang of ["en", "de"]) {
+		const response = await request.get(`/podcast-art-${lang}.png`);
+		expect(response.status()).toBe(200);
+		expect(response.headers()["content-type"]).toBe("image/png");
+	}
 });

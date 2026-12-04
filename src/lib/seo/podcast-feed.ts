@@ -13,6 +13,7 @@
 
 import { r2KeySchema } from "../audio/r2-key";
 import type { Lang } from "../languages";
+import { coverAssetUrl } from "../player/artwork";
 import { sectionPath } from "../sections";
 import { siteUrl } from "./site-url";
 
@@ -32,6 +33,12 @@ export type PodcastItemEntry = {
 	bytes: number;
 	/** The master's storage key — validated before any URL is composed. */
 	r2Key: string;
+	/**
+	 * The version's published `cover_version` (null = no published cover):
+	 * the episode's `<itunes:image>` is the cover's 1400 JPEG at that version,
+	 * omitted when there is none (apps fall back to the channel art).
+	 */
+	coverVersion: number | null;
 };
 
 /** Channel identity (decision 7): copy arrives translated, identity here. */
@@ -39,6 +46,8 @@ export type PodcastChannel = {
 	title: string;
 	/** The channel page URL — the language home. */
 	link: string;
+	/** The feed's own absolute URL (`<atom:link rel="self">`). */
+	feedUrl: string;
 	/** The show description; carries the AI-narration disclosure. */
 	description: string;
 	/** Absolute URL of the committed square channel art. */
@@ -53,6 +62,8 @@ export type PodcastChannel = {
 	language: string;
 	category: string;
 	subcategory: string;
+	/** The `<copyright>` line. */
+	copyright: string;
 };
 
 /** The directory categories the show publishes into (decision 7). */
@@ -66,6 +77,17 @@ export const PODCAST_SUBCATEGORY = "Stories for Children";
  * sent from it.
  */
 export const PODCAST_OWNER_EMAIL = "hello@fabaluna.com";
+
+/** The channel `<copyright>` line (the show's first year of publication). */
+export const PODCAST_COPYRIGHT = "© 2026 Fabaluna";
+
+/**
+ * The channel art of one language: `public/podcast-art-<lang>.png`, generated
+ * per language by scripts/generate-podcast-art.ts (its tagline is localized).
+ */
+export function podcastArtPath(lang: string): string {
+	return `/podcast-art-${lang}.png`;
+}
 
 /**
  * One serialized episode: absolute addresses and the RFC-822 pubDate.
@@ -81,6 +103,8 @@ export type PodcastFeedItem = {
 	enclosureUrl: string;
 	enclosureBytes: number;
 	durationSeconds: number;
+	/** Absolute episode art URL, or null (no published cover). */
+	imageUrl: string | null;
 };
 
 /**
@@ -118,6 +142,9 @@ export function podcastFeedItems(
 					enclosureUrl: `${audioBaseUrl}/${entry.r2Key}`,
 					enclosureBytes: entry.bytes,
 					durationSeconds: entry.durationSeconds,
+					imageUrl: coverAssetUrl(audioBaseUrl, lang, entry.slug, "1400", {
+						version: entry.coverVersion,
+					}),
 				},
 			];
 		})
@@ -143,17 +170,24 @@ export function podcastFeedXml(channel: PodcastChannel, items: readonly PodcastF
 				`\t\t\t<description>${escapeXml(item.description)}</description>`,
 				`\t\t\t<enclosure url="${escapeXml(item.enclosureUrl)}" length="${item.enclosureBytes}" type="audio/mpeg"/>`,
 				`\t\t\t<itunes:duration>${item.durationSeconds}</itunes:duration>`,
+				"\t\t\t<itunes:episodeType>full</itunes:episodeType>",
+				"\t\t\t<itunes:explicit>false</itunes:explicit>",
+				...(item.imageUrl ? [`\t\t\t<itunes:image href="${escapeXml(item.imageUrl)}"/>`] : []),
 				"\t\t</item>",
 			].join("\n"),
 		)
 		.join("\n");
 	return [
 		`<?xml version="1.0" encoding="UTF-8"?>`,
-		`<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">`,
+		`<rss version="2.0" ${RSS_NAMESPACES}>`,
 		"\t<channel>",
 		`\t\t<title>${escapeXml(channel.title)}</title>`,
 		`\t\t<link>${escapeXml(channel.link)}</link>`,
+		// The feed's own address: validators and Podcast Index read it as the
+		// canonical feed URL.
+		`\t\t<atom:link href="${escapeXml(channel.feedUrl)}" rel="self" type="application/rss+xml"/>`,
 		`\t\t<language>${escapeXml(channel.language)}</language>`,
+		`\t\t<copyright>${escapeXml(channel.copyright)}</copyright>`,
 		`\t\t<description>${escapeXml(channel.description)}</description>`,
 		// Apple's required show tags (podcasters.apple.com, "A Podcaster's
 		// Guide to RSS"): itunes:author names the show's creator and the
@@ -170,12 +204,22 @@ export function podcastFeedXml(channel: PodcastChannel, items: readonly PodcastF
 		`\t\t\t<itunes:category text="${escapeXml(channel.subcategory)}"/>`,
 		"\t\t</itunes:category>",
 		"\t\t<itunes:explicit>false</itunes:explicit>",
+		// Podcasting 2.0: no other platform may import this feed as its own
+		// (self-hosted, so it never needs unlocking for a host move).
+		`\t\t<podcast:locked owner="${escapeXml(channel.ownerEmail)}">yes</podcast:locked>`,
 		...(items.length > 0 ? [itemXml] : []),
 		"\t</channel>",
 		"</rss>",
 		"",
 	].join("\n");
 }
+
+/** The namespaces on `<rss>`: iTunes, Atom (self link), Podcasting 2.0. */
+const RSS_NAMESPACES = [
+	'xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"',
+	'xmlns:atom="http://www.w3.org/2005/Atom"',
+	'xmlns:podcast="https://podcastindex.org/namespace/1.0"',
+].join(" ");
 
 /** XML text escaping for text nodes and attribute values (& first). */
 function escapeXml(value: string): string {

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
 	PODCAST_CATEGORY,
+	PODCAST_COPYRIGHT,
 	PODCAST_SUBCATEGORY,
 	type PodcastChannel,
 	type PodcastItemEntry,
+	podcastArtPath,
 	podcastFeedItems,
 	podcastFeedXml,
 } from "../../src/lib/seo/podcast-feed";
@@ -20,19 +22,22 @@ const entry = (over: Partial<PodcastItemEntry> = {}): PodcastItemEntry => ({
 	durationSeconds: 329,
 	bytes: 4_000_000,
 	r2Key: "en/the-three-little-pigs/ch1-v1.mp3",
+	coverVersion: null,
 	...over,
 });
 
 const channel = (over: Partial<PodcastChannel> = {}): PodcastChannel => ({
 	title: "Fabaluna — Classic Stories for Children",
 	link: "https://fabaluna.com/en",
+	feedUrl: "https://fabaluna.com/en/podcast.xml",
 	description: "Classic tales retold for children, narrated with AI voices.",
-	artUrl: "https://fabaluna.com/podcast-art.png",
+	artUrl: "https://fabaluna.com/podcast-art-en.png",
 	ownerName: "Fabaluna",
 	ownerEmail: "hello@fabaluna.com",
 	language: "en",
 	category: PODCAST_CATEGORY,
 	subcategory: PODCAST_SUBCATEGORY,
+	copyright: PODCAST_COPYRIGHT,
 	...over,
 });
 
@@ -71,6 +76,21 @@ describe("podcastFeedItems", () => {
 		expect(items.map((item) => item.pageUrl.endsWith("newer"))).toEqual([true, false]);
 	});
 
+	it("composes the episode art from the published cover's 1400 JPEG", () => {
+		const [withCover, withoutCover] = podcastFeedItems(
+			"https://fabaluna.com",
+			"en",
+			"https://media.example.com",
+			TEMPLATE,
+			[entry({ coverVersion: 3 }), entry({ slug: "no-cover", pubDate: T_OLDER })],
+		);
+		expect(withCover?.imageUrl).toBe(
+			"https://media.example.com/covers/en/the-three-little-pigs-1400.jpg?v=3",
+		);
+		// No published cover → no episode art (apps fall back to the channel's).
+		expect(withoutCover?.imageUrl).toBeNull();
+	});
+
 	it("drops an entry whose r2 key fails the stream route's schema", () => {
 		// A corrupt key must never emit a junk enclosure (design decision 4).
 		const items = podcastFeedItems("https://fabaluna.com", "en", "", TEMPLATE, [
@@ -87,7 +107,7 @@ describe("podcastFeedXml", () => {
 		const xml = podcastFeedXml(channel(), []);
 		expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
 		expect(xml).toContain(
-			'<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">',
+			'<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:podcast="https://podcastindex.org/namespace/1.0">',
 		);
 	});
 
@@ -102,7 +122,12 @@ describe("podcastFeedXml", () => {
 		expect(xml).toContain("<itunes:owner>");
 		expect(xml).toContain("<itunes:name>Fabaluna</itunes:name>");
 		expect(xml).toContain("<itunes:email>hello@fabaluna.com</itunes:email>");
-		expect(xml).toContain('<itunes:image href="https://fabaluna.com/podcast-art.png"/>');
+		expect(xml).toContain('<itunes:image href="https://fabaluna.com/podcast-art-en.png"/>');
+		expect(xml).toContain(
+			'<atom:link href="https://fabaluna.com/en/podcast.xml" rel="self" type="application/rss+xml"/>',
+		);
+		expect(xml).toContain("<copyright>© 2026 Fabaluna</copyright>");
+		expect(xml).toContain('<podcast:locked owner="hello@fabaluna.com">yes</podcast:locked>');
 		expect(xml).toContain('<itunes:category text="Kids &amp; Family">');
 		expect(xml).toContain('<itunes:category text="Stories for Children"/>');
 		expect(xml).toContain("<itunes:explicit>false</itunes:explicit>");
@@ -130,6 +155,28 @@ describe("podcastFeedXml", () => {
 			'<enclosure url="/en/the-three-little-pigs/ch1-v1.mp3" length="4000000" type="audio/mpeg"/>',
 		);
 		expect(xml).toContain("<itunes:duration>329</itunes:duration>");
+		expect(xml).toContain("<itunes:episodeType>full</itunes:episodeType>");
+		// Channel + item both carry explicit=false.
+		expect(xml.match(/<itunes:explicit>false<\/itunes:explicit>/g)).toHaveLength(2);
+		// No published cover: the item carries no art of its own.
+		expect(xml.match(/<itunes:image /g)).toHaveLength(1);
+	});
+
+	it("emits the episode art when the tale has a published cover", () => {
+		const xml = podcastFeedXml(
+			channel(),
+			podcastFeedItems("https://fabaluna.com", "en", "https://media.example.com", TEMPLATE, [
+				entry({ coverVersion: 2 }),
+			]),
+		);
+		expect(xml).toContain(
+			'\t\t\t<itunes:image href="https://media.example.com/covers/en/the-three-little-pigs-1400.jpg?v=2"/>',
+		);
+	});
+
+	it("names one channel art file per language", () => {
+		expect(podcastArtPath("en")).toBe("/podcast-art-en.png");
+		expect(podcastArtPath("de")).toBe("/podcast-art-de.png");
 	});
 
 	it("escapes markup characters in item text and keeps the disclosure readable", () => {

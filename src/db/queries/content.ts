@@ -787,6 +787,8 @@ export type FeedItem = {
 	durationSeconds: number;
 	bytes: number;
 	r2Key: string;
+	/** The version's published `cover_version` (null = no published cover). */
+	coverVersion: number | null;
 };
 
 /**
@@ -811,6 +813,7 @@ export async function listFeedItems(
 			summary: storyI18n.summary,
 			reviewedAt: storyI18n.reviewedAt,
 			createdAt: stories.createdAt,
+			coverVersion: storyI18n.coverVersion,
 		})
 		.from(storyI18n)
 		.innerJoin(stories, eq(stories.id, storyI18n.storyId))
@@ -867,6 +870,7 @@ export async function listFeedItems(
 					durationSeconds: audio.durationS,
 					bytes: audio.bytes,
 					r2Key: audio.r2Key,
+					coverVersion: row.coverVersion,
 				},
 			];
 		})

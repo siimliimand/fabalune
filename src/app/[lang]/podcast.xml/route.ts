@@ -8,9 +8,11 @@ import { isLang } from "@/lib/languages";
 import { SITE_NAME } from "@/lib/seo/jsonld";
 import {
 	PODCAST_CATEGORY,
+	PODCAST_COPYRIGHT,
 	PODCAST_OWNER_EMAIL,
 	PODCAST_SUBCATEGORY,
 	type PodcastChannel,
+	podcastArtPath,
 	podcastFeedItems,
 	podcastFeedXml,
 } from "@/lib/seo/podcast-feed";
@@ -58,13 +60,15 @@ export async function GET(
 	const channel: PodcastChannel = {
 		title: t("channelTitle"),
 		link: siteUrl(origin, `/${lang}`),
+		feedUrl: siteUrl(origin, `/${lang}/podcast.xml`),
 		description: t("showDescription"),
-		artUrl: siteUrl(origin, "/podcast-art.png"),
+		artUrl: siteUrl(origin, podcastArtPath(lang)),
 		ownerName: SITE_NAME,
 		ownerEmail: PODCAST_OWNER_EMAIL,
 		language: lang,
 		category: PODCAST_CATEGORY,
 		subcategory: PODCAST_SUBCATEGORY,
+		copyright: PODCAST_COPYRIGHT,
 	};
 	const xml = podcastFeedXml(
 		channel,
@@ -72,6 +76,8 @@ export async function GET(
 	);
 	return new NextResponse(xml, {
 		status: 200,
-		headers: { "Content-Type": "application/rss+xml" },
+		// The charset is explicit: without it browsers decode the UTF-8 body
+		// as Windows-1252 ("—" rendered as "â€”").
+		headers: { "Content-Type": "application/rss+xml; charset=utf-8" },
 	});
 }
