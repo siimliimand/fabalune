@@ -20,7 +20,7 @@
 
 - [x] 4.1 Read the section against the editorial policy in both languages: every claim in the four steps is stated by the policy (in particular, step 3 says "reviewed … marked beta until then", not "before publication")
 - [x] 4.2 Check the Hansel and Gretel example against the published "about this tale" blocks (en and de, staging and production D1, read-only). Add a note to `pipeline/README.md` at the publish step: re-retelling or unpublishing `hansel-and-gretel` requires updating `howMade.example*`
-- [ ] 4.3 Owner-gated: Sandmann reads the German strings (`howMade.*`, `chooser.illustrationAlt`, the new policy paragraph) before C13 5.2; apply the edits
+- [x] 4.3 Owner-gated: Sandmann reads the German strings (`howMade.*`, `chooser.illustrationAlt`, the new policy paragraph) before C13 5.2; apply the edits — APPROVED AS-IS 2026-12-04, Sandmann's review relayed by the owner in chat (strings unchanged). The "before C13 5.2" timing is superseded by events: the launch deploy shipped the strings first; the review confirms them retroactively.
 
 ## 5. Tests
 
@@ -34,4 +34,4 @@
 
 - [x] 6.1 `docs/implementation-plan.md` §9.2: `localization`, `content-catalog` and `seo-discovery` list this change
 - [x] 6.2 Staging deploy; check `/`, `/en` and `/de` by eye on a phone and a desktop, in daylight and bedtime; record the result in `docs/status-log.md` (deploy + programmatic checks recorded in the status log; the owner's phone/desktop by-eye pass rides the C13 5.3 launch sweep)
-- [ ] 6.3 Archive after `fix-site-review-findings` is archived (both modify content-catalog "Home page"; design Risks), so that this change's added sentence is the last word
+- [x] 6.3 Archive after `fix-site-review-findings` is archived (both modify content-catalog "Home page"; design Risks), so that this change's added sentence is the last word — fix-site-review-findings archived 2026-12-04 first; deltas synced (content-catalog ADDED "How a story is made" + MODIFIED "Home page"; localization MODIFIED "Language chooser"; seo-discovery MODIFIED "Editorial identity"); archived as `2026-12-04-refine-chooser-front-door`
