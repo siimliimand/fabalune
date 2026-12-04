@@ -488,9 +488,13 @@ If a day is missing, run `pnpm metrics rollup --env <env>` (catches the last 3 d
 
 ### Cloudflare Web Analytics (owner setup, cookieless)
 
-1. Dashboards → Workers & Pages → **Web Analytics** → Add a site → copy the token.
-2. `wrangler secret put CLOUDFLARE_WEB_ANALYTICS_TOKEN --env production` (and `--env staging` if wanted). The token is read by the app when present; no code change is needed. (If the app does not wire it yet, the token waits in the secret store until the launch-hardening change adds the beacon snippet — record the token here either way.)
-3. Enable "Automatic injection" if offered for Workers — otherwise the snippet is added in code at that point. Cookieless by design: it never sets a cookie and stores no identifier, consistent with privacy-security.
+**DONE 2026-12-04.** The token was recovered and wired entirely via API + wrangler — no dashboard step needed:
+
+1. The account already carried one Web Analytics site (created 2026-11-27 during the spike era, `host: null`, `auto_install: false` — the correct posture, since the app renders its own beacon via `AnalyticsBeacon`; auto-install would DOUBLE-count). Its `site_token` was read from `GET /accounts/:id/rum/site_info/:tag` (the current API path is `rum/site_info`, underscore — `rum/site/info` and `web_analytics/sites` are dead routes) and stored: `wrangler secret put CLOUDFLARE_WEB_ANALYTICS_TOKEN --env production` — set 2026-12-04.
+2. Verified live minutes later: `/en/signin` (never cached) renders `static.cloudflareinsights.com/beacon.min.js`; the ISR-cached `/en` homepage picked it up too.
+3. **Automatic injection stays OFF** (the app injects its own beacon; both enabled = double-counting).
+4. Permission note: the `.env` token can READ RUM sites but cannot CREATE them (needs Account Settings Write). A second, named `fabaluna.com` site can be created in the dashboard later if the unnamed entry bothers — swapping tokens then is one `wrangler secret put`.
+5. Staging secret: optional, not set (staging traffic is the owner + sweeps only).
 
 ### Guardrails
 
@@ -595,12 +599,13 @@ wrangler r2 bucket info fabaluna-backups --jurisdiction=eu
 #    no token -> 400, garbage token -> 400 through the real siteverify call,
 #    widget renders with the real site key).
 #    TWO FOLLOW-UPS for you:
-#    a) ADD www.fabaluna.com to the widget's hostnames (dashboard -> Turnstile
-#       -> the widget -> Hostnames). It is MISSING (only fabaluna.com,
-#       localhost, 127.0.0.1 are registered) and sign-ins on
-#       https://www.fabaluna.com would fail until it is added. No API
-#       credential in this project carries Turnstile:Edit, so this edit is
-#       dashboard-only.
+#    a) ~~ADD www.fabaluna.com to the widget's hostnames~~ DONE 2026-12-04 —
+#       added via the dashboard; verified by API read: domains are now
+#       127.0.0.1, fabaluna.com, localhost, www.fabaluna.com. (API note: the
+#       .env token can READ widgets but cannot PATCH them — 405; Turnstile
+#       Edit is still not on any project credential. The legacy
+#       `POST /zones/:id/email/routing/enable` lesson does not apply here.)
+#       Sign-in now works identically on apex and www.
 #    b) One real-browser success check (the automated run hits the interactive
 #       challenge from this machine): open https://fabaluna.com/en/signin,
 #       solve the widget, send a link to a NON-allowlisted address — the
@@ -622,21 +627,31 @@ wrangler secret put TURNSTILE_SECRET_KEY --env production
 #    DMARC `v=DMARC1; p=none;` added manually. The From is set on production:
 wrangler secret put EMAIL_FROM --env production        # set (2026-12-04): Fabaluna <stories@fabaluna.com>
 
-# 4. Google OAuth callbacks for the custom domains: console.cloud.google.com
-#    → Credentials → the OAuth client → add BOTH redirect URIs:
+# 4. ~~Google OAuth callbacks for the custom domains~~ DONE 2026-12-04 —
+#    both redirect URIs live on the OAuth client:
 #      https://fabaluna.com/api/auth/callback/google
 #      https://www.fabaluna.com/api/auth/callback/google
+#    Verified from this machine by probing Google's authorization endpoint
+#    with each redirect_uri (unregistered URIs return redirect_uri_mismatch;
+#    both returned 302 → accepted).
 
-# 5. OPEN SIGN-IN (the launch decision): remove production's allowlist.
+# 5. ~~OPEN SIGN-IN (the launch decision): remove production's allowlist.~~
+#    DONE 2026-12-04 (launch deploy day) — secret deleted; staging KEEPS its
+#    list (staging-critical: the sweep asserts the refusal). Post-deletion
+#    gate proven on the live launched build: magic-link POST with no
+#    turnstile token → 400 (fail-closed), so sign-in is open but still
+#    challenged.
 wrangler secret delete AUTH_ALLOWED_EMAILS --env production
-#    Staging KEEPS its list (staging-critical: the sweep asserts the refusal).
 
 # 6. Web Analytics token: dashboard → Analytics & Logs → Web Analytics
 #    (copy the JS snippet token), then:
 wrangler secret put CLOUDFLARE_WEB_ANALYTICS_TOKEN --env production
 #    Pages rendered BEFORE the token existed bake no beacon — trigger a full
-#    revalidation after setting it:
-curl -X POST "https://fabaluna.com/api/admin/revalidate" -H "Authorization: Bearer <REVALIDATE_TOKEN>"
+#    revalidation after setting it (the endpoint REQUIRES a JSON body with
+#    tags/paths — a bodyless curl 400s; done 2026-12-04):
+curl -X POST "https://fabaluna.com/api/admin/revalidate" -H "Authorization: Bearer <REVALIDATE_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"tags":["lang:en","lang:de","catalog:en","catalog:de"],"paths":["/en","/de"]}'
 #    NOTE: the token must MATCH the Worker secret — on 2026-11-29 production's
 #    REVALIDATE_TOKEN drifted from the laptop's .env.pipeline value (every
 #    revalidate call 401'd); the Worker secret was re-set to the laptop value
@@ -681,7 +696,12 @@ curl -s "$BASE/robots.txt" | head -5       # allow branch: "Disallow:" lines onl
 curl -s "$BASE/robots.txt" | grep -i sitemap  # https://fabaluna.com/en/sitemap.xml
 curl -sI "$BASE/en" | grep -i x-robots     # (no output — header GONE on public pages)
 curl -s  "$BASE/en/sitemap.xml" | grep -c "<loc>"   # > 4: static pages + real content
-curl -sI "$BASE/en/account" | grep -i x-robots      # still noindex (private surface)
+# private surfaces keep noindex via META (the X-Robots header was the
+# dark-mode global and is absent in the flag build — next.config.ts emits it
+# only when ALLOW_INDEXING != true; account/signin pages set
+# `robots: { index:false, follow:false }` metadata instead):
+curl -s "$BASE/en/account" | grep -o '<meta name="robots" content="[^"]*"'   # noindex, nofollow
+curl -s "$BASE/en/signin"  | grep -o '<meta name="robots" content="[^"]*"'   # noindex, nofollow
 curl -s  "$BASE/en/podcast.xml" | grep -c "<item>"  # the feed has the published tales
 # streams still gated:
 #   free chapter → 302 → audio/mpeg; paid chapter without a session → 401
