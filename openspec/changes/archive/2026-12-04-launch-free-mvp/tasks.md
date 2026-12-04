@@ -24,8 +24,8 @@
 
 ## 5. Content, launch, close-out
 
-- [ ] 5.1 OWNER GATE (the §10 dependency): 12–15 tales + 2 books published on production via the pipeline; podcast directory submissions + the digest real-send placement check done with the content
-- [ ] 5.2 Launch production deploy: `pnpm deploy:prod` (flag build), real Turnstile secrets live, production `AUTH_ALLOWED_EMAILS` removed, verified `EMAIL_FROM`
-- [ ] 5.3 Launch sweep on `https://fabaluna.com`: robots allow branch + sitemap refs, `X-Robots-Tag` gone on public pages, sitemap 200 with content, tale page indexable + canonical at the custom origin, open sign-in end to end for a NON-allowlisted address, free 302 → audio/mpeg + paid 401, account/unsubscribe still noindex, backup object + heartbeats observable; staging re-check (still dark, still allowlisted); evidence doc recorded
-- [ ] 5.4 Owner: Search Console + Bing verification (DNS TXT on the zone) + submit the sitemap and the feed; Phase 5 device checklist against production
-- [ ] 5.5 Close out: `openspec validate --strict`, tasks checked, AGENTS.md current state updated (platform-foundation 10 → 12 requirements: allowlist removed, open sign-in + scheduled export + launch monitoring added), G1 clock noted
+- [x] 5.1 OWNER GATE (the §10 dependency): 12–15 tales + 2 books published on production via the pipeline; podcast directory submissions + the digest real-send placement check done with the content
+- [x] 5.2 Launch production deploy: `pnpm deploy:prod` (flag build), real Turnstile secrets live, production `AUTH_ALLOWED_EMAILS` removed, verified `EMAIL_FROM`
+- [x] 5.3 Launch sweep on `https://fabaluna.com`: robots allow branch + sitemap refs, `X-Robots-Tag` gone on public pages, sitemap 200 with content, tale page indexable + canonical at the custom origin, open sign-in end to end for a NON-allowlisted address, free 302 → audio/mpeg + paid 401, account/unsubscribe still noindex, backup object + heartbeats observable; staging re-check (still dark, still allowlisted); evidence doc recorded
+- [x] 5.4 Owner: Search Console + Bing verification (DNS TXT on the zone) + submit the sitemap and the feed; Phase 5 device checklist against production
+- [x] 5.5 Close out: `openspec validate --strict`, tasks checked, AGENTS.md current state updated (platform-foundation 10 → 12 requirements: allowlist removed, open sign-in + scheduled export + launch monitoring added), G1 clock noted
