@@ -48,6 +48,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { signUnsubscribeToken } from "../src/lib/email/unsubscribe-token";
+import { waitForTurnstileToken } from "./turnstile";
 
 const REPO_ROOT = join(fileURLToPath(new URL("..", import.meta.url)));
 const WRANGLER_BIN = join(REPO_ROOT, "node_modules", "wrangler", "bin", "wrangler.js");
@@ -176,6 +177,7 @@ async function createSignedInState(browser: Browser): Promise<BrowserContext> {
 	const page = await context.newPage();
 	await page.goto("/en/signin");
 	await page.getByLabel("Email").fill(EMAIL);
+	await waitForTurnstileToken(page);
 	await page.getByRole("button", { name: "Send sign-in link" }).click();
 	await expect(page.getByRole("status")).toContainText("a link is on its way");
 

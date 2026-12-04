@@ -70,6 +70,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type BrowserContext, expect, test } from "@playwright/test";
+import { waitForTurnstileToken } from "./turnstile";
 
 const REPO_ROOT = join(fileURLToPath(new URL("..", import.meta.url)));
 const WRANGLER_BIN = join(REPO_ROOT, "node_modules", "wrangler", "bin", "wrangler.js");
@@ -245,6 +246,7 @@ test("requesting a sign-in link creates a verification row in D1", async ({ page
 	await page.goto(SIGNIN_PAGE);
 	await expect(page).toHaveTitle(/Sign in/);
 	await page.getByLabel("Email").fill(EMAIL);
+	await waitForTurnstileToken(page);
 	await page.getByRole("button", { name: "Send sign-in link" }).click();
 
 	// Neutral status by design (never reveals allowlist membership). Capture
@@ -381,6 +383,7 @@ test("a non-allowlisted address gets the neutral status and no access", async ({
 	// contain — same-origin fetch, exactly like the allowlisted test 1.
 	await page.goto(SIGNIN_PAGE);
 	await page.getByLabel("Email").fill(STRANGER_EMAIL);
+	await waitForTurnstileToken(page);
 	await page.getByRole("button", { name: "Send sign-in link" }).click();
 
 	// Response identity: the refusal must be indistinguishable from the
