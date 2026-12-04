@@ -339,9 +339,58 @@ test("the four legal pages render from the message copy (add-legal-pages)", asyn
 	await expect(page.getByText("hello@fabaluna.com").first()).toBeVisible();
 });
 
+test("the pricing page shows both plans, no purchase action, and the refund and terms links", async ({
+	page,
+}) => {
+	await page.goto("/en/pricing");
+	await expect(page.getByRole("heading", { name: "Pricing", level: 1 })).toBeVisible();
+	const plans = page.locator('[data-testid^="plan-"]');
+	await expect(plans).toHaveCount(2);
+	await expect(plans.first()).toContainText("€24");
+	await expect(plans.first()).toContainText("VAT included");
+	await expect(plans.nth(1)).toContainText("€2.99");
+	await expect(page.getByTestId("pricing-status")).toContainText("Subscriptions open soon");
+	await expect(page.getByRole("link", { name: "Start listening free" })).toHaveAttribute(
+		"href",
+		"/en",
+	);
+	await expect(page.getByRole("button", { name: /subscribe|buy/i })).toHaveCount(0);
+	await expect(page.getByText(/Paddle/).first()).toBeVisible();
+	await expect(page.getByRole("link", { name: "Refund policy" })).toHaveAttribute(
+		"href",
+		"/en/refund",
+	);
+	await expect(page.getByRole("link", { name: "Terms of use" })).toHaveAttribute(
+		"href",
+		"/en/terms",
+	);
+	await expect(page.getByText(/narrated by AI voices/i).first()).toBeVisible();
+	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/en\/pricing$/);
+	await expect(page.locator('link[rel="alternate"][hreflang="de"]')).toHaveAttribute(
+		"href",
+		/\/de\/preise$/,
+	);
+});
+
+test("the German pricing page lives at /de/preise and the English-named address redirects", async ({
+	page,
+}) => {
+	await page.goto("/de/pricing");
+	await expect(page).toHaveURL(/\/de\/preise$/);
+	await expect(page.getByRole("heading", { name: "Preise", level: 1 })).toBeVisible();
+	const plans = page.locator('[data-testid^="plan-"]');
+	await expect(plans.first()).toContainText("24 €");
+	await expect(plans.nth(1)).toContainText("2,99 €");
+	await expect(page.getByRole("link", { name: "Rückerstattung" }).first()).toHaveAttribute(
+		"href",
+		"/de/rueckerstattung",
+	);
+});
+
 test("the footer links every page to the legal pages", async ({ page }) => {
 	await page.goto(TALE_PATH);
 	for (const [label, path] of [
+		["Pricing", "/en/pricing"],
 		["Terms", "/en/terms"],
 		["Privacy", "/en/privacy"],
 		["Refunds", "/en/refund"],

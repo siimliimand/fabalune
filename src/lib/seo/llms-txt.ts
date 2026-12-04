@@ -35,6 +35,7 @@ export function llmsTxt(input: { origin: string; languages: readonly Lang[] }): 
 			`- [All stories](${siteUrl(origin, sectionPath(lang, "stories"))}): every published tale and book, with length and age range`,
 			`- [Collections](${siteUrl(origin, sectionPath(lang, "collections"))}): stories grouped by author or series`,
 			`- [About](${siteUrl(origin, pagePath(lang, "about"))})`,
+			`- [Pricing](${siteUrl(origin, pagePath(lang, "pricing"))}): plans, what is free and what a subscription adds`,
 			`- [Editorial policy](${siteUrl(origin, pagePath(lang, "editorial-policy"))}): how stories are selected, retold, reviewed and narrated`,
 			`- [Podcast feed](${siteUrl(origin, `/${lang}/podcast.xml`)}): the free tales as a podcast`,
 			`- [Sitemap](${siteUrl(origin, `/${lang}/sitemap.xml`)})`,

@@ -17,6 +17,8 @@ describe("localized static page addresses", () => {
 		expect(pagePath("de", "privacy")).toBe("/de/datenschutz");
 		expect(pagePath("de", "terms")).toBe("/de/agb");
 		expect(pagePath("de", "refund")).toBe("/de/rueckerstattung");
+		expect(pagePath("en", "pricing")).toBe("/en/pricing");
+		expect(pagePath("de", "pricing")).toBe("/de/preise");
 		expect(pagePath("de", "editorial-policy")).toBe("/de/redaktionelle-grundsaetze");
 	});
 
@@ -37,6 +39,12 @@ describe("localized static page addresses", () => {
 	it("rewrites localized addresses to the page folders and redirects the folder-named ones", () => {
 		const { rewrites, redirects } = pageRouting();
 		expect(rewrites).toContainEqual({ source: "/de/impressum", destination: "/de/imprint" });
+		expect(rewrites).toContainEqual({ source: "/de/preise", destination: "/de/pricing" });
+		expect(redirects).toContainEqual({
+			source: "/de/pricing",
+			destination: "/de/preise",
+			permanent: true,
+		});
 		expect(redirects).toContainEqual({
 			source: "/de/imprint",
 			destination: "/de/impressum",

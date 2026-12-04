@@ -20,6 +20,8 @@ describe("llmsTxt", () => {
 			"https://fabaluna.com/en/podcast.xml",
 			"https://fabaluna.com/de/sitemap.xml",
 			"https://fabaluna.com/de/impressum",
+			"https://fabaluna.com/en/pricing",
+			"https://fabaluna.com/de/preise",
 		]) {
 			expect(text).toContain(`(${url})`);
 		}

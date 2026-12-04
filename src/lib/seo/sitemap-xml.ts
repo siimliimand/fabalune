@@ -221,9 +221,10 @@ export function languageSitemapEntries(
 		{ url: siteUrl(origin, pagePath(lang, "about")) },
 		{ url: siteUrl(origin, pagePath(lang, "editorial-policy")) },
 	);
-	// The legal pages (add-legal-pages) are indexable public static pages,
+	// The pricing page (add-pricing-page) and the legal pages (add-legal-pages)
+	// are indexable public static pages,
 	// timestamp-less like the other static entries.
-	for (const page of ["terms", "privacy", "refund", "imprint"] as const) {
+	for (const page of ["pricing", "terms", "privacy", "refund", "imprint"] as const) {
 		entries.push({ url: siteUrl(origin, pagePath(lang, page)) });
 	}
 	return entries;

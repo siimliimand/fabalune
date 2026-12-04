@@ -37,6 +37,7 @@
 		"stories": "Geschichten",
 		"about": "Über uns",
 		"editorialPolicy": "Redaktionsgrundsätze",
+		"pricing": "Preise",
 		"terms": "Nutzungsbedingungen",
 		"privacy": "Datenschutz",
 		"refund": "Rückerstattungen",
@@ -504,5 +505,44 @@
 				]
 			}
 		]
+	},
+	"pricing": {
+		"title": "Preise",
+		"promise": "Alle Märchen kannst du kostenlos lesen und hören. Ein Abo schaltet das Hörbuch der langen Kapitelbücher frei.",
+		"description": "Fabaluna Tarife und Preise: 24 € im Jahr oder 2,99 € im Monat, inklusive Mehrwertsteuer. Lesen und Märchen-Audio sind kostenlos; ein Abo schaltet das Audio aller Buchkapitel frei.",
+		"plansHeading": "Tarife",
+		"vatNote": "inkl. MwSt.",
+		"yearly": {
+			"name": "Jährlich",
+			"price": "24 €",
+			"period": "pro Jahr",
+			"note": "Das sind 2 € im Monat, einmal jährlich abgerechnet.",
+			"badge": "Bestes Angebot"
+		},
+		"monthly": {
+			"name": "Monatlich",
+			"price": "2,99 €",
+			"period": "pro Monat",
+			"note": "Monatlich abgerechnet. Jederzeit kündbar."
+		},
+		"statusHeading": "Abos starten bald",
+		"statusBody": "Wir verkaufen noch keine Abos — heute gibt es nichts zu kaufen. Bis dahin steht dir alles aus der kostenlosen Liste auf dieser Seite offen, ganz ohne Konto.",
+		"cta": "Kostenlos anhören",
+		"freeHeading": "Immer kostenlos",
+		"free": [
+			"Der volle Text jedes Märchens und jedes Buchkapitels",
+			"Das Audio jedes Märchens",
+			"Das Audio des ersten Kapitels jedes Buches"
+		],
+		"paidHeading": "Mit Abo",
+		"paid": [
+			"Das Audio aller weiteren Kapitel jedes Buches, auch von Büchern, die nach deinem Abschluss hinzukommen",
+			"Alle verfügbaren Sprachen mit einem Abo"
+		],
+		"payHeading": "Zahlung und Rückerstattung",
+		"payBody": "Die Zahlung wickelt Paddle ab, unser Merchant of Record: Paddle zieht den Betrag ein, stellt die Rechnung aus und kümmert sich um die Steuer. Du kannst jederzeit kündigen, und dein erster Kauf hat eine 14-tägige Geld-zurück-Garantie.",
+		"refundLink": "Rückerstattung",
+		"termsLink": "Nutzungsbedingungen",
+		"disclosure": "Alle Audios werden von KI-Stimmen gesprochen, unter menschlicher redaktioneller Prüfung."
 	}
 }

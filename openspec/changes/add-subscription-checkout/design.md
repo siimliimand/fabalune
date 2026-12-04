@@ -89,3 +89,7 @@ The whole feature is inert without config: no price ids → checkout 503s; no AP
 ## Open Questions
 
 None blocking. The hosted-checkout-vs-default-payment-link choice (both are Paddle-hosted pages reached via the transaction's `checkout.url`) is an owner cutover detail — the code consumes whatever `checkout.url` the transaction returns, and the cutover checklist walks the dashboard steps either way.
+
+## Handoff from `add-pricing-page`
+
+The public pricing page (`/{lang}/pricing`, German `/de/preise`) ships before this change. When checkout goes live, this change SHALL: flip `CHECKOUT_AVAILABLE` in `src/app/[lang]/(site)/pricing/page.tsx` and point the page's call to action at `/{lang}/subscribe`; check the hosted-checkout amounts against the pricing copy (`pricing.*.price` in the message files, pinned by `tests/unit/pricing-copy.test.ts`); and own any currency display if USD/GBP prices are added (the page is static, so per-country prices need a client island or a Paddle pricing preview). The page deliberately carries no `Product`/`Offer` structured data until something can be bought.

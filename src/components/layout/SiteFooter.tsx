@@ -16,6 +16,7 @@ import { pagePath, type StaticPage } from "@/lib/pages";
 const LINKS: ReadonlyArray<{ page: StaticPage; key: string }> = [
 	{ page: "about", key: "about" },
 	{ page: "editorial-policy", key: "editorialPolicy" },
+	{ page: "pricing", key: "pricing" },
 	{ page: "terms", key: "terms" },
 	{ page: "privacy", key: "privacy" },
 	{ page: "refund", key: "refund" },

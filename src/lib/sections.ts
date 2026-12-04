@@ -43,6 +43,7 @@ export const RESERVED_PAGE_SEGMENTS = [
 	"privacy",
 	"refund",
 	"imprint",
+	"pricing",
 ] as const;
 
 /**

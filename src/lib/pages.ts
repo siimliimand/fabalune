@@ -19,6 +19,7 @@ export const STATIC_PAGES = [
 	"privacy",
 	"refund",
 	"imprint",
+	"pricing",
 ] as const;
 export type StaticPage = (typeof STATIC_PAGES)[number];
 
@@ -31,6 +32,7 @@ export const PAGE_SEGMENTS: Record<string, Record<StaticPage, string>> = {
 		privacy: "privacy",
 		refund: "refund",
 		imprint: "imprint",
+		pricing: "pricing",
 	},
 	de: {
 		about: "ueber-uns",
@@ -39,6 +41,7 @@ export const PAGE_SEGMENTS: Record<string, Record<StaticPage, string>> = {
 		privacy: "datenschutz",
 		refund: "rueckerstattung",
 		imprint: "impressum",
+		pricing: "preise",
 	},
 };
 

@@ -87,6 +87,7 @@ describe("languageSitemapEntries", () => {
 		const staticPaths = [
 			"/en/about",
 			"/en/editorial-policy",
+			"/en/pricing",
 			"/en/terms",
 			"/en/privacy",
 			"/en/refund",

@@ -38,6 +38,7 @@
 		"stories": "Stories",
 		"about": "About",
 		"editorialPolicy": "Editorial policy",
+		"pricing": "Pricing",
 		"terms": "Terms",
 		"privacy": "Privacy",
 		"refund": "Refunds",
@@ -505,5 +506,44 @@
 				]
 			}
 		]
+	},
+	"pricing": {
+		"title": "Pricing",
+		"promise": "Every tale is free to read and hear. A subscription unlocks the audio of the long chapter books.",
+		"description": "Fabaluna plans and prices: €24 a year or €2.99 a month, VAT included. Reading and tale audio are free; a subscription adds the audio of every book chapter.",
+		"plansHeading": "Plans",
+		"vatNote": "VAT included",
+		"yearly": {
+			"name": "Yearly",
+			"price": "€24",
+			"period": "per year",
+			"note": "That is €2 a month, billed once a year.",
+			"badge": "Best value"
+		},
+		"monthly": {
+			"name": "Monthly",
+			"price": "€2.99",
+			"period": "per month",
+			"note": "Billed monthly. Cancel any time."
+		},
+		"statusHeading": "Subscriptions open soon",
+		"statusBody": "We are not selling subscriptions yet — there is nothing to buy today. Until then everything on this page's free list is open to you, with no account needed.",
+		"cta": "Start listening free",
+		"freeHeading": "Always free",
+		"free": [
+			"The full text of every tale and every book chapter",
+			"The audio of every tale",
+			"The audio of the first chapter of each book"
+		],
+		"paidHeading": "With a subscription",
+		"paid": [
+			"The audio of every later chapter of every book, including books added after you subscribe",
+			"All available languages, with one subscription"
+		],
+		"payHeading": "Payment and refunds",
+		"payBody": "Payments are handled by Paddle, our merchant of record: Paddle takes your payment, issues the invoice and deals with tax. You can cancel at any time, and your first purchase carries a 14-day money-back guarantee.",
+		"refundLink": "Refund policy",
+		"termsLink": "Terms of use",
+		"disclosure": "All audio is narrated by AI voices, under human editorial review."
 	}
 }
