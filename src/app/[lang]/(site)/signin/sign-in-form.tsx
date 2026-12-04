@@ -39,13 +39,14 @@ export type SignInStrings = {
 	sending: string;
 	sent: string;
 	sendError: string;
+	challengeRequired: string;
 	googleButton: string;
 	googleRedirecting: string;
 	googleError: string;
 	widgetLabel: string;
 };
 
-type MagicLinkState = "idle" | "sending" | "sent" | "error";
+type MagicLinkState = "idle" | "sending" | "sent" | "error" | "challenge";
 
 const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
 
@@ -123,11 +124,18 @@ export function SignInForm({
 
 	async function sendMagicLink(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
-		setMagicLinkState("sending");
 		setGoogleError(null);
 		const form = event.currentTarget;
 		const email = String(new FormData(form).get("email") ?? "");
 		const token = turnstileToken(form);
+		// No token yet: the widget is showing its interactive checkbox (managed
+		// mode decides per visitor). Posting would only earn a 400 from the
+		// gate and the misleading "could not send" error — ask for the check.
+		if (siteKey !== null && !token) {
+			setMagicLinkState("challenge");
+			return;
+		}
+		setMagicLinkState("sending");
 		try {
 			const response = await fetch("/api/auth/sign-in/magic-link", {
 				method: "POST",
@@ -150,10 +158,14 @@ export function SignInForm({
 	}
 
 	async function signInWithGoogle(): Promise<void> {
-		setGooglePending(true);
 		setGoogleError(null);
 		const form = turnstileSectionRef.current?.closest("form");
 		const token = form ? turnstileToken(form) : null;
+		if (siteKey !== null && !token) {
+			setGoogleError(strings.challengeRequired);
+			return;
+		}
+		setGooglePending(true);
 		try {
 			const response = await fetch("/api/auth/sign-in/social", {
 				method: "POST",
@@ -239,6 +251,7 @@ export function SignInForm({
 				<p role="status" className="mt-3 text-sm text-neutral-600">
 					{magicLinkState === "sent" && strings.sent}
 					{magicLinkState === "error" && strings.sendError}
+					{magicLinkState === "challenge" && strings.challengeRequired}
 				</p>
 			</form>
 			<div className="mt-6">

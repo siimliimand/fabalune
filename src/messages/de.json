@@ -259,6 +259,7 @@
 		"sending": "Wird gesendet…",
 		"sent": "Wenn sich diese Adresse anmelden kann, ist ein Link unterwegs. Er funktioniert einmal und läuft nach 5 Minuten ab.",
 		"sendError": "Der Anmeldelink konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+		"challengeRequired": "Bitte bestätigen Sie zuerst die Sicherheitsprüfung.",
 		"googleButton": "Mit Google anmelden",
 		"googleRedirecting": "Weiterleitung…",
 		"googleError": "Die Google-Anmeldung ist gerade nicht verfügbar.",

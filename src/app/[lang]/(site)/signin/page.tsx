@@ -67,6 +67,7 @@ export default async function SignInPage({ params }: { params: Promise<{ lang: s
 		sending: t("sending"),
 		sent: t("sent"),
 		sendError: t("sendError"),
+		challengeRequired: t("challengeRequired"),
 		googleButton: t("googleButton"),
 		googleRedirecting: t("googleRedirecting"),
 		googleError: t("googleError"),

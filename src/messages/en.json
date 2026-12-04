@@ -260,6 +260,7 @@
 		"sending": "Sending…",
 		"sent": "If this address can sign in, a link is on its way. It works once and expires in 5 minutes.",
 		"sendError": "Could not send the sign-in link. Try again.",
+		"challengeRequired": "Please complete the security check first.",
 		"googleButton": "Sign in with Google",
 		"googleRedirecting": "Redirecting…",
 		"googleError": "Google sign-in is not available right now.",
