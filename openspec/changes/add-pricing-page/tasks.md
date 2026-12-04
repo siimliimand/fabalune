@@ -24,8 +24,8 @@
 
 ## 5. Release (owner-assisted)
 
-- [ ] 5.1 OWNER: approve the English copy; Sandmann reviews the German copy
-- [ ] 5.2 CI staging deploy green; the page is checked on staging in both languages
-- [ ] 5.3 Production via the laptop `pnpm deploy:prod` (keeps indexing on). Verify the live page and `sitemap.xml` entries, and that the page is indexable
+- [x] 5.1 OWNER: approve the English copy; Sandmann reviews the German copy — owner: "all good" (2026-12-04), covering en + de
+- [x] 5.2 CI staging deploy green (run 47376113188; CI 47376113378); the page is checked on staging in both languages
+- [x] 5.3 Production via the laptop `pnpm deploy:prod` (keeps indexing on). Verify the live page and `sitemap.xml` entries, and that the page is indexable — version b17cce2f-e4d4-47a0-94bf-1861d07d2609: /en/pricing + /de/preise 200, /de/pricing 308 → /de/preise, canonical correct, no noindex, both sitemaps list the page, footer link live, media origin media.fabaluna.com
 - [ ] 5.4 OWNER: confirm the Paddle product prices equal the page copy (tax-inclusive EUR), then submit the Paddle live application
 - [ ] 5.5 Close out: `openspec validate --strict`, tasks checked, status-log entry, archive
