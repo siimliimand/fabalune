@@ -554,7 +554,7 @@ Dry-run needs no keys; a real send and link minting read `RESEND_API_KEY`, `EMAI
 
 ### Where the signing key lives per environment
 
-Production signs unsubscribe tokens with the `BETTER_AUTH_SECRET` fallback (no dedicated secret — design decision 2 keeps provisioning at zero: `wrangler secret put EMAIL_UNSUBSCRIBE_SECRET --env production` would override it, only if you ever want independent rotation). Staging carries a dedicated `EMAIL_UNSUBSCRIBE_SECRET` set during the 2026-11-28 sweep so links could be minted and verified end to end; its value is in `.env.pipeline` on the laptop (same file the minting command reads). Rotation invalidates old links; the invalid state points users at the account page.
+Production carries a dedicated `EMAIL_UNSUBSCRIBE_SECRET` (set 2026-12-04 per fix-site-review-findings task 5.6; before that it signed with the `BETTER_AUTH_SECRET` fallback). Staging carries a dedicated `EMAIL_UNSUBSCRIBE_SECRET` set during the 2026-11-28 sweep so links could be minted and verified end to end; its value is in `.env.pipeline` on the laptop (same file the minting command reads). Rotation invalidates old links; the invalid state points users at the account page.
 
 ### The one real-send check (do before launch)
 
@@ -794,6 +794,6 @@ Code-side fixes from the 2026-12-02 five-area review are in the working tree (`o
 4. **Migrations.** `0009` (two indexes) and `0010` (`story_i18n.published_at` / `updated_at`, backfilled from the story's dates) apply with the normal deploy.
 5. **Media host cutover.** ~~Set `PUBLIC_AUDIO_BASE_URL=https://media.fabaluna.com` (staging, then production secrets) and build with the repository variable `CSP_MEDIA_ORIGINS=https://media.fabaluna.com`, which narrows `media-src`/`img-src` from the `*.r2.dev` wildcard. Check a cover, an audio file and the podcast feed on staging first.~~ **Done (2026-12-03)** — secrets put on both environments, variable set, `deploy-staging.yml` build gained the variable, staging + production (dark dispatch, run 47071131091) verified: covers, audio and feed all serve from `media.fabaluna.com` under the narrowed CSP; site stays dark.
 6. **Launch variable.** At C13 5.2 set the repository variable `PRODUCTION_LAUNCHED=true`. The "Deploy production" workflow then builds with indexing on and the confirm phrase becomes `deploy production`; it fails the run if the live `robots.txt` still says `Disallow: /`.
-7. **Secrets.** `EMAIL_UNSUBSCRIBE_SECRET` in staging and production. After Paddle and Google callbacks move to the apex domain, set `workers_dev: false` (until then `*.workers.dev` answers with a 301 to the canonical host, except webhooks and OAuth callbacks).
+7. **Secrets.** ~~`EMAIL_UNSUBSCRIBE_SECRET` in staging and production.~~ **Done (2026-12-04)** — production's dedicated secret set via `wrangler secret put` (previously the `BETTER_AUTH_SECRET` fallback); staging's existed since 2026-11-28. After Paddle and Google callbacks move to the apex domain, set `workers_dev: false` (until then `*.workers.dev` answers with a 301 to the canonical host, except webhooks and OAuth callbacks).
 8. **New rate-limit bindings** `STREAM_LIMITER` and `DATA_LIMITER` deploy with the Worker; no dashboard step.
 9. **Search Console / Bing:** submit `https://fabaluna.com/sitemap.xml` (the index; the per-language sitemaps stay as they are).
