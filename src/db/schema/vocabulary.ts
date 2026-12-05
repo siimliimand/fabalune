@@ -80,3 +80,28 @@ export type RevenueSource = (typeof REVENUE_SOURCES)[number];
 export function isRevenueSource(value: string): value is RevenueSource {
 	return (REVENUE_SOURCES as readonly string[]).includes(value);
 }
+
+/**
+ * Lifecycle of one voice sample (audio-narration "Voice sample",
+ * add-voice-sample design decision 1): `draft` — cut, loudness-checked,
+ * awaiting the human listen; `live` — approved, offered on the home page
+ * (at most one per language, enforced by the partial unique index);
+ * `retired` — replaced or withdrawn: no longer offered anywhere.
+ */
+export const VOICE_SAMPLE_STATUSES = ["draft", "live", "retired"] as const;
+export type VoiceSampleStatus = (typeof VOICE_SAMPLE_STATUSES)[number];
+
+export function isVoiceSampleStatus(value: string): value is VoiceSampleStatus {
+	return (VOICE_SAMPLE_STATUSES as readonly string[]).includes(value);
+}
+
+/**
+ * What one voice-sample beacon records (add-voice-sample design decision
+ * 4). Only start and complete exist — a 30–45 s excerpt has no milestones.
+ */
+export const SAMPLE_PLAY_TYPES = ["start", "complete"] as const;
+export type SamplePlayType = (typeof SAMPLE_PLAY_TYPES)[number];
+
+export function isSamplePlayType(value: string): value is SamplePlayType {
+	return (SAMPLE_PLAY_TYPES as readonly string[]).includes(value);
+}

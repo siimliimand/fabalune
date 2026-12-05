@@ -13,6 +13,7 @@ import {
 	listenUserDays,
 	stories,
 	subscriptions,
+	voiceSampleDays,
 } from "../../src/db/schema";
 import { DAY_MS } from "../../src/lib/analytics/constants";
 import {
@@ -22,6 +23,7 @@ import {
 	type MetricRead,
 	payingShare,
 	returnShare,
+	samplePlays,
 	taleCompletion,
 } from "../../src/lib/analytics/metrics";
 import { startOfUtcDay } from "../../src/lib/analytics/rollup";
@@ -345,6 +347,32 @@ describe("gate metrics (against fixture rows)", () => {
 		expect(result.listeners).toBe(2);
 		expect(result.returned).toBe(1);
 		expect(result.share).toBeCloseTo(0.5);
+	});
+});
+
+describe("voice sample plays (add-voice-sample task 3.3)", () => {
+	it("leaves every gate metric identical and counts only the window", async () => {
+		const gates = async () => ({
+			tale: await taleCompletion(read, "en", WINDOW_START),
+			chapters: await chapterProgression(read, "en", WINDOW_START),
+			funnel: await checkoutPerPaywallView(read, "en", WINDOW_START),
+			paying: await payingShare(read, "en", WINDOW_START, NOW),
+			returning: await returnShare(read, "en", WINDOW_START),
+		});
+		const before = await gates();
+		expect(await samplePlays(read, "en", WINDOW_START)).toEqual({ starts: 0, completions: 0 });
+
+		await db.insert(voiceSampleDays).values([
+			{ day: TODAY, sampleId: "mx-sample", lang: "en", starts: 40, completions: 25 },
+			{ day: WINDOW_START, sampleId: "mx-sample", lang: "en", starts: 5, completions: 2 },
+			{ day: OUTSIDE, sampleId: "mx-sample", lang: "en", starts: 1000, completions: 1000 },
+			{ day: TODAY, sampleId: "mx-sample-de", lang: "de", starts: 77, completions: 77 },
+		]);
+
+		expect(await gates()).toEqual(before);
+		expect(await samplePlays(read, "en", WINDOW_START)).toEqual({ starts: 45, completions: 27 });
+		expect(await samplePlays(read, "de", WINDOW_START)).toEqual({ starts: 77, completions: 77 });
+		expect(await samplePlays(read, "sv", WINDOW_START)).toEqual({ starts: 0, completions: 0 });
 	});
 });
 

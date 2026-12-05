@@ -32,6 +32,7 @@ import {
 	saveMusicChoice,
 	shouldStartMusic,
 } from "@/lib/player/bedtime-music";
+import { announcePlayback, onOtherPlayback } from "@/lib/player/one-sound";
 import {
 	loadServerProgress,
 	PROGRESS_SAVE_THROTTLE_MS,
@@ -693,6 +694,23 @@ export function Player({
 		};
 	}, []);
 
+	// -----------------------------------------------------------------
+	// One sound at a time (add-voice-sample task 4.2, design decision 3):
+	// the home page's voice sample starting pauses this player through the
+	// page-level event. Both components subscribe on their own — no shared
+	// state; the pause runs only while this element is actually playing.
+	// -----------------------------------------------------------------
+	useEffect(
+		() =>
+			onOtherPlayback("episode", () => {
+				const audio = audioRef.current;
+				if (audio && !audio.paused) {
+					audio.pause();
+				}
+			}),
+		[],
+	);
+
 	const updateMediaSession = useMediaSession({ title, storyTitle, artworkUrl });
 
 	// -----------------------------------------------------------------
@@ -800,6 +818,10 @@ export function Player({
 			setResumeAtS(null);
 		};
 		const onPlay = () => {
+			// One sound at a time (add-voice-sample task 4.2): this element
+			// playing — story or bedtime music — pauses the home page's voice
+			// sample through the shared page event.
+			announcePlayback("episode");
 			setPlaying(true);
 			if (inMusic()) {
 				if (musicDoneRef.current) {

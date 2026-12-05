@@ -4,7 +4,8 @@
 // owner reviews the roadmap gates and the language payback from the
 // terminal, exactly like every other owner surface in this repo. Commands:
 //
-//   pnpm metrics gates --lang en [--days 28]
+//   pnpm metrics gates --lang en [--days 28]   (also prints one voice-sample
+//                                               line, labelled outside the gates)
 //   pnpm metrics payback [--lang en]
 //   pnpm metrics rollup                       (the nightly job, run manually)
 //   pnpm metrics revenue --lang en --month 2026-12 --net-usd 12.34 [--note …]
@@ -26,6 +27,7 @@ import {
 	type MetricRead,
 	payingShare,
 	returnShare,
+	samplePlays,
 	startDayFor,
 	taleCompletion,
 } from "../src/lib/analytics/metrics";
@@ -91,6 +93,7 @@ program
 			const funnel = await checkoutPerPaywallView(read, lang, startDay);
 			const paying = await payingShare(read, lang, startDayFor(30, Date.now()), Date.now());
 			const returning = await returnShare(read, lang, startDay);
+			const sample = await samplePlays(read, lang, startDay);
 
 			console.log(`Gate metrics — ${lang}, last ${days} days (since ${startDay} UTC)`);
 			console.log(
@@ -107,6 +110,9 @@ program
 			);
 			console.log(
 				`  7-day return:          ${pct(returning.share)} (${returning.returned}/${returning.listeners} listeners)`,
+			);
+			console.log(
+				`  voice samples (outside the gates): ${sample.starts} starts / ${sample.completions} completions (tale starts, same window: ${completion.starts})`,
 			);
 		} catch (error) {
 			fail(error);

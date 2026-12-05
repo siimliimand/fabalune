@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { r2KeySchema } from "../../src/lib/audio/r2-key";
+import {
+	publicAudioUrl,
+	r2KeySchema,
+	voiceSampleKeySchema,
+	voiceSampleR2Key,
+} from "../../src/lib/audio/r2-key";
 
 /** `parse` succeeds silently; `expectKey(key).pass` reads well in loops. */
 function key(key: string) {
@@ -111,5 +116,52 @@ describe("r2KeySchema — segments", () => {
 		]) {
 			expect(key(bad).success, bad).toBe(false);
 		}
+	});
+});
+
+describe("voice sample keys and URLs (add-voice-sample design decisions 1–2)", () => {
+	it("voiceSampleR2Key builds samples/<lang>/<id>.mp3", () => {
+		expect(voiceSampleR2Key("en", "01ARZ3NDEKTSV4RRFFQ69G5FAV")).toBe(
+			"samples/en/01ARZ3NDEKTSV4RRFFQ69G5FAV.mp3",
+		);
+	});
+
+	it("voiceSampleKeySchema accepts the built shape (a real ULID id)", () => {
+		expect(
+			voiceSampleKeySchema.safeParse("samples/en/01ARZ3NDEKTSV4RRFFQ69G5FAV.mp3").success,
+		).toBe(true);
+	});
+
+	it("voiceSampleKeySchema rejects foreign shapes", () => {
+		for (const bad of [
+			"episodes/en/01ARZ3NDEKTSV4RRFFQ69G5FAV.mp3", // wrong prefix — a sample never rides the episodes tree
+			"samples/en/01ABCDEF.mp3", // not a 26-char ULID
+			"samples/en/x.mp3", // not a ULID at all
+			"samples/en/01ARZ3NDEKTSV4RRFFQ69G5FAV.wav", // samples are MP3
+			"samples/en/01ARZ3NDEKTSV4RRFFQ69G5FAV.mp3/extra", // wrong segment count
+			"samples/EN/01ARZ3NDEKTSV4RRFFQ69G5FAV.mp3", // uppercase lang
+			"samples/en/../secret.mp3", // traversal
+		]) {
+			expect(voiceSampleKeySchema.safeParse(bad).success, bad).toBe(false);
+		}
+	});
+
+	it("publicAudioUrl composes the absolute URL and trims the base", () => {
+		expect(publicAudioUrl("https://media.fabaluna.com", "samples/en/x.mp3")).toBe(
+			"https://media.fabaluna.com/samples/en/x.mp3",
+		);
+		expect(publicAudioUrl("https://media.fabaluna.com/", "samples/en/x.mp3")).toBe(
+			"https://media.fabaluna.com/samples/en/x.mp3",
+		);
+		expect(publicAudioUrl("  https://media.fabaluna.com ", "samples/en/x.mp3")).toBe(
+			"https://media.fabaluna.com/samples/en/x.mp3",
+		);
+	});
+
+	it("publicAudioUrl returns null without a base (pages never emit a junk URL)", () => {
+		expect(publicAudioUrl(null, "samples/en/x.mp3")).toBeNull();
+		expect(publicAudioUrl(undefined, "samples/en/x.mp3")).toBeNull();
+		expect(publicAudioUrl("", "samples/en/x.mp3")).toBeNull();
+		expect(publicAudioUrl("   ", "samples/en/x.mp3")).toBeNull();
 	});
 });

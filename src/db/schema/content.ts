@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
 	index,
 	integer,
@@ -298,6 +299,50 @@ export const storyRestrictions = sqliteTable(
 	(table) => [primaryKey({ columns: [table.storyId, table.lang] })],
 );
 
+/**
+ * One voice sample (add-voice-sample design decision 1): a 30–45 s excerpt
+ * cut from an APPROVED narration of a published tale in `lang`, served
+ * straight from the PUBLIC bucket (`samples/` prefix — design decision 2).
+ * Deliberately NOT an `audio_assets` row: every consumer of `audio_assets`
+ * (stream redirect, publish, metrics joins, feeds) assumes one row means
+ * one episode, and a kind flag would leave the sample one missed filter
+ * away from a podcast feed or the gate numbers — a separate table cannot
+ * leak (design decision 1). The partial unique index keeps at most one
+ * live sample per language.
+ */
+export const voiceSamples = sqliteTable(
+	"voice_samples",
+	{
+		id: text("id").primaryKey(),
+		lang: text("lang").notNull(),
+		/** The episode the excerpt was cut from (`audio_assets.id`). */
+		sourceAudioAssetId: text("source_audio_asset_id").notNull(),
+		/** The excerpt window inside the source asset, milliseconds. */
+		startMs: integer("start_ms").notNull(),
+		endMs: integer("end_ms").notNull(),
+		/** Public-bucket key, e.g. `samples/en/<id>.mp3` (r2-key.ts). */
+		r2Key: text("r2_key").notNull(),
+		bytes: integer("bytes").notNull(),
+		durationS: integer("duration_s").notNull(),
+		/** Measured integrated loudness of the uploaded file (the episode bar). */
+		lufs: real("lufs"),
+		/** See {@link VOICE_SAMPLE_STATUSES}. */
+		status: text("status").notNull(),
+		/** The named person who listened and approved (null until then). */
+		approvedBy: text("approved_by"),
+		approvedAt: integer("approved_at"),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("voice_samples_r2_key_unique").on(table.r2Key),
+		// One live sample per language, enforced in SQL (add-voice-sample
+		// task 1.2) — the approve step can never leave two live rows behind.
+		uniqueIndex("voice_samples_lang_live_unique")
+			.on(table.lang)
+			.where(sql`${table.status} = 'live'`),
+	],
+);
+
 export type Story = typeof stories.$inferSelect;
 export type StoryInsert = typeof stories.$inferInsert;
 export type StoryI18n = typeof storyI18n.$inferSelect;
@@ -320,3 +365,5 @@ export type StoryCast = typeof storyCast.$inferSelect;
 export type StoryCastInsert = typeof storyCast.$inferInsert;
 export type StoryRestriction = typeof storyRestrictions.$inferSelect;
 export type StoryRestrictionInsert = typeof storyRestrictions.$inferInsert;
+export type VoiceSample = typeof voiceSamples.$inferSelect;
+export type VoiceSampleInsert = typeof voiceSamples.$inferInsert;

@@ -245,3 +245,28 @@ export async function languagePayback(read: MetricRead, lang: string): Promise<L
 		netMicros: revenue.months > 0 ? revenue.netMicros - cost.costMicros : null,
 	};
 }
+
+// ---------------------------------------------------------------------------
+// Voice sample plays (add-voice-sample task 3.3) — OUTSIDE the gates
+//
+// Read from `voice_sample_days`, a table no gate query above touches. These
+// numbers are context printed below the gate block, never a gate input.
+// ---------------------------------------------------------------------------
+
+const samplePlaysSql = `SELECT
+	COALESCE(SUM(starts), 0) AS starts,
+	COALESCE(SUM(completions), 0) AS completions
+FROM voice_sample_days
+WHERE lang = ? AND day >= ?`;
+
+export function samplePlaysPlan(lang: string, startDay: string): SqlPlan {
+	return { sql: samplePlaysSql, params: [lang, startDay] };
+}
+
+export async function samplePlays(
+	read: MetricRead,
+	lang: string,
+	startDay: string,
+): Promise<{ starts: number; completions: number }> {
+	return readOne(read, samplePlaysPlan(lang, startDay), startsRowSchema);
+}

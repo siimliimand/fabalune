@@ -106,8 +106,32 @@ export const languageRevenue = sqliteTable(
 	(table) => [primaryKey({ columns: [table.month, table.lang] })],
 );
 
+/**
+ * Voice sample plays (add-voice-sample, listening-analytics "Voice sample
+ * plays"): the ONLY store of sample plays — no raw events, no nightly
+ * rollup, nothing any gate metric reads, so `pnpm metrics gates` cannot
+ * move (design decision 4). One row per live sample and UTC day,
+ * upsert-incremented by POST /api/listen/sample. No visitor or session
+ * identifier exists here — counting needs neither, so the anonymity rule
+ * holds trivially.
+ */
+export const voiceSampleDays = sqliteTable(
+	"voice_sample_days",
+	{
+		day: text("day").notNull(),
+		sampleId: text("sample_id").notNull(),
+		/** Denormalized from the sample row so rows stand alone (the rollups' shape). */
+		lang: text("lang").notNull(),
+		starts: integer("starts").notNull().default(0),
+		completions: integer("completions").notNull().default(0),
+	},
+	(table) => [primaryKey({ columns: [table.day, table.sampleId] })],
+);
+
 export type ListenEvent = typeof listenEvents.$inferSelect;
 export type ListenEventInsert = typeof listenEvents.$inferInsert;
 export type ListenRollup = typeof listenRollups.$inferSelect;
 export type ListenUserDay = typeof listenUserDays.$inferSelect;
 export type LanguageRevenue = typeof languageRevenue.$inferSelect;
+export type VoiceSampleDay = typeof voiceSampleDays.$inferSelect;
+export type VoiceSampleDayInsert = typeof voiceSampleDays.$inferInsert;

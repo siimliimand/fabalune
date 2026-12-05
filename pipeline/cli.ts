@@ -30,6 +30,7 @@ import { runPublish } from "./steps/publish";
 import { runQa } from "./steps/qa";
 import { runRenameSlug } from "./steps/rename-slug";
 import { runRetell } from "./steps/retell";
+import { runSampleApprove, runSampleCut } from "./steps/sample";
 import { runScript } from "./steps/script";
 import { runSource } from "./steps/source";
 import { formatStatus, runStatus } from "./steps/status";
@@ -989,6 +990,81 @@ program
 			}
 		},
 	);
+
+// ---------------------------------------------------------------------------
+// sample cut | approve (add-voice-sample — the home page's voice sample)
+// ---------------------------------------------------------------------------
+
+const sample = program
+	.command("sample")
+	.description("the home page's voice sample: cut a 30–45 s excerpt, listen, approve");
+
+sample
+	.command("cut")
+	.description(
+		"cut a draft sample from a published, approved episode: proposes the most dialogue-rich 30–45 s window from the recorded speaker timings when --start/--end are omitted (explicit offsets snap to segment boundaries); refuses unapproved narrations and unpublished versions; measures against the episode bar; uploads to the public bucket",
+	)
+	.requiredOption("--lang <lang>", "the language of the sample")
+	.requiredOption("--asset <audioAssetId>", "the published episode (audio_assets.id) to cut from")
+	.option("--start <ms>", "window start in milliseconds (needs --end)")
+	.option("--end <ms>", "window end in milliseconds (needs --start)")
+	.action(async (options: { lang: string; asset: string; start?: string; end?: string }) => {
+		try {
+			const parseMs = (name: string, value: string | undefined): number | null => {
+				if (value === undefined) {
+					return null;
+				}
+				const ms = Number(value);
+				if (!Number.isInteger(ms) || ms < 0) {
+					throw new Error(`${name} must be a non-negative integer (milliseconds), got "${value}"`);
+				}
+				return ms;
+			};
+			const startMs = parseMs("--start", options.start);
+			const endMs = parseMs("--end", options.end);
+			await confirmTarget(`sample cut --lang ${options.lang} --asset ${options.asset}`);
+			const io = context();
+			const result = await runSampleCut(io, {
+				lang: options.lang,
+				assetId: options.asset,
+				startMs,
+				endMs,
+			});
+			console.log(
+				`sample: ${result.id} (${options.lang}, draft) — ${result.durationS} s [${result.startMs}–${result.endMs} ms], ${result.lufs.toFixed(1)} LUFS / ${result.truePeakDbtp.toFixed(2)} dBTP, ${(result.bytes / 1024).toFixed(0)} KiB`,
+			);
+			console.log(`  key: ${result.r2Key}`);
+			console.log(
+				`  listen to it, then: pnpm pipeline sample approve ${result.id} --by <name>${program.opts().env === "production" ? " --env production" : ""}`,
+			);
+		} catch (error) {
+			fail(error);
+		}
+	});
+
+sample
+	.command("approve")
+	.description(
+		"record who listened and make the draft sample live; the language's previous live sample is retired in the same batch and the home page cache is purged",
+	)
+	.argument("<id>", "the draft sample's id (printed by `sample cut`)")
+	.requiredOption("--by <name>", "the person who listened and approved")
+	.action(async (id: string, options: { by: string }) => {
+		try {
+			await confirmTarget(`sample approve ${id}`);
+			const io = context();
+			const result = await runSampleApprove(io, { id, approvedBy: options.by });
+			console.log(`sample: ${result.id} is live for ${result.lang}, approved by ${options.by}.`);
+			console.log(
+				result.retiredPrevious
+					? `  the previous live ${result.lang} sample was retired`
+					: `  no previous live ${result.lang} sample to retire`,
+			);
+			console.log(`  the ${result.lang} home page cache was purged.`);
+		} catch (error) {
+			fail(error);
+		}
+	});
 
 program.parseAsync(process.argv).catch((error: unknown) => {
 	console.error(`error: ${error instanceof Error ? error.message : String(error)}`);

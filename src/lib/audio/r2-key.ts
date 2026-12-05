@@ -23,6 +23,13 @@ import { z } from "zod";
 /** A slug segment: lowercase ASCII alphanumerics, hyphen-separated. */
 const SLUG_SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/**
+ * A ULID segment: exactly 26 Crockford base32 characters (the newUlid
+ * alphabet, no I/L/O/U) — voice-sample keys embed the row's id, which is a
+ * ULID, not a slug.
+ */
+const ULID_SEGMENT = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+
 /** First segment: a lowercase language code, e.g. "en", "de", "fil". */
 const LANG_SEGMENT = /^[a-z]{2,8}$/;
 
@@ -64,3 +71,52 @@ export const r2KeySchema = z
 	);
 
 export type R2Key = z.infer<typeof r2KeySchema>;
+
+/**
+ * Shape of `voice_samples.r2_key` (add-voice-sample design decisions 1–2):
+ *
+ *   samples/<lang>/<sample-id>.mp3
+ *
+ * Its own `samples/` prefix under the PUBLIC bucket — the excerpt is free
+ * audio, so it is served directly (no entitlement check, no Worker route)
+ * under the existing "Public delivery of free audio" requirement. One key
+ * per sample id (a ULID), so a re-cut never needs cache invalidation and a
+ * retired sample's bytes can never be mistaken for a live one's.
+ */
+export const voiceSampleKeySchema = z.string().refine(
+	(key) => {
+		const segments = key.split("/");
+		if (segments.length !== 3) {
+			return false;
+		}
+		const [prefix, lang, file] = segments;
+		return (
+			prefix === "samples" &&
+			lang !== undefined &&
+			LANG_SEGMENT.test(lang) &&
+			file?.endsWith(".mp3") &&
+			ULID_SEGMENT.test(file.slice(0, -4))
+		);
+	},
+	{ message: "must be samples/<lang>/<26-char ULID>.mp3" },
+);
+
+export type VoiceSampleR2Key = z.infer<typeof voiceSampleKeySchema>;
+
+/** The public-bucket key of one voice sample (the shape above). */
+export function voiceSampleR2Key(lang: string, id: string): string {
+	return `samples/${lang}/${id}.mp3`;
+}
+
+/**
+ * The absolute public URL of one bucket key, or null when the base is
+ * unconfigured (the composeCoverUrl posture: pages never emit a junk URL).
+ * Pure — the pages pass `PUBLIC_AUDIO_BASE_URL` in as a prop.
+ */
+export function publicAudioUrl(base: string | null | undefined, r2Key: string): string | null {
+	const trimmed = base?.trim().replace(/\/+$/, "");
+	if (!trimmed) {
+		return null;
+	}
+	return `${trimmed}/${r2Key}`;
+}

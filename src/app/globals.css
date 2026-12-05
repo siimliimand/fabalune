@@ -158,6 +158,11 @@ body {
 [data-bedtime="on"] .bedtime-scope .bg-neutral-200 {
 	background: #27231d;
 }
+/* The voice sample's thin progress fill (add-voice-sample): one step
+   stronger than the track above, the palette's night "500" tone. */
+[data-bedtime="on"] .bedtime-scope .bg-neutral-500 {
+	background: #70675c;
+}
 [data-bedtime="on"] .bedtime-scope .bg-neutral-900 {
 	background: #2b251f;
 }

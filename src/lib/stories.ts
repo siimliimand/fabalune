@@ -49,6 +49,7 @@ import {
 	listStoryVersionLangs,
 	type StoryVersionLang,
 } from "@/db/queries/content";
+import { type LiveVoiceSample, liveVoiceSample } from "@/db/queries/voice-sample";
 import type {
 	AudioAsset,
 	Chapter,
@@ -255,6 +256,13 @@ export type HomePage = {
 	 * always revalidates `catalog:<lang>`.
 	 */
 	tonightsPlayback: TonightPlayback | null;
+	/**
+	 * The language's live voice sample with its tale's title (add-voice-sample
+	 * task 4.3), or null — the control does not render at all (content-catalog
+	 * "No live sample"). Rides the same `catalog:<lang>` tags: a publish and
+	 * the pipeline's sample-approve step both purge them, so no new tag work.
+	 */
+	voiceSample: LiveVoiceSample | null;
 	/** The catalog minus tonight's story, until curation exists (Stage 4). */
 	highlights: CatalogEntry[];
 };
@@ -263,7 +271,12 @@ export function getHomePage(lang: string): Promise<HomePage> {
 	const getCachedHomePage = unstable_cache(
 		async (): Promise<HomePage> => {
 			const db = await getDbAsync();
-			const entries = await listCatalog(db, lang);
+			// The sample is independent of tonight's pick — loaded alongside the
+			// listing (add-voice-sample task 4.3).
+			const [entries, voiceSample] = await Promise.all([
+				listCatalog(db, lang),
+				liveVoiceSample(db, lang),
+			]);
 			const tonightsStory = pickTonightsStory(entries, daysSinceEpochUtc(Date.now()));
 			const highlights = tonightsStory
 				? entries.filter((entry) => entry.story.id !== tonightsStory.story.id)
@@ -271,7 +284,7 @@ export function getHomePage(lang: string): Promise<HomePage> {
 			const tonightsPlayback = tonightsStory
 				? tonightPlayback(await getStoryEpisodes(db, tonightsStory.story, lang))
 				: null;
-			return { tonightsStory, highlights, tonightsPlayback };
+			return { tonightsStory, highlights, tonightsPlayback, voiceSample };
 		},
 		["home-page", lang],
 		{

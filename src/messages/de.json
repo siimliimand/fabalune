@@ -56,7 +56,14 @@
 		"listen": "Anhören",
 		"metaTitle": "Fabaluna — klassische Geschichten für Kinder, vorgelesen",
 		"metaDescription": "Gemeinfreie Klassiker, neu erzählt für Kinder und gelesen von KI-Stimmen. Jeden Abend eine Gutenacht-Geschichte zur Auswahl.",
-		"empty": "Die Geschichten werden noch vorbereitet. Bitte schauen Sie bald wieder vorbei."
+		"empty": "Die Geschichten werden noch vorbereitet. Bitte schauen Sie bald wieder vorbei.",
+		"voiceSampleHear": "Die Stimmen anhören",
+		"voiceSampleSecondsFrom": "{seconds} Sekunden aus „{title}“",
+		"voiceSamplePlayA11y": "Stimmprobe abspielen: {seconds} Sekunden aus „{title}“",
+		"voiceSamplePauseA11y": "Stimmprobe pausieren",
+		"voiceSamplePlaying": "Stimmprobe läuft",
+		"voiceSamplePaused": "Stimmprobe pausiert",
+		"voiceSampleEnded": "Stimmprobe beendet"
 	},
 	"hubs": {
 		"browseBy": "Nach Dauer und Alter stöbern",

@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { HowStoriesAreMade } from "@/components/home/HowStoriesAreMade";
+import { VoiceSampleControl, type VoiceSampleStrings } from "@/components/home/VoiceSample";
 import { Player } from "@/components/player/Player";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { CoverThumb } from "@/components/story/CoverThumb";
 import { StoryCard } from "@/components/story/StoryCard";
+import { publicAudioUrl } from "@/lib/audio/r2-key";
 import { isLang } from "@/lib/languages";
 import { pagePath } from "@/lib/pages";
 import { coverUrl, listingCover } from "@/lib/player/artwork";
@@ -69,9 +71,10 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 	}
 	setRequestLocale(lang);
 
-	const [home, t, story, origin, coverBase] = await Promise.all([
+	const [home, t, pt, story, origin, coverBase] = await Promise.all([
 		getHomePage(lang),
 		getTranslations("home"),
+		getTranslations("player"),
 		getTranslations("story"),
 		getSiteUrl(),
 		getPublicAudioBaseUrl(),
@@ -79,6 +82,34 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 	const storiesBase = sectionPath(lang, "stories");
 	const tonightHref = home.tonightsStory ? `${storiesBase}/${home.tonightsStory.i18n.slug}` : null;
 	const playback = home.tonightsPlayback;
+	// The voice sample (add-voice-sample task 4.3): rendered only when a live
+	// row exists AND its public URL resolves — a null anywhere means no
+	// control at all (the composeCoverUrl posture: never a junk URL). No
+	// searchParams read: this is a statically-rendered [lang] route.
+	const sampleUrl =
+		home.voiceSample !== null ? publicAudioUrl(coverBase, home.voiceSample.sample.r2Key) : null;
+	const sampleControl =
+		home.voiceSample !== null && sampleUrl !== null
+			? {
+					sampleId: home.voiceSample.sample.id,
+					url: sampleUrl,
+					title: home.voiceSample.title,
+					durationS: home.voiceSample.sample.durationS,
+					strings: {
+						hear: t("voiceSampleHear"),
+						// t.raw, not t(): ICU-free templates the component fills in at
+						// runtime (the sleepMinutes pattern — page-strings.ts).
+						secondsFrom: t.raw("voiceSampleSecondsFrom") as string,
+						playA11y: t.raw("voiceSamplePlayA11y") as string,
+						pauseA11y: t("voiceSamplePauseA11y"),
+						playingStatus: t("voiceSamplePlaying"),
+						pausedStatus: t("voiceSamplePaused"),
+						endedStatus: t("voiceSampleEnded"),
+						// The site's ONE AI-narration wording (player namespace).
+						aiNote: pt("narrationNote"),
+					} satisfies VoiceSampleStrings,
+				}
+			: null;
 
 	return (
 		<div className="py-4">
@@ -107,6 +138,11 @@ export default async function LangHomePage({ params }: { params: Promise<{ lang:
 			>
 				{t("tagline")}
 			</h1>
+			{/* The voice sample (add-voice-sample design decision 6): ONE quiet
+			    line between the tagline and tonight's story — the sample comes
+			    before the story without becoming a hero; with no live sample
+			    (or no resolvable URL) it renders nothing at all. */}
+			<VoiceSampleControl sample={sampleControl} />
 			{home.tonightsStory ? (
 				<section aria-labelledby="tonights-story">
 					{/* A heading that carries its own weight — the STORY below it

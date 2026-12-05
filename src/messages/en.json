@@ -57,7 +57,14 @@
 		"listen": "Listen",
 		"metaTitle": "Fabaluna — classic stories for children, told aloud",
 		"metaDescription": "Public-domain classics retold for children and narrated with AI voices. A bedtime story picked for you every night.",
-		"empty": "Stories are being prepared. Please check back soon."
+		"empty": "Stories are being prepared. Please check back soon.",
+		"voiceSampleHear": "Hear the voices",
+		"voiceSampleSecondsFrom": "{seconds} seconds from “{title}”",
+		"voiceSamplePlayA11y": "Play voice sample: {seconds} seconds from “{title}”",
+		"voiceSamplePauseA11y": "Pause voice sample",
+		"voiceSamplePlaying": "Playing the sample",
+		"voiceSamplePaused": "Sample paused",
+		"voiceSampleEnded": "Sample finished"
 	},
 	"hubs": {
 		"browseBy": "Browse by length and age",

@@ -36,6 +36,9 @@ const allTables = [
 	schema.listenRollups,
 	schema.listenUserDays,
 	schema.languageRevenue,
+	// add-voice-sample: the sample registry and its daily play counter.
+	schema.voiceSamples,
+	schema.voiceSampleDays,
 ] as const;
 
 // The drizzle instance does not connect at construction, so it is safe to
@@ -49,7 +52,7 @@ describe("D1 migrations on an empty database", () => {
 		await applyD1Migrations(env.DB, migrations);
 	});
 
-	it("applies every migration and leaves all 21 tables queryable and empty", async () => {
+	it("applies every migration and leaves all 23 tables queryable and empty", async () => {
 		expect(migrations.length).toBeGreaterThanOrEqual(1);
 
 		for (const table of allTables) {

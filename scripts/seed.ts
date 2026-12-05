@@ -21,7 +21,7 @@
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { r2KeySchema } from "../src/lib/audio/r2-key";
+import { r2KeySchema, voiceSampleKeySchema } from "../src/lib/audio/r2-key";
 import { placement } from "../src/lib/pipeline/placement";
 import { newUlid } from "../src/lib/ulid";
 
@@ -123,6 +123,12 @@ const SEED_IDS = {
 	voiceWolf: "01M7Q5CQG43FZC44DF3HK48KH3",
 	voiceDorothy: "01M7Q5CQG5RTZ34GE1XPKB6GTE",
 	voiceScarecrow: "01M7Q5CQG6WD4WR3VKMFQPQK3W",
+	// add-voice-sample (e2e fixture): ONE live en sample, cut in name from the
+	// pigs tale's seeded free-chapter narration, so /en renders the home
+	// control and e2e/voice-sample.spec.ts can play it. Its object exists only
+	// through the e2e route interception (the real bytes are the pipeline's
+	// cut/approve work, tasks 2.1–2.3).
+	voiceSampleEn: "01M93BT13SN23HPTD8AZZ4F1P8",
 } as const;
 
 const SEED_STORY_IDS = [
@@ -170,6 +176,7 @@ const SEED_VOICE_IDS = [
 	SEED_IDS.voiceDorothy,
 	SEED_IDS.voiceScarecrow,
 ];
+const SEED_VOICE_SAMPLE_IDS = [SEED_IDS.voiceSampleEn];
 
 // All seed timestamps share this instant so runs stay deterministic.
 const SEED_TIMESTAMP_MS = Date.parse("2026-11-26T00:00:00Z");
@@ -257,6 +264,38 @@ const BOOK_SLUG = "seed-the-wonderful-wizard-of-oz";
 const DRAFT_SLUG = "seed-draft-story";
 const BETA_SLUG = "seed-beta-tale";
 const BEDTIME_SLUG = "seed-the-sleepy-train";
+
+/**
+ * add-voice-sample (e2e fixture): the one live en voice sample — a 30 s
+ * excerpt window inside the pigs tale's seeded narration, status "live" with
+ * a recorded seed approval, so the home control renders. The key carries the
+ * id UPPERCASE (voiceSampleKeySchema: the file segment is the raw 26-char
+ * ULID), and the metadata values are plausible excerpt numbers, not
+ * measurements — the real cut/loudness work is the pipeline's (tasks 2.1–2.3).
+ */
+const VOICE_SAMPLE_ROWS: ReadonlyArray<{
+	readonly id: string;
+	readonly lang: string;
+	readonly sourceAudioAssetId: string;
+	readonly startMs: number;
+	readonly endMs: number;
+	readonly r2Key: string;
+	readonly bytes: number;
+	readonly durationS: number;
+	readonly lufs: number;
+}> = [
+	{
+		id: SEED_IDS.voiceSampleEn,
+		lang: "en",
+		sourceAudioAssetId: SEED_IDS.audioTale1V1,
+		startMs: 5000,
+		endMs: 35000,
+		r2Key: `samples/en/${SEED_IDS.voiceSampleEn}.mp3`,
+		bytes: 24_000,
+		durationS: 30,
+		lufs: -16.2,
+	},
+];
 
 // ---------------------------------------------------------------------------
 // Collections, cast and voices (task 4.1)
@@ -508,9 +547,13 @@ type Mp3Files = {
 function buildSeedSql(files: Mp3Files, mode: Mode): string {
 	// The seed is the only r2_key writer today — every key it writes is
 	// validated through the shared schema (add-content-model design decision
-	// 7). Throws with the schema's message on the first invalid key.
+	// 7; add-voice-sample adds the samples/ prefix schema). Throws with the
+	// schema's message on the first invalid key.
 	for (const row of AUDIO_ROWS) {
 		r2KeySchema.parse(row.r2Key);
+	}
+	for (const row of VOICE_SAMPLE_ROWS) {
+		voiceSampleKeySchema.parse(row.r2Key);
 	}
 
 	const ts = String(SEED_TIMESTAMP_MS);
@@ -594,6 +637,12 @@ function buildSeedSql(files: Mp3Files, mode: Mode): string {
 		return `(${sqlString(row.id)}, ${sqlString(row.chapterI18nId)}, 1, 'ready', ${sqlString(row.r2Key)}, ${file.bytes}, ${file.durationS}, 'audio/mpeg')`;
 	}).join(",\n\t");
 
+	// add-voice-sample: the one live en sample (its parent audio row above).
+	const voiceSampleValues = VOICE_SAMPLE_ROWS.map(
+		(row) =>
+			`(${sqlString(row.id)}, ${sqlString(row.lang)}, ${sqlString(row.sourceAudioAssetId)}, ${row.startMs}, ${row.endMs}, ${sqlString(row.r2Key)}, ${row.bytes}, ${row.durationS}, ${row.lufs}, 'live', ${sqlString("seed")}, ${ts}, ${ts})`,
+	).join(",\n\t");
+
 	const collectionValues = SEED_COLLECTION_IDS.map((id) => `(${sqlString(id)}, ${ts})`).join(
 		",\n\t",
 	);
@@ -621,6 +670,8 @@ function buildSeedSql(files: Mp3Files, mode: Mode): string {
 
 	return [
 		"-- cleanup, child tables first (re-runs converge to the same state)",
+		// voice_samples references audio_assets: its DELETE is first (child-first).
+		`DELETE FROM voice_samples WHERE id IN (${sqlIdList(SEED_VOICE_SAMPLE_IDS)});`,
 		`DELETE FROM audio_assets WHERE id IN (${sqlIdList(SEED_AUDIO_IDS)});`,
 		`DELETE FROM chapter_i18n WHERE id IN (${sqlIdList(SEED_CHAPTER_I18N_IDS)});`,
 		`DELETE FROM chapters WHERE id IN (${sqlIdList(SEED_CHAPTER_IDS)});`,
@@ -641,6 +692,7 @@ function buildSeedSql(files: Mp3Files, mode: Mode): string {
 		`INSERT INTO chapters (id, story_id, number) VALUES\n\t${chapterValues};`,
 		`INSERT INTO chapter_i18n (id, chapter_id, lang, title, text_md, script_json, est_minutes, text_version, similarity_flag, similarity_note, status) VALUES\n\t${chapterI18nValues};`,
 		`INSERT INTO audio_assets (id, chapter_i18n_id, version, status, r2_key, bytes, duration_s, content_type) VALUES\n\t${audioValues};`,
+		`INSERT INTO voice_samples (id, lang, source_audio_asset_id, start_ms, end_ms, r2_key, bytes, duration_s, lufs, status, approved_by, approved_at, created_at) VALUES\n\t${voiceSampleValues};`,
 		`INSERT INTO collections (id, created_at) VALUES\n\t${collectionValues};`,
 		`INSERT INTO collection_i18n (collection_id, lang, slug, name) VALUES\n\t${collectionI18nValues};`,
 		`INSERT INTO story_collections (story_id, collection_id) VALUES\n\t${storyCollectionValues};`,
@@ -861,6 +913,7 @@ async function main(): Promise<void> {
 				`${SEED_CHAPTER_I18N_IDS.length} chapter_i18n, ${AUDIO_ROWS.length} audio_assets, ` +
 				`${SEED_COLLECTION_IDS.length} collections (${COLLECTION_I18N_ROWS.length} i18n rows), ` +
 				`${VOICE_ROWS.length} voices, ${STORY_CAST_ROWS.length} cast rows, 1 restriction demo, ` +
+				`${VOICE_SAMPLE_ROWS.length} voice sample, ` +
 				`${publicUploads} public + ${AUDIO_ROWS.length} private R2 uploads`,
 		);
 		await rm(tempDir, { recursive: true, force: true });
