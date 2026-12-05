@@ -1008,39 +1008,61 @@ sample
 	.requiredOption("--asset <audioAssetId>", "the published episode (audio_assets.id) to cut from")
 	.option("--start <ms>", "window start in milliseconds (needs --end)")
 	.option("--end <ms>", "window end in milliseconds (needs --start)")
-	.action(async (options: { lang: string; asset: string; start?: string; end?: string }) => {
-		try {
-			const parseMs = (name: string, value: string | undefined): number | null => {
-				if (value === undefined) {
-					return null;
+	.option(
+		"--pick <1|2|3>",
+		"when the timings record no story-internal boundaries (a dialogue master), which of the three evenly spaced body candidates to cut (default: 2, the middle)",
+	)
+	.action(
+		async (options: {
+			lang: string;
+			asset: string;
+			start?: string;
+			end?: string;
+			pick?: string;
+		}) => {
+			try {
+				const parseMs = (name: string, value: string | undefined): number | null => {
+					if (value === undefined) {
+						return null;
+					}
+					const ms = Number(value);
+					if (!Number.isInteger(ms) || ms < 0) {
+						throw new Error(
+							`${name} must be a non-negative integer (milliseconds), got "${value}"`,
+						);
+					}
+					return ms;
+				};
+				const startMs = parseMs("--start", options.start);
+				const endMs = parseMs("--end", options.end);
+				let pick: number | undefined;
+				if (options.pick !== undefined) {
+					pick = Number(options.pick);
+					if (![1, 2, 3].includes(pick)) {
+						throw new Error(`--pick must be 1, 2 or 3, got "${options.pick}"`);
+					}
 				}
-				const ms = Number(value);
-				if (!Number.isInteger(ms) || ms < 0) {
-					throw new Error(`${name} must be a non-negative integer (milliseconds), got "${value}"`);
-				}
-				return ms;
-			};
-			const startMs = parseMs("--start", options.start);
-			const endMs = parseMs("--end", options.end);
-			await confirmTarget(`sample cut --lang ${options.lang} --asset ${options.asset}`);
-			const io = context();
-			const result = await runSampleCut(io, {
-				lang: options.lang,
-				assetId: options.asset,
-				startMs,
-				endMs,
-			});
-			console.log(
-				`sample: ${result.id} (${options.lang}, draft) — ${result.durationS} s [${result.startMs}–${result.endMs} ms], ${result.lufs.toFixed(1)} LUFS / ${result.truePeakDbtp.toFixed(2)} dBTP, ${(result.bytes / 1024).toFixed(0)} KiB`,
-			);
-			console.log(`  key: ${result.r2Key}`);
-			console.log(
-				`  listen to it, then: pnpm pipeline sample approve ${result.id} --by <name>${program.opts().env === "production" ? " --env production" : ""}`,
-			);
-		} catch (error) {
-			fail(error);
-		}
-	});
+				await confirmTarget(`sample cut --lang ${options.lang} --asset ${options.asset}`);
+				const io = context();
+				const result = await runSampleCut(io, {
+					lang: options.lang,
+					assetId: options.asset,
+					startMs,
+					endMs,
+					pick,
+				});
+				console.log(
+					`sample: ${result.id} (${options.lang}, draft) — ${result.durationS} s [${result.startMs}–${result.endMs} ms], ${result.lufs.toFixed(1)} LUFS / ${result.truePeakDbtp.toFixed(2)} dBTP, ${(result.bytes / 1024).toFixed(0)} KiB`,
+				);
+				console.log(`  key: ${result.r2Key}`);
+				console.log(
+					`  listen to it, then: pnpm pipeline sample approve ${result.id} --by <name>${program.opts().env === "production" ? " --env production" : ""}`,
+				);
+			} catch (error) {
+				fail(error);
+			}
+		},
+	);
 
 sample
 	.command("approve")

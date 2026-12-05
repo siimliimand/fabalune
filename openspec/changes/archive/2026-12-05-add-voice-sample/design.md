@@ -9,12 +9,14 @@
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Let a visitor hear the multi-voice cast in under a minute, from the top of every enabled language's home page, with no navigation.
 - Keep sample plays out of every gate metric, structurally and not by convention.
 - Measure sample plays on their own: starts and completions per language and day.
 - Every sample is traceable to an approved narration of a published tale and carries a recorded human approval.
 
 **Non-Goals:**
+
 - No sample on story pages, the language chooser or series pages (possible later).
 - No rotating or A/B-tested samples. One live sample per language.
 - No conversion attribution from a sample play to a later tale play. That would need a cross-session identifier, which the anonymity rules forbid. Comparing daily totals is enough for this decision.
@@ -26,7 +28,7 @@
 
 New table `voice_samples`: `id`, `lang`, `source_audio_asset_id`, `start_ms`, `end_ms`, `r2_key` (public bucket, e.g. `samples/<lang>/<id>.mp3`), `bytes`, `duration_s`, `lufs`, `status` (`draft` | `live` | `retired`), `approved_by`, `approved_at`, `created_at`. A partial unique index on `(lang) WHERE status = 'live'` enforces one live sample per language.
 
-*Alternative considered:* a new `audio_assets` row with a `kind` column. Rejected. `audio_assets` is keyed by `chapter_i18n_id`, and every consumer (stream handler, publish, metrics joins, sitemap/podcast feeds) assumes one row means one episode. A kind flag would have to be filtered in all of them, and one missed filter puts the sample in a podcast feed or in the gate numbers. A separate table cannot leak.
+_Alternative considered:_ a new `audio_assets` row with a `kind` column. Rejected. `audio_assets` is keyed by `chapter_i18n_id`, and every consumer (stream handler, publish, metrics joins, sitemap/podcast feeds) assumes one row means one episode. A kind flag would have to be filtered in all of them, and one missed filter puts the sample in a podcast feed or in the gate numbers. A separate table cannot leak.
 
 ### 2. Served straight from the public bucket
 
@@ -36,7 +38,7 @@ The sample is free audio, so the page renders its public media URL directly (`<a
 
 `VoiceSample` is a small client component: a play/pause button, one line of text, a thin progress bar, and the narration statement. It has no resume, media session, bedtime mode, sleep timer or autoplay-next. It reuses the player's styling tokens and its accessible-button pattern. Playing the sample pauses tonight's player and vice versa: both listen for a page-level `fabaluna:play` custom event, so the two never play at the same time.
 
-*Alternative considered:* reusing `<Player>` with a "sample" prop. Rejected. The full player's analytics, resume store and media session all key off `chapterId`. A sample prop would have to bypass each of them, and that is exactly how sample plays would leak into chapter metrics.
+_Alternative considered:_ reusing `<Player>` with a "sample" prop. Rejected. The full player's analytics, resume store and media session all key off `chapterId`. A sample prop would have to bypass each of them, and that is exactly how sample plays would leak into chapter metrics.
 
 ### 4. Sample events on their own path
 
@@ -44,7 +46,7 @@ New endpoint `POST /api/listen/sample` with the same guards as `/api/listen`: sa
 
 `metrics.ts` gate queries remain untouched; `pnpm metrics gates` prints a sample line below the gate block, clearly labelled as outside the gates: sample starts and completions, plus that language's tale starts over the same window as context.
 
-*Alternative considered:* new `type` values in `listen_events`. Rejected. The ingest's chapter-id check would drop them, and loosening that check would put the gate tables one bug away from contamination.
+_Alternative considered:_ new `type` values in `listen_events`. Rejected. The ingest's chapter-id check would drop them, and loosening that check would put the gate tables one bug away from contamination.
 
 ### 5. Picking the excerpt: pipeline command, human ear decides
 
@@ -52,12 +54,12 @@ New endpoint `POST /api/listen/sample` with the same guards as `/api/listen`: sa
 
 ### 6. Placement and copy
 
-The control sits between the `h1` tagline and the "Tonight's story" `h2`, so the sample comes before the story without becoming a hero. It is one line with an inline play button, for example `▶ Hear the voices — 40 seconds from "Rumpelstiltskin"`, and the narration statement is next to it in small text. On phones it lands above the tonight card's cover, which is the point. Tonight's story stays the first *story* on the page because the sample is not a story entry and does not link to one. The duration is shown so the 40-second commitment is clear.
+The control sits between the `h1` tagline and the "Tonight's story" `h2`, so the sample comes before the story without becoming a hero. It is one line with an inline play button, for example `▶ Hear the voices — 40 seconds from "Rumpelstiltskin"`, and the narration statement is next to it in small text. On phones it lands above the tonight card's cover, which is the point. Tonight's story stays the first _story_ on the page because the sample is not a story entry and does not link to one. The duration is shown so the 40-second commitment is clear.
 
 ## Risks / Trade-offs
 
 - [The sample competes with tonight's story for attention] → One line, no image, no card. The finish review checks it against the DESIGN.md prominence rule.
-- [A sample played to the end, then a tale started, still inflates nothing, but a sample that *replaces* a tale play could slightly lower tale starts] → Acceptable: this lowers the gate's denominator, not its ratio. The sample line in `metrics gates` makes the effect visible.
+- [A sample played to the end, then a tale started, still inflates nothing, but a sample that _replaces_ a tale play could slightly lower tale starts] → Acceptable: this lowers the gate's denominator, not its ratio. The sample line in `metrics gates` makes the effect visible.
 - [A bad excerpt, such as a weak line or a mid-sentence cut, undercuts the whole point] → Cuts happen only on segment boundaries, a human listens before `approve`, and the owner picks the passage for en.
 - [Bots inflating sample counts] → Same-origin, the rate limiter, and `live`-only ids. The counts are a directional signal, not a gate.
 - [Language with no live sample] → The control does not render at all. Covered by a scenario and a test.

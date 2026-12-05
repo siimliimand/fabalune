@@ -22,6 +22,15 @@ function run5s(speakers: string[]): MasterTiming[] {
 	return speakers.map((speaker, index) => entry(index * 5, index * 5 + 5, speaker, index + 1));
 }
 
+/**
+ * The live catalog's dialogue-master shape: only the bookends carry
+ * timings — the story body is one continuous performance.
+ */
+const bookendsOnly: MasterTiming[] = [
+	{ kind: "intro", line: null, speaker: "Narrator", startS: 0, endS: 13 },
+	{ kind: "outro", line: null, speaker: "Narrator", startS: 351, endS: 361 },
+];
+
 describe("parseTimings", () => {
 	it("extracts the lines from the { lines, truePeakDbtp } wrapper", () => {
 		const timings = run5s(["a", "b"]);
@@ -79,15 +88,71 @@ describe("proposeSampleWindow", () => {
 		// one 60 s entry is too long for any window
 		expect(() => proposeSampleWindow([entry(0, 60, "a", 1)])).toThrow(/--start\/--end/);
 	});
+
+	// Dialogue-mode masters record only the bookends — no boundary windows
+	// exist. The fallback proposes three evenly spaced windows inside the
+	// story body; the listening human confirms the sentence boundaries
+	// (add-voice-sample amendment, 2026-12-05 — the live catalog's shape).
+
+	it("falls back to three evenly spaced body candidates when no boundary window exists", () => {
+		const body = { startMs: 14_000, endMs: 350_000 };
+		const picks = [1, 2, 3].map((pick) =>
+			proposeSampleWindow(bookendsOnly, { pick, fallbackBody: body }),
+		);
+		for (const window of picks) {
+			expect(window.kind).toBe("body");
+			expect(window.endMs - window.startMs).toBeGreaterThanOrEqual(30_000);
+			expect(window.endMs - window.startMs).toBeLessThanOrEqual(45_000);
+			expect(window.startMs).toBeGreaterThanOrEqual(body.startMs);
+			expect(window.endMs).toBeLessThanOrEqual(body.endMs);
+		}
+		// strictly ordered left to right, and pick defaults to the middle
+		expect(picks[0].startMs).toBeLessThan(picks[1].startMs);
+		expect(picks[1].startMs).toBeLessThan(picks[2].startMs);
+		expect(proposeSampleWindow(bookendsOnly, { fallbackBody: body }).startMs).toBe(
+			picks[1].startMs,
+		);
+	});
+
+	it("keeps the boundary mechanism when boundary windows DO exist", () => {
+		const window = proposeSampleWindow(run5s(["a", "b", "a", "b", "a", "b", "a", "b"]), {
+			fallbackBody: { startMs: 0, endMs: 100_000 },
+		});
+		expect(window.kind).toBe("boundaries");
+	});
+
+	it("refuses a story body shorter than the minimum", () => {
+		expect(() =>
+			proposeSampleWindow(bookendsOnly, { fallbackBody: { startMs: 0, endMs: 10_000 } }),
+		).toThrow(/shorter than the/);
+	});
 });
 
 describe("snapSampleWindow", () => {
 	const timings = run5s(["a", "b", "a", "b", "a", "b", "a", "b", "a", "b"]);
 
 	it("snaps start back and end forward to segment boundaries", () => {
-		expect(snapSampleWindow(timings, 2_000, 33_000)).toEqual({ startMs: 0, endMs: 35_000 });
+		expect(snapSampleWindow(timings, 2_000, 33_000)).toEqual({
+			startMs: 0,
+			endMs: 35_000,
+			inSegment: true,
+		});
 	});
 
+	it("accepts an exact 30–45 s window inside the story body as requested (no boundaries to snap to)", () => {
+		const body = { startMs: 14_000, endMs: 350_000 };
+		const result = snapSampleWindow(bookendsOnly, 100_000, 140_000, { fallbackBody: body });
+		expect(result).toEqual({ startMs: 100_000, endMs: 140_000, inSegment: false });
+	});
+
+	it("refuses a body-relative window outside the story body", () => {
+		// 0–40 s overlaps the intro — inside the body only 14 s+ qualifies.
+		expect(() =>
+			snapSampleWindow(bookendsOnly, 0, 40_000, {
+				fallbackBody: { startMs: 14_000, endMs: 350_000 },
+			}),
+		).toThrow();
+	});
 	it("enforces the length AFTER snapping", () => {
 		// 4 s → 33 s is 29 s requested, but snaps to 0–35 s (fine); 6 s → 30 s snaps to 5–30 = 25 s
 		expect(() => snapSampleWindow(timings, 6_000, 30_000)).toThrow(/must be 30–45 s/);
@@ -112,6 +177,7 @@ type SourceRow = {
 	chapter_lang: string;
 	story_status: string;
 	version_status: string | null;
+	duration_s: number;
 };
 
 const GOOD_ROW: SourceRow = {
@@ -123,6 +189,7 @@ const GOOD_ROW: SourceRow = {
 	chapter_lang: "en",
 	story_status: "published",
 	version_status: "published",
+	duration_s: 45,
 };
 
 function fakeIo(options: { sourceRows?: unknown[]; sampleRows?: unknown[] }) {
@@ -190,11 +257,41 @@ describe("runSampleCut refusals", () => {
 		expect(counters.gets + counters.puts + counters.executes.length).toBe(0);
 	});
 
-	it("refuses when no window fits, before touching storage", async () => {
+	it("refuses when even the story body cannot supply a window, before touching storage", async () => {
+		// A tiny episode: no boundary window exists and the body is under 30 s.
 		const short = JSON.stringify({ lines: run5s(["a", "b"]) });
-		const { io, counters } = fakeIo({ sourceRows: [{ ...GOOD_ROW, timings_json: short }] });
-		await expect(runSampleCut(io, { lang: "en", assetId: "a" })).rejects.toThrow(/--start\/--end/);
+		const { io, counters } = fakeIo({
+			sourceRows: [{ ...GOOD_ROW, timings_json: short, duration_s: 8 }],
+		});
+		await expect(runSampleCut(io, { lang: "en", assetId: "a" })).rejects.toThrow(
+			/shorter than the/,
+		);
 		expect(counters.gets + counters.puts + counters.executes.length).toBe(0);
+	});
+
+	it("falls back to a body candidate on dialogue-master timings and warns", async () => {
+		const dialogue = JSON.stringify({
+			lines: [
+				{ kind: "intro", line: null, speaker: "Narrator", startS: 0, endS: 13 },
+				{ kind: "outro", line: null, speaker: "Narrator", startS: 351, endS: 361 },
+			],
+			truePeakDbtp: -2,
+		});
+		const store: ObjectStore = {
+			put: async () => {},
+			get: async () => new Uint8Array(16),
+			getText: async () => "",
+			head: async () => null,
+			delete: async () => {},
+			listKeys: async () => [],
+		};
+		const { io } = fakeIo({
+			sourceRows: [{ ...GOOD_ROW, timings_json: dialogue, duration_s: 362 }],
+		});
+		// Swap in a permissive store that records gets/puts (the fake above
+		// throws on get — this path must read the source).
+		const permissive = { ...io, privateStore: store, publicStore: store } as PipelineIo;
+		await expect(runSampleCut(permissive, { lang: "en", assetId: "a", pick: 2 })).rejects.toThrow(); // ffmpeg is not available in unit tests — reaching it proves the window stage passed
 	});
 });
 

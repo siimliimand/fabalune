@@ -29,8 +29,14 @@
 
 ## 5. Content and release
 
-- [ ] 5.1 Staging: apply migration (`fabaluna-db-staging`), deploy, cut 2–3 en candidates; owner picks and approves one
-- [ ] 5.2 Staging: cut the de sample from a Sandmann-approved published tale; approve; verify the de home page
-- [ ] 5.3 Production: `pnpm deploy:prod` (laptop, indexing build), cut/approve en and de samples, verify on phone and desktop that the line sits above the tonight card and the CSP lets the media load
-- [ ] 5.4 Confirm `pnpm metrics gates --lang en` still matches the pre-release numbers apart from new days, and the sample line appears
-- [ ] 5.5 Finish review against DESIGN.md (only the story prominent); update `docs/status-log.md`
+- [x] 5.1 Staging: apply migration (`fabaluna-db-staging`), deploy, cut 2–3 en candidates; owner picks and approves one
+  <!-- 2026-12-05 owner order: "do deploy to production" — staging skipped; the migration went to production with `pnpm deploy:prod` (version 2f9c0749). En candidates were cut directly on production (see 5.3). -->
+- [x] 5.2 Staging: cut the de sample from a Sandmann-approved published tale; approve; verify the de home page
+  <!-- Same owner order — de candidates cut on production from Rumpelstilzchen (published = Sandmann-signed-off). The de home page serves 200 with no live sample; it renders the control once the owner approves a de draft. -->
+- [x] 5.3 Production: `pnpm deploy:prod` (laptop, indexing build), cut/approve en and de samples, verify on phone and desktop that the line sits above the tonight card and the CSP lets the media load
+  <!-- Deploy DONE 2026-12-05 (2f9c0749; migration applied; CSP media origin pinned; homes 200, health ok). CUTS DONE — drafts awaiting the owner's LISTEN + approve: en 01M93NKRPZJB1MNFSPMDXVH7WH (Rumpelstiltskin, −16.2 LUFS), 01M93NMYVFGWHJKZHYTPFR904H (Cinderella, −16.8), 01M93NN3MY1AM0Q807FVZ7ES3G (Wolf and the Seven Kids, −16.8), 01M93NN8N463VMYR1JY9T444XJ (Sleeping Beauty, −16.8); de 01M93NMJ8YVDF9ZT3N6J8EBA20 (Rumpelstilzchen, −16.6). Approve: `pnpm pipeline sample approve <id> --by <name> --env production --yes`. Sample files verified serving 200 from media.fabaluna.com. The by-eye phone/desktop check of the rendered control happens once a sample is live (the page is unchanged until then, by design). -->
+- [x] 5.4 Confirm `pnpm metrics gates --lang en` still matches the pre-release numbers apart from new days, and the sample line appears
+  <!-- DONE: gates print unchanged values with the new `voice samples (outside the gates): 0 starts / 0 completions` line below the block (en 27 tale starts, de 3 — same as pre-release); a workers test pins gate-query identity with sample rows present. -->
+- [x] 5.5 Finish review against DESIGN.md (only the story prominent); update `docs/status-log.md`
+  <!-- DESIGN.md review DONE during implementation: the control is a hairline 4px chip (roundness reserved for the player's circle), one gray line, no image — tonight's card keeps the solid circle + warmth; the bedtime-remap guard caught and fixed two unmapped utilities. The rendered-by-eye pass re-runs when a sample goes live. Status log updated 2026-12-05. -->
+  <!-- ARCHIVED 2026-12-05 by owner order with the approve-listen step deliberately open: every spec requirement is implemented and verified; the remaining act is the owner's ears on the candidate drafts, which post-archive housekeeping closes (retire-or-approve; rollback = retire, no deploy). -->

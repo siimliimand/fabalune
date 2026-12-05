@@ -81,11 +81,25 @@ const toMs = (seconds: number) => Math.round(seconds * 1000);
  * on some entry's start and end on a later (or the same) entry's end; the
  * score counts adjacent entries inside the window whose speaker differs;
  * highest wins, a tie goes to the earliest window. Pure.
+ *
+ * Dialogue-mode masters record only the bookends (the story body is ONE
+ * continuous performance — the live catalog's shape), so no
+ * boundary-to-boundary window may exist. When `fallbackBody` carries the
+ * story body's range, the proposal falls back to three evenly spaced
+ * windows inside it (`pick` 1/2/3, default the middle): the operator
+ * listens to the candidate and confirms by ear that it begins and ends on
+ * whole sentences — the same human-ear decision the design already places
+ * before every approval. `kind` says which mechanism chose the window.
  */
 export function proposeSampleWindow(
 	timings: readonly MasterTiming[],
-	options: { minMs?: number; maxMs?: number } = {},
-): { startMs: number; endMs: number; speakerChanges: number } {
+	options: {
+		minMs?: number;
+		maxMs?: number;
+		pick?: number;
+		fallbackBody?: { startMs: number; endMs: number } | null;
+	} = {},
+): { startMs: number; endMs: number; speakerChanges: number; kind: "boundaries" | "body" } {
 	const minMs = options.minMs ?? SAMPLE_MIN_MS;
 	const maxMs = options.maxMs ?? SAMPLE_MAX_MS;
 	let best: { startMs: number; endMs: number; speakerChanges: number } | null = null;
@@ -106,24 +120,59 @@ export function proposeSampleWindow(
 			}
 		}
 	}
-	if (!best) {
+	if (best) {
+		return { ...best, kind: "boundaries" };
+	}
+	const body = options.fallbackBody ?? null;
+	if (body === null) {
 		throw new Error(
 			`no ${SAMPLE_MIN_MS / 1000}–${SAMPLE_MAX_MS / 1000} s window starts and ends on segment boundaries in this episode's timings — listen to the episode and pass --start/--end (milliseconds)`,
 		);
 	}
-	return best;
+	const span = body.endMs - body.startMs;
+	if (span < minMs) {
+		throw new Error(
+			`the story body (${Math.round(span / 1000)} s) is shorter than the ${minMs / 1000} s minimum — this episode cannot supply a sample`,
+		);
+	}
+	const winMs = Math.min(maxMs, Math.max(minMs, Math.round(span / 3)));
+	const anchors = [0.15, 0.5, 0.85];
+	const pickIndex = Math.min(Math.max(options.pick ?? 2, 1), 3) - 1;
+	const anchor = anchors[pickIndex];
+	const startMs = Math.round(body.startMs + span * anchor - winMs / 2);
+	const clamped = Math.min(Math.max(startMs, body.startMs), body.endMs - winMs);
+	return { startMs: clamped, endMs: clamped + winMs, speakerChanges: 0, kind: "body" };
 }
 
 /**
- * Snap explicit offsets to segment boundaries (start → the latest entry start
- * at or before it; end → the earliest entry end at or after it) and enforce
- * the 30–45 s length AFTER snapping: a sample never cuts mid-segment.
+ * Explicit offsets: a window that is ALREADY 30–45 s and lies inside the
+ * story body stands as requested (`inSegment: false` — the operator chose
+ * the passage and confirms its sentence boundaries by ear; dialogue-mode
+ * timings record no story-internal segments to snap to). Otherwise the
+ * offsets snap to segment boundaries (start → the latest entry start at or
+ * before it; end → the earliest entry end at or after it) and the 30–45 s
+ * length is enforced AFTER snapping: a sample never cuts mid-segment where
+ * segments are recorded.
  */
 export function snapSampleWindow(
 	timings: readonly MasterTiming[],
 	requestedStartMs: number,
 	requestedEndMs: number,
-): { startMs: number; endMs: number } {
+	options: {
+		minMs?: number;
+		maxMs?: number;
+		fallbackBody?: { startMs: number; endMs: number } | null;
+	} = {},
+): { startMs: number; endMs: number; inSegment: boolean } {
+	const minMs = options.minMs ?? SAMPLE_MIN_MS;
+	const maxMs = options.maxMs ?? SAMPLE_MAX_MS;
+	const requested = requestedEndMs - requestedStartMs;
+	const body = options.fallbackBody ?? null;
+	const insideBody =
+		body !== null && requestedStartMs >= body.startMs && requestedEndMs <= body.endMs;
+	if (requested >= minMs && requested <= maxMs && insideBody) {
+		return { startMs: requestedStartMs, endMs: requestedEndMs, inSegment: false };
+	}
 	const starts = timings.map((entry) => toMs(entry.startS)).filter((ms) => ms <= requestedStartMs);
 	const ends = timings.map((entry) => toMs(entry.endS)).filter((ms) => ms >= requestedEndMs);
 	if (starts.length === 0 || ends.length === 0) {
@@ -139,7 +188,7 @@ export function snapSampleWindow(
 			`the window ${requestedStartMs}–${requestedEndMs} ms snaps to ${startMs}–${endMs} ms (${(duration / 1000).toFixed(1)} s) — it must be ${SAMPLE_MIN_MS / 1000}–${SAMPLE_MAX_MS / 1000} s on segment boundaries`,
 		);
 	}
-	return { startMs, endMs };
+	return { startMs, endMs, inSegment: true };
 }
 
 export type SampleCutOptions = {
@@ -147,6 +196,8 @@ export type SampleCutOptions = {
 	assetId: string;
 	startMs?: number | null;
 	endMs?: number | null;
+	/** Which of the three evenly spaced body candidates (dialogue masters). */
+	pick?: number;
 	/** Executable override for tests (defaults to "ffmpeg"). */
 	ffmpegBin?: string;
 	/** Executable override for tests (defaults to "ffprobe"). */
@@ -162,6 +213,8 @@ export type SampleCutResult = {
 	lufs: number;
 	truePeakDbtp: number;
 	bytes: number;
+	/** How the window was chosen: recorded segment boundaries, or a body candidate. */
+	windowKind: "boundaries" | "body";
 };
 
 const sourceRowSchema = z.object({
@@ -173,14 +226,46 @@ const sourceRowSchema = z.object({
 	chapter_lang: z.string(),
 	story_status: z.string(),
 	version_status: z.string().nullable(),
+	duration_s: z.number(),
 });
+
+/**
+ * The story body inside the recorded bookends: after the last intro's end,
+ * before the first outro's start (±1 s of breathing room), else the whole
+ * asset. The fallback window pool for dialogue masters — whose story body
+ * carries no recorded segments (the live catalog's shape).
+ */
+export function storyBodyMs(
+	timings: readonly MasterTiming[],
+	durationS: number,
+): { startMs: number; endMs: number } {
+	const MARGIN_MS = 1000;
+	const introEnds = timings
+		.filter((entry) => entry.kind === "intro")
+		.map((entry) => toMs(entry.endS));
+	const outroStarts = timings
+		.filter((entry) => entry.kind === "outro")
+		.map((entry) => toMs(entry.startS));
+	const durationMs = Math.round(durationS * 1000);
+	return {
+		startMs: Math.min(
+			introEnds.length > 0 ? Math.max(...introEnds) + MARGIN_MS : MARGIN_MS,
+			durationMs,
+		),
+		endMs: Math.max(
+			outroStarts.length > 0 ? Math.min(...outroStarts) - MARGIN_MS : durationMs - MARGIN_MS,
+			0,
+		),
+	};
+}
 
 /** Refuse anything but an approved narration of a published version. */
 async function requireSource(io: PipelineIo, options: SampleCutOptions) {
 	const rows = await io.d1.rows(
 		{
 			sql: `SELECT a.status AS asset_status, a.r2_key, a.timings_json, a.approved_by, a.approved_at,
-				ci.lang AS chapter_lang, s.status AS story_status, si.status AS version_status
+				ci.lang AS chapter_lang, s.status AS story_status, si.status AS version_status,
+				a.duration_s AS duration_s
 				FROM audio_assets a
 				JOIN chapter_i18n ci ON ci.id = a.chapter_i18n_id
 				JOIN chapters c ON c.id = ci.chapter_id
@@ -238,14 +323,27 @@ export async function runSampleCut(
 	const timings = parseTimings(source.timings_json ?? "");
 
 	const explicit = options.startMs != null || options.endMs != null;
+	const body = storyBodyMs(timings, source.duration_s);
 	let window: { startMs: number; endMs: number };
+	let windowKind: "boundaries" | "body" = "boundaries";
 	if (explicit) {
 		if (options.startMs == null || options.endMs == null) {
 			throw new Error("pass --start and --end together (milliseconds), or neither");
 		}
-		window = snapSampleWindow(timings, options.startMs, options.endMs);
+		const snapped = snapSampleWindow(timings, options.startMs, options.endMs, {
+			fallbackBody: body,
+		});
+		window = { startMs: snapped.startMs, endMs: snapped.endMs };
+		windowKind = snapped.inSegment ? "boundaries" : "body";
 	} else {
-		window = proposeSampleWindow(timings);
+		const proposal = proposeSampleWindow(timings, { pick: options.pick, fallbackBody: body });
+		window = { startMs: proposal.startMs, endMs: proposal.endMs };
+		windowKind = proposal.kind;
+	}
+	if (windowKind === "body") {
+		console.warn(
+			"sample: the episode's timings record no story-internal segment boundaries (a dialogue master) — the window sits inside one continuous performance. LISTEN to the cut and confirm it begins and ends on whole sentences, and that more than one voice of the cast is audible, BEFORE approving.",
+		);
 	}
 
 	// Canonical uppercase ULID — the same id shape every table uses
@@ -337,6 +435,7 @@ export async function runSampleCut(
 			lufs: measured.inputI,
 			truePeakDbtp: measured.inputTp,
 			bytes: bytes.length,
+			windowKind,
 		};
 	} finally {
 		await rm(workDir, { recursive: true, force: true });

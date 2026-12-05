@@ -41,3 +41,4 @@ playwright-report/
 Thumbs.db
 *.log
 .claude/
+pipeline/sources/winnie-the-pooh.txt
